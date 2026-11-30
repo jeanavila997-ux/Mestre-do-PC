@@ -59,3 +59,6 @@ if (-not $task) {
 if (-not $Quiet) {
     Write-Host "[OK] Tarefa '$TaskName' registrada com trigger AtLogon para $launcherPath" -ForegroundColor Green
 }
+
+# exit 0 explicito: quem invoca confia em $LASTEXITCODE (install.ps1).
+exit 0

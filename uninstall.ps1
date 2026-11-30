@@ -1,5 +1,5 @@
 # ================================================================
-# Mestre do PC V8 - Desinstalador
+# Mestre do PC V10/V11 - Desinstalador
 # ================================================================
 # Remove tarefa agendada, entrada MCP do Claude Desktop, atalhos e
 # arquivos de runtime (PID). NAO apaga o diretorio de instalacao.
