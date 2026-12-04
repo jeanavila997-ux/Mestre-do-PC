@@ -123,6 +123,11 @@ if ($ollama) {
     if (-not (& ollama list 2>$null | Select-String -SimpleMatch 'qwen2.5-coder')) {
         Write-Step "Baixando modelo local padrao qwen2.5-coder:3b-instruct (~2 GB)..."
         & ollama pull qwen2.5-coder:3b-instruct 2>&1 | Out-Host
+        if ($LASTEXITCODE -ne 0) {
+            Write-Warn2 "Falha ao baixar o modelo (codigo $LASTEXITCODE). IA Local ficara indisponivel ate rodar 'ollama pull qwen2.5-coder:3b-instruct'."
+        } else {
+            Write-Ok "Modelo local instalado."
+        }
     } else {
         Write-Ok "Modelo local qwen2.5-coder ja presente."
     }
@@ -139,7 +144,10 @@ if ($ollama) {
 Write-Step "Registrando tarefa do Launcher (AtLogon, Admin)..."
 $registerScript = Join-Path $InstallDir "scripts\Register-MestreTask.ps1"
 & $registerScript -InstallDir $InstallDir -Quiet
-if ($LASTEXITCODE -ne 0) { throw "Falha ao registrar tarefa do launcher." }
+# $? cobre Write-Error/throw do script chamado; $LASTEXITCODE cobre 'exit 1'.
+# O Register-MestreTask.ps1 termina com 'exit 0' para o codigo nao herdar
+# $LASTEXITCODE sujo de um nativo anterior (ex.: ollama pull que falhou).
+if (-not $? -or $LASTEXITCODE -ne 0) { throw "Falha ao registrar tarefa do launcher." }
 Write-Ok "Tarefa 'MestreDoPC_Admin_Launcher' registrada com trigger AtLogon."
 
 # ---------------------------------------------------------------
@@ -161,7 +169,7 @@ if (Test-Path $startupScript) {
                      -DontStopIfGoingOnBatteries `
                      -StartWhenAvailable `
                      -MultipleInstances IgnoreNew `
-                     -ExecutionTimeLimit (New-TimeSpan -Minutes 5)
+                     -ExecutionTimeLimit (New-TimeSpan -Minutes 15)
 
     try { Unregister-ScheduledTask -TaskName "MestreDoPC_Startup" -Confirm:$false -ErrorAction SilentlyContinue | Out-Null } catch {}
     Register-ScheduledTask `
@@ -270,12 +278,20 @@ if (-not $NoShortcuts) {
         throw "Script de ativacao nao encontrado: $startScript"
     }
 
+    # Shell dos atalhos: pwsh 7 quando existir, senao Windows PowerShell.
+    # (Mesmo padrao da auto-elevacao do topo do script; sem isso o atalho
+    # ficaria apontando para pwsh.exe que pode nao estar instalado.)
+    $shortcutShell = (Get-Command pwsh -ErrorAction SilentlyContinue).Source
+    if (-not $shortcutShell) {
+        $shortcutShell = Join-Path $env:WINDIR "System32\WindowsPowerShell\v1.0\powershell.exe"
+    }
+
     $wsh = New-Object -ComObject WScript.Shell
 
     # Atalho do Desktop: ativa tudo (Ollama + Launcher + navegador)
     $desktopLnk = Join-Path ([Environment]::GetFolderPath("Desktop")) "Mestre do PC V10.lnk"
     $s1 = $wsh.CreateShortcut($desktopLnk)
-    $s1.TargetPath       = "pwsh.exe"
+    $s1.TargetPath       = $shortcutShell
     $s1.Arguments        = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$startScript`""
     $s1.WorkingDirectory = $InstallDir
     if (Test-Path $iconPath) { $s1.IconLocation = $iconPath }

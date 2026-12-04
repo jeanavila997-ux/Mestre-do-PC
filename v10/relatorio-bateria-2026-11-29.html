@@ -41,14 +41,19 @@ h2{font-size:var(--fs-section);font-weight:600}
 .cap{color:var(--muted);font-size:var(--fs-small);margin-top:2px;max-width:820px}
 .panel{background:var(--surface);border-radius:var(--radius-card);padding:16px;margin-top:12px}
 .row{display:grid;grid-template-columns:2fr 1fr;gap:12px;align-items:start}
-.charts{display:grid;grid-template-columns:2fr 1fr;gap:12px;margin-top:12px}
+.charts{display:grid;grid-template-columns:2fr 1fr;gap:12px;margin-top:12px;align-items:stretch}
+.charts > .panel:last-child{display:flex;flex-direction:column}
+.charts > .panel:last-child > div:last-child{margin-top:auto}
 /* planilha: linha da barra com rótulo, valor à direita */
-.blrow{display:grid;grid-template-columns:190px 1fr 84px;align-items:center;gap:10px;height:28px}
+.blrow{display:grid;grid-template-columns:190px 1fr 128px;align-items:center;gap:10px;height:28px}
 .blrow .name{color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:var(--fs-small)}
 .blrow .track{background:var(--raised);border-radius:2px;height:12px;position:relative}
 .blrow .fill{position:absolute;inset:0 auto 0 0;background:var(--chart-1);border-radius:2px;opacity:.92}
 .blrow:first-of-type .fill{background:var(--accent)}
-.blrow .val{color:var(--muted);text-align:right;font-variant-numeric:tabular-nums;font-size:var(--fs-small)}
+.blrow .val{color:var(--muted);text-align:right;font-variant-numeric:tabular-nums;font-size:var(--fs-small);white-space:nowrap}
+.vsm{display:none}
+table th{white-space:normal}
+table td{white-space:nowrap}
 table{width:100%;border-collapse:collapse;margin-top:12px;font-variant-numeric:tabular-nums}
 th{color:var(--muted);font-weight:600;font-size:12px;text-align:left;padding:8px 10px;border-bottom:1px solid var(--border)}
 td{padding:0 10px;height:37px;border-bottom:1px solid var(--rule);font-size:var(--fs-body)}
@@ -67,8 +72,10 @@ svg text{font-family:var(--font)}
 @media (max-width:760px){
   .stats{grid-template-columns:repeat(2,1fr)}
   .charts,.row{grid-template-columns:1fr}
-  .blrow{grid-template-columns:120px 1fr 76px}
+  .blrow{grid-template-columns:110px 1fr 96px;gap:6px}
+  table th,table td{padding-left:6px;padding-right:6px;height:34px}
   main{padding:20px 16px 48px}
+  .blrow .vfull{display:none}.blrow .vsm{display:inline}
 }
 </style>
 </head>
@@ -96,7 +103,7 @@ svg text{font-family:var(--font)}
 
   <section>
     <h2>Carga completa — últimas 2 semanas</h2>
-    <p class="cap">Linha: <span id="plan-pct">—</span> do design (referência tracejada em 58.751 mWh). Semana 09–16/11: média 38.595 mWh (ponto não plotado pelo intervalo irregular).</p>
+    <p class="cap">As leituras ficam a 64–70% do design (referência tracejada em 58.751 mWh). Semana 09–16/11: média 38.595 mWh (ponto não plotado pelo intervalo irregular).</p>
     <div class="charts">
       <div class="panel"><svg id="cap-chart" role="img" aria-label="Capacidade de carga completa por dia, 17 a 28 de novembro, com referência no design de 58.751 mWh" width="100%" height="240" viewBox="0 0 700 240"></svg></div>
       <div class="panel">
@@ -107,6 +114,7 @@ svg text{font-family:var(--font)}
           <span style="position:absolute;right:10px;top:5px;font:11px var(--font);color:var(--muted);font-variant-numeric:tabular-nums">design 58.751</span>
         </div>
         <p class="cap" style="margin-top:10px">O preenchimento é a razão real 38.041 ÷ 58.751 (barra inteira = capacidade de projeto).</p>
+        <div style="margin-top:14px;border-top:1px solid var(--rule);padding-top:10px;display:flex;justify-content:space-between;font-size:var(--fs-small)"><span style="color:var(--muted)">Hoje no papel: 0:49:49 ativos</span><span style="color:var(--muted);font-variant-numeric:tabular-nums">no design: 1:15:07</span></div>
       </div>
     </div>
   </section>
@@ -172,41 +180,46 @@ console.assert(D.drains[0][2] === Math.max(...D.drains.map(r => r[2])), "drenos 
 const nf = new Intl.NumberFormat("pt-BR");
 const fmtM = v => nf.format(v) + " mWh";
 
-/* linha: capacidade de carga completa, referência no design */
-(() => {
+/* linha: capacidade de carga completa, referência no design — redesenha conforme largura */
+const fmtK = (v) => v === 0 ? "0" : new Intl.NumberFormat("pt-BR", { notation: "compact", maximumFractionDigits: 0 }).format(v);
+function drawCap() {
   const svg = document.getElementById("cap-chart");
-  const W = 700, H = 240, L = 46, R = 10, T = 12, B = 26, MAX = 60000;
+  const narrow = svg.clientWidth < 560;
+  const W = narrow ? 360 : 700, H = narrow ? 230 : 240, L = narrow ? 40 : 46, R = 10, T = 12, B = 26, MAX = 60000;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.setAttribute("height", narrow ? 230 : 240);
   const x = i => L + (i * (W - L - R)) / (D.capDaily.length - 1);
   const y = v => T + (1 - v / MAX) * (H - T - B);
   const seg = (x1,y1,x2,y2,color,dash) =>
     `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${color}" stroke-width="1" ${dash ? 'stroke-dasharray="3 3"' : ""}/>`;
   let g = "";
-  [0, 20000, 40000, 60000].forEach(t => { g += seg(L, y(t), W - R, y(t), "#25242a") + `<text x="${L-6}" y="${y(t)+3}" text-anchor="end" font-size="10" fill="var(--muted)">${nf.format(t)}</text>`; });
+  [0, 20000, 40000, 60000].forEach(t => { g += seg(L, y(t), W - R, y(t), "#25242a") + `<text x="${L-6}" y="${y(t)+3}" text-anchor="end" font-size="10" fill="var(--muted)">${fmtK(t)}</text>`; });
   const pts = D.capDaily.map((p,i) => ({ X: x(i), Y: y(p[1]) }));
   const path = pts.map((p,i) => (i ? "L" : "M") + p.X.toFixed(1) + "," + p.Y.toFixed(1)).join(" ");
   g += `<path d="${path}" fill="none" stroke="var(--chart-1)" stroke-width="2"/>`;
   g += seg(x(0), y(D.design), W - R, y(D.design), "var(--negative)", true);
   g += `<text x="${W-R}" y="${y(D.design)-6}" text-anchor="end" font-size="10" fill="var(--muted)">design ${nf.format(D.design)}</text>`;
-  D.capDaily.forEach((p,i) => { if (i === 0 || i === D.capDaily.length-1 || i === 7) {
-    g += `<text x="${x(i)}" y="${H-8}" text-anchor="middle" font-size="10" fill="var(--muted)">${p[0]}</text>`;
-  } else { g += seg(x(i)-0.5, H-B, x(i)-0.5, H-B+3, "#3a3a3e"); } });
+  D.capDaily.forEach((p,i) => { if (narrow ? (i === 0 || i === 7 || i === D.capDaily.length-1) : (i === 0 || i === D.capDaily.length-1 || i === 7)) {
+    g += `<text x="${x(i)}" y="${H-8}" text-anchor="${i === 0 ? "start" : i === D.capDaily.length-1 ? "end" : "middle"}" font-size="10" fill="var(--muted)">${p[0]}</text>`;
+  } else if (!narrow) { g += seg(x(i)-0.5, H-B, x(i)-0.5, H-B+3, "#3a3a3e"); } });
   const last = pts[pts.length-1];
   g += `<circle cx="${last.X}" cy="${last.Y}" r="3" fill="var(--accent)"/>`;
   g += `<text x="${last.X-6}" y="${last.Y-8}" text-anchor="end" font-size="10" fill="var(--text)">${nf.format(D.capDaily.at(-1)[1])}</text>`;
   svg.innerHTML = g;
-})();
+}
+drawCap();
+let rzT; window.addEventListener("resize", () => { clearTimeout(rzT); rzT = setTimeout(drawCap, 150); });
 
 /* planilha de barras: maiores drenos */
 (() => {
   const max = D.drains[0][2];
   document.getElementById("drains").innerHTML = D.drains.map(r =>
-    `<div class="blrow"><span class="name">${r[0]}</span><span class="track"><span class="fill" style="width:${(r[2]/max*100).toFixed(1)}%"></span></span><span class="val">${r[1]} · ${fmtM(r[2])}</span></div>`).join("");
+    `<div class="blrow"><span class="name">${r[0]}</span><span class="track"><span class="fill" style="width:${(r[2]/max*100).toFixed(1)}%"></span></span><span class="val"><span class="vfull">${r[1]} · ${fmtM(r[2])}</span><span class="vsm">${fmtM(r[2])}</span></span></div>`).join("");
 })();
 
 /* resto das tabelas e valores */
 document.getElementById("plan-fill").style.width = (D.full / D.design * 100).toFixed(1) + "%";
 document.getElementById("plan-spent").textContent = "38.041";
-document.getElementById("plan-pct").textContent = "64,7%";
 const rows = (id, cells) => document.getElementById(id).children[1].innerHTML = cells.map(c => "<tr>" + c.map((v,i) => `<td${i ? ` class="r${/^—$/.test(v)||v==="-" ? " dash":""}"` : ""}>${v}</td>`).join("") + "</tr>").join("");
 rows("usage", D.usage.map(r => [r[0], r[1], r[2]]));
 rows("alldrains", D.allDrains.map(r => [r[0], r[1], r[2]]));

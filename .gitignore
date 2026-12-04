@@ -16,6 +16,10 @@ pnpm-lock.yaml
 !.env.example
 .keys/
 
+# Chave privada de assinatura e pacote CRX da extensão (nunca comitar)
+browser-extension.pem
+browser-extension.crx
+
 logs/
 *.log
 *.pid
@@ -113,6 +117,8 @@ v10/notepad-plus-plus/chat-agent/profiles/chrome-win/
 
 # Diretório aninhado de trabalho
 Mestre-do-PC-V10/
+# Clone aninhado acidental (idêntico a origin/main; nunca versionar)
+Mestre-do-PC/
 
 # Credenciais e estado local do gateway Android
 mobile/gateway/data/

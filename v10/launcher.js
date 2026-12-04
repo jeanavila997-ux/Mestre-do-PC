@@ -781,14 +781,19 @@ function ensureSystemStatusCollection() {
 }
 
 function getSystemStatus(res, allowedOrigin = BASE_URL) {
+  const fresh = systemStatusCache.data && Date.now() - systemStatusCache.at < SYSTEM_STATUS_TTL_MS;
+  if (fresh) return sendJson(res, 200, systemStatusCache.data, allowedOrigin);
+  // Stale-while-revalidate: com cache vencido, a coleta começa em background e
+  // o último valor existente responde na hora — nenhum poll fica bloqueado.
+  ensureSystemStatusCollection();
+  if (systemStatusCache.data) return sendJson(res, 200, systemStatusCache.data, allowedOrigin);
+  // Cold start (sem nada em cache): aguarda a coleta com teto de resposta.
   let settled = false;
   const finish = (data) => {
     if (settled) return;
     settled = true;
     sendJson(res, 200, data, allowedOrigin);
   };
-  const fresh = systemStatusCache.data && Date.now() - systemStatusCache.at < SYSTEM_STATUS_TTL_MS;
-  if (fresh) return finish(systemStatusCache.data);
   const fallback = () => systemStatusCache.data || SYSTEM_STATUS_EMPTY;
   const timer = setTimeout(() => finish(fallback()), SYSTEM_STATUS_RESPONSE_TIMEOUT_MS);
   timer.unref();

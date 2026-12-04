@@ -39,6 +39,7 @@ cliente (UI / MCP / extensão / Notepad++)
 pwsh mcp-server/check-status.ps1
 pwsh mcp-server/start-launcher.ps1     # sobe node oculto, sem UAC; admin vem da tarefa agendada
 pwsh scripts/restart-launcher.ps1      # reinicia só o launcher, não mata todo Node
+pwsh scripts/watchdog-launcher.ps1     # probe/reanimação manual; watchdog vivo é scripts\watchdog-loop.ps1 (60 s, invisível, auto-inicia via mestre-watchdog.vbs no Startup do usuário) — log em logs\watchdog.log
 
 # MCP / testes
 cd mcp-server; npm ci; npm test
