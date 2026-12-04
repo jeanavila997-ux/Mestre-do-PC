@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   Watchdog do launcher do Mestre do PC (:7777).
 

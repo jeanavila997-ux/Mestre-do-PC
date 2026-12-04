@@ -183,6 +183,21 @@ if (Test-Path $startupScript) {
 } else {
     Write-Warn2 "startup\MestreDoPC-Startup.ps1 nao encontrado — tarefa de startup pulada."
 }
+# ---------------------------------------------------------------
+# 4c. Watchdog do launcher na pasta Inicializar do usuario (sem Admin)
+# ---------------------------------------------------------------
+Write-Step "Registrando watchdog do launcher na pasta Inicializar..."
+$watchdogLoop = Join-Path $InstallDir "scripts\watchdog-loop.ps1"
+if (Test-Path $watchdogLoop) {
+    $startupDir = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\Startup"
+    $vbsPath    = Join-Path $startupDir "mestre-watchdog.vbs"
+    $vbs = 'CreateObject("WScript.Shell").Run "powershell.exe -NoLogo -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File ""' + $watchdogLoop + '""", 0, False'
+    Set-Content -LiteralPath $vbsPath -Value $vbs -Encoding ASCII
+    Write-Ok "Watchdog registrado em $vbsPath."
+} else {
+    Write-Warn2 "scripts\watchdog-loop.ps1 nao encontrado - watchdog pulado."
+}
+
 
 # ---------------------------------------------------------------
 # 5. Registro MCP — prioriza Claude Code (CLI) e cai para Claude Desktop

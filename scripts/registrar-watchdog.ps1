@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   (LEGADO) Registra a tarefa agendada MestreDoPC_Watchdog (SYSTEM, a cada 5 min).
 .DESCRIPTION

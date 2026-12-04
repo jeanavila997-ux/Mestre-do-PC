@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   Watchdog em loop do launcher do Mestre do PC (:7777) — versão user-level.
 .DESCRIPTION
@@ -14,13 +14,15 @@ try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch { }
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $logFile = Join-Path $repoRoot 'logs\watchdog.log'
 $launcher = Join-Path (Join-Path $repoRoot 'mcp-server') 'start-launcher.ps1'
+$psExe = (Get-Command pwsh -ErrorAction SilentlyContinue).Source
+if (-not $psExe) { $psExe = Join-Path $env:WINDIR 'System32WindowsPowerShell1.0powershell.exe' }
 
 function Write-Watchdog([string] $Msg) {
   try { Add-Content -LiteralPath $logFile -Value ('{0} | {1}' -f (Get-Date -Format 'yyyy-MM-ddTHH:mm:sszzz'), $Msg) -Encoding utf8 } catch { }
 }
 
 # Instância única.
-$dup = Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" -ErrorAction SilentlyContinue |
+$dup = Get-CimInstance Win32_Process -Filter "Name='powershell.exe' OR Name='pwsh.exe'" -ErrorAction SilentlyContinue |
   Where-Object { $_.CommandLine -like '*watchdog-loop.ps1*' -and $_.ProcessId -ne $PID }
 if ($dup) { exit }
 
@@ -39,7 +41,7 @@ while ($true) {
         }
       }
       Start-Sleep -Seconds 2
-      pwsh -NoProfile -File $launcher
+      & $psExe -NoProfile -File $launcher
       $voltou = $false
       for ($i = 0; $i -lt 30; $i++) {
         Start-Sleep -Seconds 1
