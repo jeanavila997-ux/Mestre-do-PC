@@ -7,7 +7,7 @@
     }
   },
   "name": "Mestre do PC - Integração",
-  "version": "1.6.2",
+  "version": "1.6.3",
   "description": "Integra o navegador ao Mestre do PC: abas, extrair dados, JSON, design, modo dev e administração do PC.",
   "permissions": [
     "storage",

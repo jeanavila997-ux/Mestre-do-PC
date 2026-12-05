@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import {
   limparTexto, criarMensagem, normalizarHistorico, historicoParaModelo,
   tituloDaConversa, blocosDeTexto, extrairJson, validarHabilidades,
-  montarPromptHabilidades, LIMITE_TEXTO, LIMITE_SALVO,
+  montarPromptHabilidades, mesclarHabilidades, normalizarSalvas, perguntaDaHabilidade,
+  LIMITE_TEXTO, LIMITE_SALVO, LIMITE_HABILIDADES_SALVAS,
 } from "./chat-core.js";
 
 test("mensagens: limpa texto, valida papel e recusa vazio", () => {
@@ -111,4 +112,41 @@ test("montarPromptHabilidades inclui título, URL e JSON truncado", () => {
   assert.match(prompt, /\[\{"nome"/);
   const grande = montarPromptHabilidades({ titulo: "t", url: "u", json: "z".repeat(5000), maxChars: 300 });
   assert.ok(grande.length < 1400);
+});
+
+test("habilidades salvas: anota origem, deduplica por nome e limita o acervo", () => {
+  const sugeridas = [
+    { nome: "Monitorar preço", descricao: "avisa quando cair" },
+    { nome: "monitorar PREÇO", descricao: "duplicada com caixa diferente" },
+    { nome: "Extrair tabela" },
+    { nome: "" },
+  ];
+  const primeira = mesclarHabilidades([], sugeridas, { origem: "https://loja.test/p/1", agora: "2026-01-01T00:00:00Z" });
+  assert.equal(primeira.adicionadas, 2);
+  assert.equal(primeira.total, 2);
+  assert.equal(primeira.habilidades[0].origem, "https://loja.test/p/1");
+  assert.equal(primeira.habilidades[0].criadoEm, "2026-01-01T00:00:00Z");
+  assert.ok(primeira.habilidades[0].id);
+
+  const segunda = mesclarHabilidades(primeira.habilidades, sugeridas, { origem: "https://outro.test" });
+  assert.equal(segunda.adicionadas, 0, "nomes repetidos não entram de novo");
+  assert.equal(segunda.total, 2);
+
+  const muitas = Array.from({ length: LIMITE_HABILIDADES_SALVAS + 5 }, (_, i) => ({ nome: `hab ${i}` }));
+  assert.equal(mesclarHabilidades([], muitas).habilidades.length, LIMITE_HABILIDADES_SALVAS);
+  assert.deepEqual(normalizarSalvas("lixo"), []);
+  assert.equal(normalizarSalvas([{ nome: "x" }, { nome: "X" }]).length, 1);
+});
+
+test("perguntaDaHabilidade monta follow-up com nome, objetivo, entrada e exemplo", () => {
+  const texto = perguntaDaHabilidade(
+    { nome: "Vigiar preço", descricao: "Avisa quando o preço cair", entrada: "URL do produto", exemplo: "1. abrir 2. comparar" },
+    { pagina: "https://loja.test/p/1" },
+  );
+  assert.match(texto, /"Vigiar preço"/);
+  assert.match(texto, /na página https:\/\/loja\.test\/p\/1/);
+  assert.match(texto, /Objetivo: Avisa quando o preço cair/);
+  assert.match(texto, /Entrada necessária: URL do produto/);
+  assert.match(texto, /Exemplo de passos: 1\. abrir 2\. comparar/);
+  assert.match(perguntaDaHabilidade({}), /sem nome/);
 });

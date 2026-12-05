@@ -59,7 +59,7 @@ Abrem um painel em janela própria que age na aba onde você clicou.
   Web Store (apertar F12 continua igual), botões de abrir NotebookLM/OneNote e
   speedtest em duas abas (fast.com continua).
 
-### 💬 Chat (v1.6.2)
+### 💬 Chat (v1.6.2, ampliado na v1.6.3)
 
 O popup ganhou o botão **💬 Chat com IA**, que abre uma página de conversa
 (`chat.html`) com histórico local, Enter envia / Shift+Enter quebra
@@ -75,6 +75,17 @@ linha, e blocos de código renderizados com `textContent` (nada de HTML do model
   para a IA pedindo de 3 a 6 **habilidades personalizadas para aquela página** em
   JSON estrito e mostra o resultado como bloco `json` na conversa.
 - **📥 JSON da página:** insere no campo o JSON extraído, para perguntas de acompanhamento.
+- **🗂️ Habilidades salvas (v1.6.3):** toda sugestão válida entra no acervo
+  (`chrome.storage.local`, deduplicado por nome, máximo 50). O painel lista nome,
+  origem e descrição com **Usar no chat** (monta o follow-up), **⧉ JSON**, **Remover**,
+  além de **⬇️ Exportar** (`mestre-habilidades-AAAA-MM-DD.json`) e **🧹 Limpar**.
+- **⧉ Copiar** e **↻ Regerar (v1.6.3):** copia a resposta ou refaz a última, mantendo a pergunta.
+- **Menu de contexto (v1.6.3):** "💬 Conversar com a IA sobre a seleção" e
+  "💬 Abrir chat desta página" abrem o chat já com a aba e o texto certos.
+- **Sincronizar cópia carregada:** se o navegador carrega a extensão de outra pasta
+  (ex.: Downloads), rode `browser-extension/SINCRONIZAR-CARREGADA.ps1` — ele copia a
+  versão atual para o caminho registrado e preserva o ID (remove `key` só na cópia);
+  depois é só clicar em **Recarregar**.
 
 A página alvo é a que estava ativa quando o chat abriu (`chat.html?tabId=…`);
 se ela fechar, o chat usa a página `http(s)` acessada mais recentemente.
