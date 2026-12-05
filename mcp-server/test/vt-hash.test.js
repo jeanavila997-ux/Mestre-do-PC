@@ -222,3 +222,45 @@ test("vtCacheStatus: cache inexistente nao lanca", async () => {
   assert.equal(r.exists, false);
   assert.equal(r.counts.total, 0);
 });
+
+/* ---------- vtScanUpload (camada 2 gated) ---------- */
+
+test("vtScanUpload: dry-run por padrão só retorna preview (sem upload)", async () => {
+  const { vtScanUpload } = await import("../tools/vt-hash.js");
+  const dir = await mkdtemp(join(tmpdir(), "vt-upload-"));
+  const p = join(dir, "sample.bin");
+  await writeFile(p, "abc");
+  let called = false;
+  const r = await vtScanUpload({ path: p }, { runner: async () => { called = true; return { ok: true, stdout: "{}" }; } });
+  assert.equal(r.ok, true);
+  assert.equal(r.dryRun, true);
+  assert.equal(r.uploaded, false);
+  assert.equal(called, false, "dryRun nao chama a rede");
+  assert.match(r.preview.sha256, /^[a-f0-9]{64}$/);
+});
+
+test("vtScanUpload: sem dupla confirmação bloqueia upload", async () => {
+  const { vtScanUpload } = await import("../tools/vt-hash.js");
+  const dir = await mkdtemp(join(tmpdir(), "vt-upload-"));
+  const p = join(dir, "sample.bin");
+  await writeFile(p, "abc");
+  const r = await vtScanUpload({ path: p, dryRun: false, confirmPublicUpload: true, acknowledge: "ERRADO" }, { runner: async () => ({ ok: true, stdout: "{}" }) });
+  assert.equal(r.ok, false);
+  assert.equal(r.uploaded, false);
+  assert.match(r.error, /confirmação insuficiente/);
+});
+
+test("vtScanUpload: upload real chama runner quando dupla confirmação está ok", async () => {
+  const { vtScanUpload } = await import("../tools/vt-hash.js");
+  const dir = await mkdtemp(join(tmpdir(), "vt-upload-"));
+  const p = join(dir, "sample.bin");
+  await writeFile(p, "abc");
+  let argsRecebidos = null;
+  const r = await vtScanUpload(
+    { path: p, dryRun: false, confirmPublicUpload: true, acknowledge: "I_UNDERSTAND_PUBLIC_UPLOAD", wait: false },
+    { runner: async (args) => { argsRecebidos = args; return { ok: true, stdout: "{\"id\":\"analysis-1\"}" }; } },
+  );
+  assert.equal(r.ok, true);
+  assert.equal(r.uploaded, true);
+  assert.deepEqual(argsRecebidos.slice(0, 3), ["scan", "file", p]);
+});

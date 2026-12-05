@@ -20,8 +20,8 @@
 import { createHash } from "node:crypto";
 import { spawn } from "node:child_process";
 import { createReadStream } from "node:fs";
-import { mkdir, readFile, writeFile, readdir } from "node:fs/promises";
-import { join, dirname } from "node:path";
+import { mkdir, readFile, writeFile, readdir, stat } from "node:fs/promises";
+import { join, dirname, basename, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -419,5 +419,85 @@ export async function vtCacheStatus({ dir = dirCachePadrao(), ttlMs = TTL_PADRAO
     quota: { ...QUOTA },
     ttlHours: Math.round(ttlMs / 3600000),
     totalWallTimeMs: Date.now() - inicio,
+  };
+}
+
+/**
+ * Camada 2 (gated): upload de arquivo ao VirusTotal.
+ *
+ * Fluxo seguro por padrão:
+ *  - dryRun=true: só preview (nome, tamanho, sha256), sem upload.
+ *  - para subir de fato: dryRun=false + dois confirms explícitos.
+ */
+export async function vtScanUpload(input = {}, { runner = runVtCli } = {}) {
+  const filePath = typeof input.path === "string" ? input.path.trim() : "";
+  if (!filePath) {
+    return { ok: false, command: "vt.scan.upload", error: "path é obrigatório" };
+  }
+
+  const absolutePath = resolve(filePath);
+  let file;
+  try {
+    file = await stat(absolutePath);
+  } catch {
+    return { ok: false, command: "vt.scan.upload", error: "arquivo não encontrado" };
+  }
+  if (!file.isFile()) {
+    return { ok: false, command: "vt.scan.upload", error: "path não aponta para arquivo regular" };
+  }
+
+  const digest = await sha256File(absolutePath);
+  const preview = {
+    path: absolutePath,
+    name: basename(absolutePath),
+    sizeBytes: file.size,
+    sha256: digest,
+    warning: "upload ao VirusTotal é público e irreversível",
+  };
+
+  const dryRun = input.dryRun !== false;
+  if (dryRun) {
+    return {
+      ok: true,
+      command: "vt.scan.upload",
+      dryRun: true,
+      uploaded: false,
+      preview,
+      nextStep: "reenvie com dryRun=false + confirmPublicUpload=true + acknowledge='I_UNDERSTAND_PUBLIC_UPLOAD'",
+    };
+  }
+
+  if (input.confirmPublicUpload !== true || input.acknowledge !== "I_UNDERSTAND_PUBLIC_UPLOAD") {
+    return {
+      ok: false,
+      command: "vt.scan.upload",
+      uploaded: false,
+      preview,
+      error: "confirmação insuficiente para upload público irreversível",
+    };
+  }
+
+  const wait = input.wait !== false;
+  const args = ["scan", "file", absolutePath, ...(wait ? ["--wait"] : [])];
+  const saida = await runner(args, { timeoutMs: 120_000 });
+  if (!saida.ok) {
+    return {
+      ok: false,
+      command: "vt.scan.upload",
+      uploaded: false,
+      preview,
+      error: motivoFalhaVt(saida.stderr, saida.error, saida.timedOut, saida.exitCode),
+      stderr: String(saida.stderr || "").slice(0, 400),
+    };
+  }
+
+  const parsed = parseJsonVt(saida.stdout);
+  return {
+    ok: true,
+    command: "vt.scan.upload",
+    dryRun: false,
+    uploaded: true,
+    preview,
+    result: parsed.data || String(saida.stdout || "").trim().slice(0, 1200),
   };
 }

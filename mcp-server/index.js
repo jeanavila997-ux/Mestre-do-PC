@@ -24,7 +24,7 @@ import { createOperonMcp, operonToolSchemas } from "./operon/mcp.js";
 import { callMemoryTool, isMemoryTool, memoryToolSchemas } from "./memory-tools.js";
 import { runSystemCheckup } from "./tools/system-checkup.js";
 import { parseSwInternalsDump } from "./tools/browser-sw-parse.js";
-import { vtHashCheckup, vtHealth, vtCacheStatus, QUOTA as VT_QUOTA } from "./tools/vt-hash.js";
+import { vtHashCheckup, vtHealth, vtCacheStatus, vtScanUpload, QUOTA as VT_QUOTA } from "./tools/vt-hash.js";
 import {
   inspectServiceWorkers,
   stopServiceWorker,
@@ -1432,6 +1432,22 @@ const EXTRA_TOOLS = [
     inputSchema: { type: "object", properties: {}, required: [] },
   },
   {
+    name: "vt_scan_upload",
+    description: "Camada 2 (destrutiva/irreversível): upload de arquivo ao VirusTotal. Por padrão faz dry-run e mostra preview (nome, tamanho, sha256). Para enviar de fato: dryRun=false + confirmPublicUpload=true + acknowledge='I_UNDERSTAND_PUBLIC_UPLOAD'.",
+    annotations: { readOnlyHint: false, destructiveHint: true },
+    inputSchema: {
+      type: "object",
+      properties: {
+        path: { type: "string", description: "Caminho local do arquivo." },
+        dryRun: { type: "boolean", description: "Padrão true (apenas preview)." },
+        wait: { type: "boolean", description: "Aguarda análise remota (default true)." },
+        confirmPublicUpload: { type: "boolean", description: "Confirma upload público irreversível." },
+        acknowledge: { type: "string", description: "Frase exata: I_UNDERSTAND_PUBLIC_UPLOAD" },
+      },
+      required: ["path"],
+    },
+  },
+  {
     name: "browser_sw_inspect",
     description: "Estado VIVO dos service workers via CDP (Chrome/Edge com --remote-debugging-port=9222). Somente leitura: registros, versoes, runningStatus, clients controlados e kind (extension/page). Host travado em 127.0.0.1. Use o parser browser_sw_parse para dumps de texto offline.",
     annotations: { readOnlyHint: true, destructiveHint: false },
@@ -1669,6 +1685,20 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
 
   if (name === "vt_cache_status") {
     const report = await vtCacheStatus();
+    return { isError: !report.ok, content: [{ type: "text", text: JSON.stringify(report, null, 2) }] };
+  }
+
+  if (name === "vt_scan_upload") {
+    const report = await vtScanUpload(args || {});
+    await auditLog(report.ok ? AuditLevel.SECURITY : AuditLevel.WARNING, "vt_scan_upload", {
+      ok: report.ok,
+      uploaded: !!report.uploaded,
+      dryRun: report.dryRun !== false,
+      fileName: report.preview?.name,
+      fileSize: report.preview?.sizeBytes,
+      fileSha256: report.preview?.sha256,
+      ...(report.error ? { error: report.error } : {}),
+    });
     return { isError: !report.ok, content: [{ type: "text", text: JSON.stringify(report, null, 2) }] };
   }
 
