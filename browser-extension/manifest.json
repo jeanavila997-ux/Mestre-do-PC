@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Mestre do PC - Integração",
-  "version": "1.6.3",
+  "version": "1.6.4",
   "description": "Integra o navegador ao Mestre do PC: abas, extrair dados, JSON, design, modo dev e administração do PC.",
   "permissions": [
     "storage",
@@ -9,7 +9,8 @@
     "tabs",
     "contextMenus",
     "scripting",
-    "notifications"
+    "notifications",
+    "sidePanel"
   ],
   "host_permissions": [
     "http://127.0.0.1:7777/*"
@@ -39,5 +40,8 @@
     "https://*/*",
     "http://*/*"
   ],
-  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAraTnwi4JYo5Xbdntae8RR0bBS+ckxBEDD9SZzV8ykJEK0ZsEQkWA/pGMnxXIKzI11JSs05AEKCXHNb4FWKfMosp6PgkpKRl9YrmF7wvoRYTWPRGNwyhkGyn3eaytMQh6KZLIJqLEpmkRSvbbgRECuN+gFoAKWgKgvMpOxPMDfS4XiXrzIUFzZto5ARBkwd5sTuk4eQxDOXa8xXrHQCiQzu7mqsbeoMXyY2dg2BzmebAi3d1KVvrXajgRyvtatesIywFjrSKjhMOMbgJBR+jQP/TTCr8oNaBRFaN1L2YIRW5XVYy+CbyxvG/uQAirT5EaoF2ldfdgvBWL1SWZ9ExAPwIDAQAB"
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAraTnwi4JYo5Xbdntae8RR0bBS+ckxBEDD9SZzV8ykJEK0ZsEQkWA/pGMnxXIKzI11JSs05AEKCXHNb4FWKfMosp6PgkpKRl9YrmF7wvoRYTWPRGNwyhkGyn3eaytMQh6KZLIJqLEpmkRSvbbgRECuN+gFoAKWgKgvMpOxPMDfS4XiXrzIUFzZto5ARBkwd5sTuk4eQxDOXa8xXrHQCiQzu7mqsbeoMXyY2dg2BzmebAi3d1KVvrXajgRyvtatesIywFjrSKjhMOMbgJBR+jQP/TTCr8oNaBRFaN1L2YIRW5XVYy+CbyxvG/uQAirT5EaoF2ldfdgvBWL1SWZ9ExAPwIDAQAB",
+  "side_panel": {
+    "default_path": "chat.html"
+  }
 }

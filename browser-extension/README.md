@@ -87,6 +87,21 @@ linha, e blocos de código renderizados com `textContent` (nada de HTML do model
   versão atual para o caminho registrado e preserva o ID (remove `key` só na cópia);
   depois é só clicar em **Recarregar**.
 
+### 🪟 Painel lateral (v1.6.4)
+
+O chat abre no **painel lateral** do navegador (Chrome/Edge 114+ via `sidePanel`,
+Firefox via `sidebar_action`) quando o botão **💬 Chat com IA** é usado no popup:
+
+- `manifest.json`: permissão `sidePanel` + `side_panel.default_path = chat.html`;
+  `manifest-firefox.json`: `sidebar_action.default_panel = chat.html`.
+- Sem suporte ao painel, o popup cai para uma aba (`chat.html?tabId=…`).
+- O painel **não é aba**: a página alvo é a aba ativa da janela, exibida na barra
+  como `🎯 host` e atualizada quando você troca de aba (`tabs.onActivated`/`onUpdated`).
+- Texto vindo do menu de contexto chega por `chrome.storage.session` (`pendingPrompt`),
+  já que o caminho do painel não aceita query string.
+- Layout responsivo abaixo de 520 px: barra compacta, botão Enviar em largura total,
+  rodapé/aviso ocultos.
+
 A página alvo é a que estava ativa quando o chat abriu (`chat.html?tabId=…`);
 se ela fechar, o chat usa a página `http(s)` acessada mais recentemente.
 
