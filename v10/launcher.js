@@ -60,7 +60,7 @@ function loadGeneratedExtensionToken() {
   const token = randomBytes(24).toString("hex");
   try {
     mkdirSync(join(__dirname, "data"), { recursive: true });
-    writeFileSync(EXTENSION_TOKEN_FILE, JSON.stringify({ token, criado_em: new Date().toISOString() }, null, 2) + "\n");
+    writeFileSync(EXTENSION_TOKEN_FILE, JSON.stringify({ token, criado_em: new Date().toISOString() }, null, 2) + "\n", { encoding: "utf8", mode: 0o600 });
   } catch { /* sem arquivo, token vive só nesta execução */ }
   return token;
 }
@@ -969,7 +969,9 @@ const server = http.createServer(async (req, res) => {
     // Token da extensão: só o painel na própria origem com sessão válida consegue ler.
     // A página de chaves usa isto para mostrar/copiar o token da extensão do navegador.
     if (path === "/extension-token" && req.method === "GET") {
-      if (!isAuthorized(req) || headerValue(req, "x-mestre-client") !== "v10-web") {
+      // Least privilege: só o painel desktop local (loopback direto) lê o token.
+      // Mobile na LAN/túnel fica de fora mesmo com MESTRE_MOBILE_TOKEN válido.
+      if (!isAuthorized(req) || headerValue(req, "x-mestre-client") !== "v10-web" || !isDirectLoopback(req)) {
         return sendJson(res, 403, { error: "Cliente não autorizado." }, allowedOrigin);
       }
       return sendJson(res, 200, { token: EXTENSION_TOKEN, origem: EXTENSION_TOKEN_SOURCE }, allowedOrigin);

@@ -1,5 +1,6 @@
 // Rotas /providers* — seção "Chaves de API & Provedores" (somente 127.0.0.1)
 import { checkPromptInjection } from "../mcp-server/security.js";
+import { auditLog, AuditLevel } from "../mcp-server/audit-logger.js";
 import { listProviders, createProvider, deleteProvider, updateProvider, setDefault, testProvider, listModels, chat, chatStream } from "./providers/index.js";
 
 function blockedInjection(messages) {
@@ -33,7 +34,17 @@ export async function handleProviderRoutes(req, res, url, { sendJson, readBody, 
   try {
     if (path === "/providers" && req.method === "GET") return sendJson(res, 200, listProviders(), allowedOrigin), true;
     if (path === "/providers" && req.method === "POST") {
-      const b = await readBody(req, 64 * 1024); return sendJson(res, 201, createProvider(b), allowedOrigin), true;
+      const b = await readBody(req, 64 * 1024);
+      const criado = createProvider(b);
+      const card = criado.providers.find((p) => p.id === criado.id);
+      let host = "";
+      try { host = new URL(card?.baseUrl || "").host; } catch { /* host opcional na auditoria */ }
+      // Auditoria sem segredo: registra id/nome/host, nunca a chave.
+      await auditLog(AuditLevel.SECURITY, "provider_create", {
+        id: criado.id, nome: String(b?.name || "").slice(0, 80), host,
+        comChave: Boolean(b?.apiKey), padrao: criado.defaultProvider === criado.id,
+      }, req.headers["x-mestre-client"] || "unknown");
+      return sendJson(res, 201, criado, allowedOrigin), true;
     }
     if (path === "/providers/default" && req.method === "POST") {
       const b = await readBody(req, 16 * 1024); return sendJson(res, 200, setDefault(b.id), allowedOrigin), true;
@@ -51,9 +62,22 @@ export async function handleProviderRoutes(req, res, url, { sendJson, readBody, 
       if (action === "test" && req.method === "POST") return sendJson(res, 200, await testProvider(id), allowedOrigin), true;
       if (action === "models") return sendJson(res, 200, { models: await listModels(id) }, allowedOrigin), true;
       if (!action && req.method === "POST") {
-        const b = await readBody(req, 64 * 1024); return sendJson(res, 200, updateProvider(id, b), allowedOrigin), true;
+        const b = await readBody(req, 64 * 1024);
+        const antes = listProviders().providers.find((p) => p.id === id);
+        const atualizado = updateProvider(id, b);
+        await auditLog(AuditLevel.SECURITY, "provider_update", {
+          id, baseUrlMudou: Boolean(b?.baseUrl) && b.baseUrl !== antes?.baseUrl,
+          chaveDefinida: typeof b?.apiKey === "string" && Boolean(b.apiKey),
+          chaveApagada: b?.clearKey === true, reset: b?.reset === true,
+          habilitado: typeof b?.enabled === "boolean" ? b.enabled : undefined,
+        }, req.headers["x-mestre-client"] || "unknown");
+        return sendJson(res, 200, atualizado, allowedOrigin), true;
       }
-      if (!action && req.method === "DELETE") return sendJson(res, 200, deleteProvider(id), allowedOrigin), true;
+      if (!action && req.method === "DELETE") {
+        const removido = deleteProvider(id);
+        await auditLog(AuditLevel.SECURITY, "provider_delete", { id }, req.headers["x-mestre-client"] || "unknown");
+        return sendJson(res, 200, removido, allowedOrigin), true;
+      }
     }
     sendJson(res, 404, { error: "Rota não encontrada" }, allowedOrigin); return true;
   } catch (e) {
