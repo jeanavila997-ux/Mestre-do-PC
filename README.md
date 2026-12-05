@@ -64,6 +64,15 @@ Diagnóstico Wi-Fi do Windows via `netsh wlan`, sem dependência externa:
 - `wifi_netsh_interfaces` / `drivers` / `networks` / `profiles` — somente leitura.
 - `wifi_netsh_report` — relatório HTML histórico de conexões (requer admin).
 - `wifi_netsh_key_clear` — perfil salvo com **senha mascarada** (o Mestre nunca exibe nem registra a senha real).
+
+### MOD-WIFI — Camada B (laboratório, parcialmente liberada)
+Só a fatia de leitura está liberada; nada executa comando remoto:
+- `wifi_labhost_list` — lista os hosts cadastrados em `wifi/lab-hosts.json` (sem credenciais).
+- `wifi_labhost_status` — host cadastrado? alcançável? Faz no máximo **um** teste TCP (sem SSH), com timeout curto.
+- Endereço só é aceito se for IP privado/loopback ou hostname interno; FQDN externo exige `allowPublicDns: true` explícito.
+- Monitor mode / recon / deauth continuam **bloqueados** até existir escopo/RoE aprovado (`scope_validate`).
+
+### Gate de escopo
 - `scope_validate` — gate genérico de escopo/RoE (inline ou `scopePath`) para operações sensíveis atuais/futuras. Exemplos: `wifi/scope/example-lab.json` e `wifi/lab-hosts.json`.
 - O gate é aplicado às operações destrutivas (`browser_sw_stop`, `browser_sw_unregister`, `vt_scan_upload`): escopo informado é sempre validado (fail-closed); escopo passa a ser obrigatório com `MESTRE_SCOPE_GATE=1`.
 

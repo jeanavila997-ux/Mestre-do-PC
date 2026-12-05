@@ -27,6 +27,7 @@
 - **MOD-VT — camada 2 gated**: `vt_scan_upload` com dry-run por padrão e upload só mediante dupla confirmação explícita.
 - **MOD-VT — evidências no Obsidian**: `vt_evidence` (gera Markdown puro) e `vt_evidence_write` (grava em `Mestre/Evidencias-VT/`), fechando o fluxo `checkup → evidência → sync_obsidian → search_obsidian`.
 - **MOD-WIFI Camada A**: 6 operações `netsh wlan` (interfaces/drivers/networks/profiles/report + `key_clear` com SSID validado e **senha mascarada**).
+- **MOD-WIFI Camada B (leitura)**: `wifi_labhost_list` e `wifi_labhost_status` — cadastro `wifi/lab-hosts.json` validado (IP privado/loopback ou hostname interno; FQDN externo só com `allowPublicDns`) e no máximo **um** probe TCP, sem SSH e sem comando remoto. Monitor mode/recon seguem bloqueados.
 - **Gate genérico `scope_validate`**: valida escopo/RoE (inline ou `scopePath` .json), janela temporal e allowlist de ações. Exemplos base: `wifi/scope/example-lab.json` e `wifi/lab-hosts.json`.
 
 ### security

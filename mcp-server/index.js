@@ -32,6 +32,7 @@ import {
   diffServiceWorkers,
 } from "./tools/browser-sw-cdp.js";
 import { validateScope, enforceScopeGate, stripScopeArgs } from "./tools/scope-validate.js";
+import { listLabHosts, labHostStatus, listScopeFiles } from "./tools/wifi-labhost.js";
 
 import { isLocalMcpEnabled, refreshLocalMcpTokenFromFile } from "./auth/local-token.js"; // força carga de .env.local e expõe o token
 import { assertPublicWebhookUrl } from "./security/webhook-url.js";
@@ -1532,6 +1533,27 @@ const EXTRA_TOOLS = [
     },
   },
   {
+    name: "wifi_labhost_list",
+    description: "Lista os hosts de laboratorio Wi-Fi cadastrados em wifi/lab-hosts.json (id, nome, endereco, transporte, porta). Somente leitura: nao conecta, nao expoe usuario/senha. Sem cadastro, devolve erro claro.",
+    annotations: { readOnlyHint: true, destructiveHint: false },
+    inputSchema: { type: "object", properties: {}, required: [] },
+  },
+  {
+    name: "wifi_labhost_status",
+    description: "Status do host de laboratorio Wi-Fi: esta cadastrado? esta alcancavel? Faz no maximo UM teste TCP (sem SSH, sem comando remoto). A Camada B (monitor mode/recon) continua bloqueada mesmo com alcance OK — exige escopo/RoE aprovado.",
+    annotations: { readOnlyHint: true, destructiveHint: false },
+    inputSchema: {
+      type: "object",
+      properties: {
+        hostId: { type: "string", description: "id do host em wifi/lab-hosts.json (padrao: primeiro habilitado)." },
+        probe: { type: "boolean", description: "true (padrao) faz um teste TCP; false so consulta o cadastro." },
+        port: { type: "number", minimum: 1, maximum: 65535, description: "Porta a testar (padrao: a do host, 22 para ssh)." },
+        timeoutMs: { type: "number", minimum: 250, maximum: 8000, description: "Timeout do teste TCP (padrao 2500 ms)." },
+      },
+      required: [],
+    },
+  },
+  {
     name: "scope_validate",
     description: "Valida um escopo/RoE genérico (inline ou via scopePath .json): janela temporal, aprovação de RoE e allowlist de ações. Gate reutilizável para operações sensíveis (Wi-Fi e futuros módulos). Somente leitura.",
     annotations: { readOnlyHint: true, destructiveHint: false },
@@ -1774,6 +1796,31 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
     } catch (err) {
       await auditLog(AuditLevel.WARNING, "vt_evidence_write_failed", { error: err?.message || String(err) });
       return { isError: true, content: [{ type: "text", text: `Falha ao gravar evidencia: ${err?.message || err}` }] };
+    }
+  }
+
+  if (name === "wifi_labhost_list") {
+    const report = await listLabHosts();
+    return { isError: !report.ok, content: [{ type: "text", text: JSON.stringify(report, null, 2) }] };
+  }
+
+  if (name === "wifi_labhost_status") {
+    try {
+      const report = await labHostStatus(args || {});
+      await auditLog(report.ok ? AuditLevel.INFO : AuditLevel.WARNING, "wifi_labhost_status", {
+        hostId: report.host?.id || null,
+        registered: report.registered,
+        probed: !!report.probed,
+        reachable: report.reachable,
+        port: report.port,
+        ...(report.reason ? { reason: report.reason } : {}),
+      });
+      const escopos = await listScopeFiles();
+      const saida = { ...report, scopeFiles: escopos, scopeReady: escopos.length > 0 };
+      return { isError: !report.ok, content: [{ type: "text", text: JSON.stringify(saida, null, 2) }] };
+    } catch (err) {
+      await auditLog(AuditLevel.ERROR, "wifi_labhost_status_failed", { error: err?.message || String(err) });
+      return { isError: true, content: [{ type: "text", text: "Falha ao consultar o host de laboratorio: " + (err?.message || err) }] };
     }
   }
 
