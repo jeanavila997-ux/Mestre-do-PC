@@ -296,6 +296,58 @@ Arquivos principais:
 - `tools-actions.js` — design por site e abertura do painel.
 - `mestre-api.js` — chamadas ao launcher (`/run`, `/run-status`, `/ollama/chat`).
 
+### Quando é preciso recarregar (↻)
+
+Só alguns componentes leem o disco na hora. Use esta tabela para não perder tempo
+(nem cair em "por que minha mudança não apareceu?"):
+
+| Componente alterado | Precisa recarregar? |
+|---|---|
+| `manifest.json` (versão, permissões, `side_panel`, `key`) | **Sim** |
+| `background.js` (service worker) | **Sim** |
+| `page-scripts.js` (script injetado) | **Sim** + recarregar a página alvo |
+| `popup.html` / `popup.js` | Não (só reabrir o popup) |
+| `options.html` / `options.js` | Não (só reabrir a página) |
+| `chat.html`, `chat.js`, `tools.html` | Não (só recarregar a aba/painel) |
+
+### Onde ver erro e log
+
+1. **Erros da extensão**: `chrome://extensions` → botão **Errors** no card. É o primeiro
+   lugar a olhar quando "nada acontece" (import quebrado, manifest inválido).
+2. **Popup**: abra o popup → clique com o botão direito → **Inspect** → aba **Console**.
+3. **Service worker** (menus de contexto, `background.js`): no card da extensão, clique em
+   **service worker** (ou em *Inspect views*) → Console. Ele **hiberna**: ao reabrir, os
+   `console.log` antigos somem.
+4. **Página do chat / painel lateral**: botão direito → **Inspect**.
+
+### Por que "carregou mas não funciona"
+
+Causa mais comum: **arquivo importado fora do pacote**. O módulo existe na fonte, o
+`build.js` não o inclui e o `import` quebra em runtime (aconteceu com
+`llm-providers.js`). O `build.js` e o `build.test.js` agora falham nesse caso —
+rode `npm test` antes de publicar.
+
+Outra: **service worker antigo em cache**. Depois de mexer em `background.js` ou no
+manifest, clique em **Recarregar**; fechar e abrir o popup não basta.
+
+### Autocomplete das APIs do Chrome
+
+Para ter sugestões de `chrome.*` no editor:
+
+```bash
+npm i -D chrome-types
+```
+
+e crie `jsconfig.json` na pasta com:
+
+```json
+{ "compilerOptions": { "types": ["chrome-types"], "checkJs": false }, "include": ["*.js"] }
+```
+
+O pacote acompanha o Chromium e vale atualizar junto com o navegador. As páginas da
+extensão usam ES modules (`<script type="module">`), então todo `import` relativo
+precisa estar empacotado — é o que o teste de build verifica.
+
 ## Permissões
 
 - `storage`: salvar token, URLs e consentimento neste perfil.
@@ -304,6 +356,8 @@ Arquivos principais:
 - `scripting`: extrair seleção da página.
 - `host_permissions`: acesso apenas a `http://127.0.0.1:7777/*` (launcher local).
 - `notifications`: resultados e erros das ações do menu de contexto.
+- `sidePanel`: abrir o chat no painel lateral (Chrome/Edge 114+); no Firefox o
+  equivalente é o `sidebar_action` do manifesto (não usa permissão).
 - `optional_host_permissions`: outras portas de `127.0.0.1`, solicitadas ao configurar apps locais;
   `http(s)://*/*` só se você ligar "Reaplicar sozinho ao abrir o site" no Design.
 
