@@ -28,9 +28,42 @@ Aplicativo local de diagnóstico, manutenção e automação do Windows com inte
 
 - **Diagnóstico Completo:** Análise em tempo real de memória RAM, disco, processos, rede e saúde do sistema.
 - **Limpeza e Reparo:** Automação de tarefas de manutenção, limpeza de arquivos temporários e otimização do Windows.
-- **Servidor MCP Integrado:** Mais de 480 ferramentas publicadas via protocolo MCP (`stdio` e `HTTP-SSE`) para assistentes como Claude Code, VS Code, Codex e Google Antigravity SDK.
+- **Servidor MCP Integrado:** Mais de 490 ferramentas publicadas via protocolo MCP (`stdio` e `HTTP-SSE`) para assistentes como Claude Code, VS Code, Codex e Google Antigravity SDK.
 - **Integração com IA (Ollama):** Suporte nativo a modelos locais e cloud (Qwen, Kimi, GLM, Gemma, etc.) para análise de logs e suporte interativo.
 - **Execução Segura:** Controle estrito via whitelist (`v10/allowed-operations.json`), validação de tokens e auditoria com logs.
+
+---
+
+## 🧩 Módulos de Diagnóstico e Segurança
+
+Novos módulos integrados ao servidor MCP (tools chamáveis pelo assistente) e à whitelist do launcher.
+
+### MOD-DIAG — Diagnóstico em lote
+Checkup consolidado do Windows com tolerância a falha parcial (um módulo falhando não derruba os demais):
+- **Tool `diag_system_checkup`** — GPU/VRAM (inclui `nvidia-smi`), discos/volumes + S.M.A.R.T., e rede (ping ICMP + DNS).
+- Alvos de rede passam por allowlist estrita (IPv4/hostname); entradas inválidas são descartadas sem eco (anti prompt-injection).
+- `summary.failures[]` explica **por que** cada módulo falhou (`{module, commandId, reason}`).
+
+### MOD-SW — Service Workers e extensões
+Diagnóstico de service workers em dois modos complementares:
+- **`browser_sw_parse`** — parser puro-JS do dump `chrome://serviceworker-internals` (offline, sem PowerShell nem privilégio).
+- **`browser_sw_inspect`** — estado **vivo** via CDP (Chrome/Edge com `--remote-debugging-port=9222`): registros, versões, `runningStatus`, clients controlados.
+- **`browser_sw_diff`** — compara dois snapshots (texto ou CDP) e mostra novos/removidos/mudanças.
+- **`browser_sw_stop` / `browser_sw_unregister`** — destrutivos, exigem alvo explícito (nunca "todos").
+- **`browser_inventario_extensoes`** (launcher) — inventário de extensões Chrome/Edge/Brave (nome, versão, manifest_version).
+
+### MOD-VT — Threat intel (VirusTotal, hash-first)
+Consulta ao VirusTotal **sem enviar o arquivo**: calcula SHA-256 local e consulta apenas o hash.
+- **Tools `vt_health` e `vt_hash_checkup`** — veredito `clean/suspicious/malicious` + contagem de engines.
+- **Cache 24 h** em `v10/data/vt-cache/` + rate limit (cota gratuita: 4/min, 500/dia).
+- Credencial `VTCLI_APIKEY` em `.env.local` (nunca via `--apikey`). Instalação pinada: `scripts/install-prereqs.ps1`.
+- **Upload (`vt_file_scan`) desativado por padrão** — publicar um arquivo no VirusTotal é irreversível. Detalhes em [docs/VT-CLI.md](docs/VT-CLI.md).
+
+### MOD-WIFI — Camada A (netsh nativo)
+Diagnóstico Wi-Fi do Windows via `netsh wlan`, sem dependência externa:
+- `wifi_netsh_interfaces` / `drivers` / `networks` / `profiles` — somente leitura.
+- `wifi_netsh_report` — relatório HTML histórico de conexões (requer admin).
+- `wifi_netsh_key_clear` — perfil salvo com **senha mascarada** (o Mestre nunca exibe nem registra a senha real).
 
 ---
 
@@ -172,7 +205,7 @@ Consulte o arquivo [SECURITY.md](SECURITY.md) para diretrizes de segurança comp
 | Diretório | Descrição |
 | :--- | :--- |
 | [`v10/`](v10/) | Interface web do usuário e backend do launcher local (`127.0.0.1:7777`). |
-| [`mcp-server/`](mcp-server/) | Servidor MCP com mais de 480 ferramentas de automação e integração de IA. |
+| [`mcp-server/`](mcp-server/) | Servidor MCP com mais de 490 ferramentas de automação e integração de IA. |
 | [`dist/site/`](dist/site/) | Landing page e documentação estática do projeto. |
 | [`docs/`](docs/) | Guias de arquitetura, instalação, segurança e integrações. |
 | [`scripts/`](scripts/) | Scripts utilitários de automação, validação e sincronização Git. |
