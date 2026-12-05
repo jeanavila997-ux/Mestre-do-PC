@@ -3,6 +3,7 @@ export const DEFAULTS = {
   extensionToken: "",
   allowPageAnalysis: false,
   analysisModel: "qwen2.5-coder:3b-instruct",
+  virustotalApiKey: "",
 };
 
 export async function getSettings() {

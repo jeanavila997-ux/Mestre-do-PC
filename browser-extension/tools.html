@@ -59,15 +59,58 @@
     </div>
   </header>
   <nav role="tablist" aria-label="Ferramentas">
+    <button role="tab" data-view="pesquisa">🔎 Pesquisar</button>
     <button role="tab" data-view="extrair">📋 Extrair</button>
+    <button role="tab" data-view="markdown">📝 Markdown</button>
     <button role="tab" data-view="json">🧾 JSON</button>
     <button role="tab" data-view="design">🎨 Design</button>
     <button role="tab" data-view="dev">🧪 Modo dev</button>
     <button role="tab" data-view="apps">🗒️ Nota</button>
-    <button role="tab" data-view="admin">🛡️ Administração</button>
+    <button role="tab" data-view="seguranca">🛡️ Segurança</button>
+    <button role="tab" data-view="admin">⚙️ Administração</button>
   </nav>
   <main>
     <div id="msg" class="msg" role="status" aria-live="polite"></div>
+
+    <section id="view-pesquisa" role="tabpanel">
+      <h2>🔎 Pesquisa no navegador</h2>
+      <p class="hint">Busca na página atual, na web (pelo Mestre local) ou nos mecanismos que você escolher.</p>
+      <div class="row">
+        <input id="searchTerm" type="search" placeholder="O que procurar?" aria-label="Termo de busca" />
+        <button id="btnFindPage" class="primary">🔍 Buscar nesta página</button>
+        <button id="btnFindClear" disabled>✕ Limpar marcas</button>
+      </div>
+      <div class="row">
+        <button id="btnSearchSelected">📌 Buscar seleção na página</button>
+        <span id="findCount" class="hint"></span>
+      </div>
+      <div class="row">
+        <button id="btnWebSearch" class="primary">🌐 Pesquisar na web (Mestre)</button>
+        <select id="webMax" aria-label="Quantidade de resultados">
+          <option value="3">3 resultados</option><option value="5" selected>5 resultados</option><option value="10">10 resultados</option>
+        </select>
+      </div>
+      <div class="row">
+        <label>Abrir em <select id="searchEngine"></select></label>
+        <button id="btnSearchEngine">↗ Abrir busca no mecanismo</button>
+      </div>
+      <div id="webResults"></div>
+      <div class="row"><button id="btnSearchTabs">🗂️ Filtrar abas abertas por este termo</button></div>
+      <div id="tabsResults"></div>
+    </section>
+
+    <section id="view-markdown" role="tabpanel" hidden>
+      <h2>📝 Markdown completo da página</h2>
+      <p class="hint">Converte a página atual (títulos, listas, links, tabelas e código) em Markdown. Nada é enviado para fora.</p>
+      <div class="row">
+        <button id="btnMarkdown" class="primary">Gerar Markdown</button>
+        <button id="btnMarkdownCopy" disabled>Copiar</button>
+        <button id="btnMarkdownSave" disabled>Baixar .md</button>
+        <button id="btnMarkdownAI" disabled>🧠 Enviar para a IA do Mestre</button>
+      </div>
+      <div id="markdownInfo" class="hint"></div>
+      <pre id="markdownOut" tabindex="0"></pre>
+    </section>
 
     <section id="view-extrair" role="tabpanel">
       <h2>📋 Extrair lista de informações</h2>
@@ -145,6 +188,26 @@
         <div class="row">
           <button id="btnOneNoteCopy" class="primary">Copiar página como nota</button>
         </div>
+      </div>
+    </section>
+
+    <section id="view-seguranca" role="tabpanel" hidden>
+      <h2>🛡️ Segurança do link (VirusTotal)</h2>
+      <p class="hint">Consulta o VirusTotal com a chave salva nas opções. Só o link é enviado para <code>www.virustotal.com</code>.
+        Sem chave, o painel abre o relatório público no navegador.</p>
+      <div class="row">
+        <input id="vtUrl" type="text" placeholder="https://exemplo.com/..." aria-label="Link para analisar" />
+        <button id="btnVtUseTab">Usar link desta aba</button>
+      </div>
+      <div class="row">
+        <button id="btnVtCheck" class="primary">🔎 Analisar link</button>
+        <button id="btnVtOpen" disabled>↗ Abrir relatório no VirusTotal</button>
+      </div>
+      <div id="vtVerdict" class="card" hidden></div>
+      <div id="vtDetections" class="table-wrap"></div>
+      <div class="card">
+        <p class="hint">A análise é <b>por link (URL)</b>, não abre a página. O veredito vem dos motores do VirusTotal e pode não detectar
+          ameaças recém-publicadas. Desconfie de encurtadores e de páginas que pedem senha ou pagamento.</p>
       </div>
     </section>
 

@@ -21,10 +21,22 @@ Extensão Manifest V3 para integrar o navegador com o **Mestre do PC V10** (laun
 - Configuração segura por token (`MESTRE_EXTENSION_TOKEN` ou token gerado).
 - Atalho de instalação unpacked: `pwsh -File browser-extension/INSTALAR-UNPACKED.ps1`.
 
-### 🧰 Ferramentas (v1.4.0)
+### 🧰 Ferramentas (v1.6.0)
 
 Ficam no popup (seção **Ferramentas**) e no botão direito (**Mestre do PC: Ferramentas**).
 Abrem um painel em janela própria que age na aba onde você clicou.
+
+- 🔎 **Pesquisar:** busca e destaca o termo na página atual (com contagem), busca a seleção,
+  pesquisa na web pelo launcher local (`/api/web-search`), abre a busca em Google/DuckDuckGo/
+  Bing/Startpage e filtra as abas abertas pelo termo.
+- 📝 **Markdown completo:** converte a página em Markdown (títulos, listas, links, tabelas,
+  citação e código), com front-matter de origem/data; copiar, baixar `.md` ou pedir resumo à IA local.
+- 🎨 **Design:** temas **Claro, Escuro, Preto, Branco puro e Sistema (claro/escuro automático)**,
+  além de Neon JARVIS, Leitura limpa e Alto contraste; tamanho de fonte, largura do texto e
+  esconder anúncios. Fica salvo por site.
+- 🛡️ **Segurança (VirusTotal):** analisa o link da aba (ou um link colado) e mostra veredito
+  (malicioso/suspeito/limpo/não detectado), proporção de motores, última análise e a lista de
+  detecções. Usa a chave salva nas opções e só envia a URL para `www.virustotal.com`.
 
 - 📋 **Extrair lista de informações:** tabelas, listas, links, e-mails, telefones, preços
   e títulos. Copiar (cola no Excel/Sheets), baixar CSV (`;`, UTF-8 com BOM) ou JSON.

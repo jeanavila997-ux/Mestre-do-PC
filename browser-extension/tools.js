@@ -3,20 +3,26 @@
  * Abre numa janela própria e age na aba que estava ativa (activeTab).
  */
 import {
-  ADMIN_CLASS_LABEL, ADMIN_OPS, DEFAULT_DESIGN, EXTRACT_TYPES, THEMES,
-  adminConfirmationOk, adminNeedsConfirmation, buildPageSummary, canScriptUrl, findAdminOp,
-  formatJson, formatNoteText, normalizeDesign, rowsForType, rowsToObjects, safeFileName, searchLines,
+  ADMIN_CLASS_LABEL, ADMIN_OPS, DEFAULT_DESIGN, EXTRACT_TYPES, SEARCH_ENGINES, THEMES,
+  adminConfirmationOk, adminNeedsConfirmation, buildMarkdownDocument, buildPageSummary, canScriptUrl,
+  findAdminOp, formatJson, formatNoteText, isAnalyzableUrl, markdownFileName, normalizeDesign,
+  rowsForType, rowsToObjects, safeFileName, searchEngineUrl, searchLines,
   summarizeCookies, summarizeStorageEntries, summaryPrompt, toCsv, tryParseJson, TOOL_VIEWS,
 } from "./tools-core.js";
-import { clearSiteData, collectDevInfo, extractPageRaw, installDevHook, readNoteContext } from "./page-scripts.js";
+import {
+  clearFindHighlights, clearSiteData, collectDevInfo, extractPageRaw, findInPage, installDevHook,
+  pageToMarkdown, readNoteContext,
+} from "./page-scripts.js";
 import {
   autoDesignOriginsFor, applyDesignToTab, getDesignFor, hasAutoDesignPermission, saveDesignFor,
 } from "./tools-actions.js";
-import { askMestreAI, runOperation, waitForJob } from "./mestre-api.js";
+import { askMestreAI, runOperation, searchWeb, virusTotalUrl, waitForJob } from "./mestre-api.js";
+import { getSettings } from "./settings.js";
+import { requestHostPermission } from "./llm-providers.js";
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
-const state = { tab: null, raw: null, extracted: null, jsonText: "", jsonSummary: null, adminOp: null };
+const state = { tab: null, raw: null, extracted: null, jsonText: "", jsonSummary: null, adminOp: null, markdown: "", markdownDoc: null };
 
 function show(msg, type = "success") {
   const el = $("msg");
@@ -375,6 +381,192 @@ function wire() {
   $("adminConfirm").addEventListener("change", updateAdminRunButton);
   $("adminTyped").addEventListener("input", updateAdminRunButton);
   on("btnAdminRun", runAdmin);
+
+  wirePesquisa();
+  wireMarkdown();
+  wireSeguranca();
+}
+
+/* ---------- Pesquisa no navegador ---------- */
+
+function wirePesquisa() {
+  for (const [id, e] of Object.entries(SEARCH_ENGINES)) $("searchEngine").append(el("option", { value: id, text: e.label }));
+
+  on("btnFindPage", async () => {
+    const termo = $("searchTerm").value.trim();
+    if (!termo) throw new Error("Digite o termo que quer achar nesta página.");
+    const r = await inject(findInPage, { args: [termo] });
+    $("findCount").textContent = r?.count ? `✅ ${r.count} ocorrência(s) destacada(s).` : "Nada encontrado nesta página.";
+    $("btnFindClear").disabled = !r?.count;
+    show(r?.count ? `“${termo}” marcado ${r.count}x.` : "Nenhuma ocorrência.", r?.count ? "success" : "error");
+  });
+  on("btnFindClear", async () => {
+    await inject(clearFindHighlights);
+    $("findCount").textContent = "";
+    $("btnFindClear").disabled = true;
+    show("Marcas removidas.");
+  });
+  on("btnSearchSelected", async () => {
+    const sel = String(await inject(() => String(window.getSelection() || "").trim()) || "").slice(0, 200);
+    if (!sel) throw new Error("Selecione um texto na página primeiro.");
+    $("searchTerm").value = sel;
+    const r = await inject(findInPage, { args: [sel] });
+    $("findCount").textContent = `✅ ${r?.count || 0} ocorrência(s) da seleção.`;
+    $("btnFindClear").disabled = !r?.count;
+  });
+  on("btnWebSearch", async () => {
+    const termo = $("searchTerm").value.trim();
+    if (!termo) throw new Error("Digite o termo da pesquisa.");
+    $("webResults").replaceChildren(el("p", { class: "hint", text: "Pesquisando na web pelo Mestre…" }));
+    const resultados = await searchWeb(termo, Number($("webMax").value));
+    renderWebResults(resultados);
+  });
+  on("btnSearchEngine", async () => {
+    const termo = $("searchTerm").value.trim();
+    const url = searchEngineUrl($("searchEngine").value, termo);
+    if (!url) throw new Error("Digite o termo da pesquisa.");
+    await chrome.tabs.create({ url });
+    show("Busca aberta em nova aba.");
+  });
+  on("btnSearchTabs", async () => {
+    const termo = $("searchTerm").value.trim().toLowerCase();
+    const abas = await chrome.tabs.query({});
+    const achadas = termo
+      ? abas.filter((t) => `${t.title} ${t.url}`.toLowerCase().includes(termo))
+      : [];
+    renderTabsResults(achadas, termo);
+  });
+}
+
+function renderWebResults(resultados) {
+  const box = $("webResults");
+  if (!Array.isArray(resultados) || !resultados.length) {
+    box.replaceChildren(el("p", { class: "hint", text: "O Mestre não retornou resultados para esta busca." }));
+    return;
+  }
+  box.replaceChildren(...resultados.map((r) => {
+    const card = el("div", { class: "card" });
+    const a = el("a", { href: r.url || r.link || "#", target: "_blank", rel: "noopener noreferrer", text: r.title || r.url || "(sem título)" });
+    card.append(a);
+    if (r.snippet || r.description) card.append(el("p", { class: "hint", text: String(r.snippet || r.description).slice(0, 300) }));
+    if (r.url || r.link) card.append(el("p", { class: "hint", text: String(r.url || r.link).slice(0, 120) }));
+    return card;
+  }));
+}
+
+function renderTabsResults(abas, termo) {
+  const box = $("tabsResults");
+  if (!termo) { box.replaceChildren(el("p", { class: "hint", text: "Digite um termo para filtrar as abas." })); return; }
+  if (!abas.length) { box.replaceChildren(el("p", { class: "hint", text: `Nenhuma aba aberta contém “${termo}”.` })); return; }
+  box.replaceChildren(...abas.map((t) => {
+    const linha = el("div", { class: "card" });
+    const b = el("button", { text: "Ir para esta aba" });
+    b.addEventListener("click", () => chrome.tabs.update(t.id, { active: true }).catch(() => {}));
+    linha.append(el("p", { class: "hint", text: `${t.title || "(sem título)"} — ${String(t.url || "").slice(0, 90)}` }), b);
+    return linha;
+  }));
+}
+
+/* ---------- Markdown completo ---------- */
+
+function wireMarkdown() {
+  on("btnMarkdown", doMarkdown);
+  on("btnMarkdownCopy", async () => { await copy(state.markdown); show("Markdown copiado."); });
+  on("btnMarkdownSave", async () => download(markdownFileName(state.markdownDoc?.title, state.markdownDoc?.url), state.markdown, "text/markdown;charset=utf-8"));
+  on("btnMarkdownAI", async () => {
+    if (!state.markdown) throw new Error("Gere o Markdown primeiro.");
+    $("btnMarkdownAI").disabled = true;
+    try {
+      show("Enviando o Markdown para a IA do Mestre…");
+      const resposta = await askMestreAI(`Resuma e explique a página abaixo em português, em no máximo 12 linhas.\n\n${state.markdown.slice(0, 12000)}`);
+      $("markdownOut").textContent = state.markdown + "\n\n<!-- Resposta da IA do Mestre -->\n\n" + resposta;
+      state.markdown = $("markdownOut").textContent;
+      show("Resposta da IA anexada ao fim.");
+    } finally { $("btnMarkdownAI").disabled = false; }
+  });
+}
+
+async function doMarkdown() {
+  const r = await inject(pageToMarkdown);
+  if (!r?.markdown) throw new Error("Não consegui ler o conteúdo desta página.");
+  const doc = buildMarkdownDocument({ title: r.title, url: r.url, body: r.markdown, generatedAt: r.generatedAt });
+  state.markdownDoc = r;
+  state.markdown = doc;
+  $("markdownOut").textContent = doc;
+  $("markdownInfo").textContent = `${r.markdown.length} caracteres de conteúdo${r.truncated ? " (truncado)" : ""} — ${doc.length} no documento final.`;
+  for (const id of ["btnMarkdownCopy", "btnMarkdownSave", "btnMarkdownAI"]) $(id).disabled = false;
+  show("Markdown gerado.");
+}
+
+/* ---------- Segurança: VirusTotal ---------- */
+
+function wireSeguranca() {
+  on("btnVtUseTab", async () => {
+    if (!state.tab?.url) throw new Error("Nenhuma aba alvo.");
+    $("vtUrl").value = state.tab.url;
+    show("Link da aba preenchido.");
+  });
+  on("btnVtCheck", async () => {
+    const alvo = $("vtUrl").value.trim();
+    if (!isAnalyzableUrl(alvo)) throw new Error("Informe um link http(s) válido.");
+    // Permissão opcional para o domínio do VirusTotal (concedida uma única vez).
+    if (!await requestHostPermission("https://www.virustotal.com")) {
+      throw new Error("Permissão para falar com o VirusTotal não foi concedida.");
+    }
+    const settings = await getSettings();
+    const box = $("vtVerdict");
+    box.hidden = false;
+    box.replaceChildren(el("p", { class: "hint", text: "Consultando o VirusTotal…" }));
+    const r = await virusTotalUrl(alvo, { apiKey: settings.virustotalApiKey });
+    renderVerdict(r);
+  });
+  on("btnVtOpen", async () => {
+    const url = $("btnVtOpen").dataset.gui;
+    if (url) await chrome.tabs.create({ url });
+  });
+}
+
+function renderVerdict(r) {
+  const box = $("vtVerdict");
+  const det = $("vtDetections");
+  box.hidden = false;
+  if (!r?.found) {
+    box.replaceChildren(el("p", { class: "hint", text: r?.message || "Sem dados no VirusTotal para este link." }));
+    det.replaceChildren();
+    $("btnVtOpen").disabled = true;
+    return;
+  }
+  const cores = { malicious: "#f85149", suspicious: "#f0ad4e", harmless: "#3fb950", undetected: "#8b949e", timeout: "#8b949e" };
+  const titulo = el("h3", { text: `${r.label} — ${r.ratio} motores` });
+  titulo.style.color = cores[r.verdict] || "#e6edf3";
+  box.replaceChildren(
+    titulo,
+    el("p", { class: "hint", text: `Maliciosos: ${r.stats.malicious} · Suspeitos: ${r.stats.suspicious} · Limpos: ${r.stats.harmless} · Não detectados: ${r.stats.undetected} · Pendentes: ${r.stats.timeout}` }),
+    el("p", { class: "hint", text: r.lastAnalysis ? `Última análise: ${r.lastAnalysis.slice(0, 16).replace("T", " ")}` : "Sem data de análise." }),
+    ...(r.title ? [el("p", { class: "hint", text: `Título da página: ${r.title}` })] : []),
+  );
+  if (r.guiUrl) {
+    const b = $("btnVtOpen");
+    b.disabled = false;
+    b.dataset.gui = r.guiUrl;
+  }
+  if (r.verdict === "malicious" || r.verdict === "suspicious") {
+    box.append(el("p", { class: "hint", text: "⚠️ Não abra este link nem informe dados pessoais/senhas. Se já acessou, troque as senhas usadas." }));
+  }
+  if (!r.detections?.length) {
+    det.replaceChildren();
+    return;
+  }
+  const tabela = el("table");
+  const cab = el("tr");
+  for (const t of ["Motor", "Categoria", "Detecção"]) cab.append(el("th", { text: t }));
+  tabela.append(cab);
+  for (const d of r.detections) {
+    const tr = el("tr");
+    tr.append(el("td", { text: d.engine }), el("td", { text: d.category === "malicious" ? "Malicioso" : "Suspeito" }), el("td", { text: d.result || "—" }));
+    tabela.append(tr);
+  }
+  det.replaceChildren(tabela);
 }
 
 async function init() {

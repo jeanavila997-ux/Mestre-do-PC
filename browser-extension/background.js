@@ -9,11 +9,14 @@ import { askMestreAI, runOperation } from "./mestre-api.js";
 // Menu de contexto enxuto: 3 ações de um clique + 1 submenu com o painel.
 // Todas as ferramentas e as 30 ops de administração continuam no popup/painel.
 const FERRAMENTAS_MENU = [
+  { id: "pesquisa", title: "🔎 Pesquisar nesta página / na web" },
   { id: "extrair", title: "📋 Extrair lista de informações" },
+  { id: "markdown", title: "📝 Markdown completo da página" },
   { id: "json", title: "🧾 JSON / resumo em JSON" },
   { id: "design", title: "🎨 Mudar design da página" },
   { id: "dev", title: "🧪 Modo dev" },
   { id: "apps", title: "🗒️ Copiar página como nota" },
+  { id: "seguranca", title: "🛡️ Analisar link no VirusTotal" },
 ];
 
 function notify(title, message) {

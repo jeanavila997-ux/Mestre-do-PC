@@ -1,7 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  ADMIN_OPS, EXTRACT_TYPES, INFO_OPS, THEMES, adminConfirmationOk, adminNeedsConfirmation,
+  ADMIN_OPS, EXTRACT_TYPES, INFO_OPS, SEARCH_ENGINES, THEMES, TOOL_VIEWS, adminConfirmationOk,
+  adminNeedsConfirmation, buildMarkdownDocument, isAnalyzableUrl, markdownFileName, searchEngineUrl,
+  vtDetections, vtGuiUrl, vtUrlId, vtVerdict,
   buildPageSummary, buildThemeCss, canScriptUrl, extensionsPageUrl, findEmails, findPhones, findPrices,
   formatNoteText, isDefaultDesign, normalizeDesign, rowsForType, rowsToObjects, safeFileName, searchLines,
   siteKey, summarizeCookies, summarizeStorageEntries, summaryPrompt, toCsv, tryParseJson,
@@ -146,4 +148,94 @@ test("administração: catálogo fixo, classes e confirmações", () => {
   assert.equal(adminConfirmationOk(null, { checked: true }), false);
   const texto = JSON.stringify(ADMIN_OPS);
   assert.doesNotMatch(texto, /Clear-RecycleBin|Lixeira será|DisableRealtimeMonitoring|EnableLUA|advfirewall/i);
+});
+
+test("temas: claro, escuro, preto, branco e sistema existem e geram CSS", () => {
+  for (const id of ["claro", "escuro", "preto", "branco", "sistema"]) {
+    assert.ok(THEMES[id], "tema ausente: " + id);
+    assert.ok(THEMES[id].label.length > 2);
+    assert.ok(THEMES[id].css.length > 20, "css vazio em " + id);
+  }
+  // sistema precisa respeitar a preferencia do SO
+  assert.match(THEMES.sistema.css, /prefers-color-scheme:\s*dark/);
+  assert.match(buildThemeCss({ theme: "sistema", fontScale: 100, maxWidth: 0 }), /prefers-color-scheme/);
+  assert.match(buildThemeCss({ theme: "preto", fontScale: 100, maxWidth: 0 }), /#000/);
+  assert.match(buildThemeCss({ theme: "branco", fontScale: 100, maxWidth: 0 }), /#fff/);
+  assert.equal(buildThemeCss({ theme: "naoexiste", fontScale: 100, maxWidth: 0 }), "");
+});
+
+test("views do painel incluem pesquisa, markdown e seguranca", () => {
+  for (const v of ["pesquisa", "markdown", "seguranca"]) assert.ok(TOOL_VIEWS.includes(v), v);
+  assert.equal(new Set(TOOL_VIEWS).size, TOOL_VIEWS.length, "sem view duplicada");
+});
+
+test("markdown: documento, nome de arquivo e escape", () => {
+  const doc = buildMarkdownDocument({
+    title: "Receita de bolo", url: "https://exemplo.com/r", body: "# Ingredientes\n\n- 3 ovos",
+    generatedAt: "2026-12-05T00:00:00.000Z",
+  });
+  assert.match(doc, /^# Receita de bolo/);
+  assert.match(doc, /Fonte: https:\/\/exemplo\.com\/r/);
+  assert.match(doc, /Extraído em: 2026-12-05T00:00:00\.000Z/);
+  assert.match(doc, /- 3 ovos/);
+  assert.equal((doc.match(/\n{3,}/g) || []).length, 0, "nao deve ter 3+ quebras seguidas");
+
+  assert.equal(markdownFileName("Ação & Cia — Página!"), "acao-cia-pagina.md");
+  assert.equal(markdownFileName("", "https://site.com/x"), "site-com.md");
+  assert.equal(markdownFileName("", ""), "pagina.md");
+
+  assert.equal(buildMarkdownDocument({ title: "", url: "", body: "" }).includes("Página sem título"), true);
+});
+
+test("pesquisa: URL por motor, sem injecao no termo", () => {
+  assert.equal(searchEngineUrl("google", "gato e cachorro"), "https://www.google.com/search?q=gato%20e%20cachorro");
+  assert.match(searchEngineUrl("duck", "a b"), /^https:\/\/duckduckgo\.com\/\?q=a%20b$/);
+  assert.equal(searchEngineUrl("google", "  "), "");
+  assert.equal(searchEngineUrl("naoexiste", "x"), SEARCH_ENGINES.duck.url + "x");
+  // caracteres perigosos precisam sair codificados, nunca crus
+  const u = searchEngineUrl("bing", "<script>alert(1)</script>");
+  assert.equal(u.includes("<script>"), false);
+});
+
+test("VirusTotal: veredito, deteccoes e id base64url", () => {
+  const malicioso = vtVerdict({
+    last_analysis_stats: { malicious: 7, suspicious: 2, harmless: 60, undetected: 5, timeout: 1 },
+    reputation: -42, last_final_url: "https://mal.com/x", title: "Mal",
+    last_analysis_date: 1700000000,
+  });
+  assert.equal(malicioso.verdict, "malicious");
+  assert.equal(malicioso.label, "Malicioso");
+  assert.equal(malicioso.ratio, "9/75");
+  assert.equal(malicioso.stats.total, 75);
+  assert.equal(malicioso.reputation, -42);
+  assert.equal(malicioso.lastAnalysis.startsWith("2023-11-1"), true);
+
+  assert.equal(vtVerdict({ last_analysis_stats: { harmless: 70, undetected: 5 } }).verdict, "harmless");
+  assert.equal(vtVerdict({ last_analysis_stats: { suspicious: 1, harmless: 70 } }).verdict, "suspicious");
+  assert.equal(vtVerdict({ last_analysis_stats: { undetected: 70 } }).verdict, "undetected");
+  assert.equal(vtVerdict({}).verdict, "undetected");
+
+  const det = vtDetections({
+    "B-Kaspersky": { category: "malicious", result: "Phishing" },
+    "A-Sophos": { category: "malicious", result: "Mal/Phish" },
+    "C-Foo": { category: "suspicious", result: "Susp" },
+    "D-Limpo": { category: "harmless" },
+    "E-Undetected": { category: "undetected" },
+  }, 10);
+  assert.equal(det.length, 3, "so malicioso/suspeito");
+  assert.deepEqual(det.map((d) => d.engine), ["A-Sophos", "B-Kaspersky", "C-Foo"], "maliciosos primeiro, depois alfabetico");
+
+  assert.equal(vtUrlId("https://a.com"), "aHR0cHM6Ly9hLmNvbS8", "URL normalizada como no VT");
+  assert.equal(vtUrlId("https://a.com/"), vtUrlId("https://a.com"), "id estavel");
+  assert.equal(vtGuiUrl("https://a.com"), "https://www.virustotal.com/gui/url/aHR0cHM6Ly9hLmNvbS8");
+  assert.equal(vtGuiUrl("javascript:alert(1)"), "");
+  assert.equal(vtGuiUrl("nao-e-url"), "");
+});
+
+test("VirusTotal: so aceita http(s) para analise", () => {
+  assert.equal(isAnalyzableUrl("https://a.com/x"), true);
+  assert.equal(isAnalyzableUrl("http://127.0.0.1:7777/"), true);
+  for (const ruim of ["javascript:alert(1)", "data:text/html,x", "file:///C:/x", "chrome://settings", "nao-e-url", ""]) {
+    assert.equal(isAnalyzableUrl(ruim), false, ruim);
+  }
 });

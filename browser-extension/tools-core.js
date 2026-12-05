@@ -146,10 +146,48 @@ export function summaryPrompt(summary, maxChars = 6000) {
 
 export const THEMES = {
   nenhum: { label: "Original", css: "" },
+  claro: {
+    label: "Claro",
+    css: `html{filter:none!important;background:#fff!important}
+body,body *{background-color:transparent!important;color:#111!important;border-color:#cfd3da!important}
+body{background:#fff!important}
+a,a *{color:#0b5cad!important}
+button,input,select,textarea{background:#f4f5f7!important;color:#111!important;border:1px solid #cfd3da!important}
+::selection{background:#b9d9ff;color:#001018}`,
+  },
   escuro: {
     label: "Escuro",
     css: `html{filter:invert(.92) hue-rotate(180deg)!important;background:#111!important}
 img,video,picture,canvas,svg image,[style*="background-image"]{filter:invert(1) hue-rotate(180deg)!important}`,
+  },
+  preto: {
+    label: "Preto",
+    css: `html{background:#000!important}
+body,body *{background-color:#000!important;color:#d7dde5!important;border-color:#2b2f36!important}
+a,a *{color:#7cb8ff!important}
+h1,h2,h3,h4,h5,h6{color:#fff!important}
+button,input,select,textarea{background:#0b0c0f!important;color:#d7dde5!important;border:1px solid #2b2f36!important}
+::selection{background:#2d6cdf;color:#fff}`,
+  },
+  branco: {
+    label: "Branco puro",
+    css: `html{background:#fff!important}
+body,body *{background-color:#fff!important;color:#000!important;border-color:#d0d0d0!important;box-shadow:none!important}
+a,a *{color:#0b3fa8!important;text-decoration:underline!important}
+::selection{background:#cfe3ff;color:#000}`,
+  },
+  sistema: {
+    label: "Sistema (claro/escuro)",
+    css: `html,body{background:#fff!important;color:#111!important}
+body *{background-color:transparent!important;color:inherit!important;border-color:#cfd3da!important}
+a,a *{color:#0b5cad!important}
+button,input,select,textarea{background:#f4f5f7!important;color:#111!important;border:1px solid #cfd3da!important}
+@media (prefers-color-scheme: dark){
+  html,body{background:#0f1115!important;color:#e6edf3!important}
+  body *{background-color:transparent!important;color:inherit!important;border-color:#2b2f36!important}
+  a,a *{color:#6cb6ff!important}
+  button,input,select,textarea{background:#161b22!important;color:#e6edf3!important;border:1px solid #2b2f36!important}
+}`,
   },
   jarvis: {
     label: "Neon ciano (JARVIS)",
@@ -274,7 +312,7 @@ export function safeFileName(base, ext) {
   return `${clean}.${ext}`;
 }
 
-export const TOOL_VIEWS = ["extrair", "json", "design", "dev", "apps", "admin"];
+export const TOOL_VIEWS = ["pesquisa", "extrair", "markdown", "json", "design", "dev", "apps", "seguranca", "admin"];
 
 /* ---------- Administração (operações do launcher) ---------- */
 
@@ -378,4 +416,152 @@ export function adminConfirmationOk(op, { checked = false, typed = "" } = {}) {
   if (!checked) return false;
   if (op.confirmacao === "dupla") return String(typed).trim().toUpperCase() === op.palavra;
   return true;
+}
+
+/* ---------- Pesquisa: motores e URLs ---------- */
+
+export const SEARCH_ENGINES = {
+  google: { label: "Google", url: "https://www.google.com/search?q=" },
+  duck: { label: "DuckDuckGo", url: "https://duckduckgo.com/?q=" },
+  bing: { label: "Bing", url: "https://www.bing.com/search?q=" },
+  startpage: { label: "Startpage", url: "https://www.startpage.com/sp/search?query=" },
+};
+
+/** URL de busca para o motor escolhido. Nunca devolve URL com esquema estranho. */
+export function searchEngineUrl(engine, query) {
+  const alvo = Object.hasOwn(SEARCH_ENGINES, engine) ? engine : "duck";
+  const termo = String(query || "").trim();
+  if (!termo) return "";
+  return SEARCH_ENGINES[alvo].url + encodeURIComponent(termo);
+}
+
+/* ---------- Markdown completo da página ---------- */
+
+const MD_FENCE = "```";
+
+/** Escapa caracteres que quebrariam o Markdown fora de blocos de código. */
+export function escapeMarkdown(text = "") {
+  return String(text).replace(/([\\`*_{}\[\]()#+\-.!|>])/g, "\\$1");
+}
+
+/**
+ * Monta o documento Markdown final: front-matter simples + corpo.
+ * O corpo já vem convertido da página (page-scripts.js).
+ */
+export function buildMarkdownDocument({ title = "", url = "", body = "", generatedAt = "" } = {}) {
+  const data = generatedAt || new Date().toISOString();
+  const linhas = [
+    `# ${String(title || "Página sem título").trim()}`,
+    "",
+    `> Fonte: ${String(url || "").trim() || "(desconhecida)"}`,
+    `> Extraído em: ${data}`,
+    "",
+    String(body || "").trim(),
+    "",
+  ];
+  return linhas.join("\n").replace(/\n{3,}/g, "\n\n");
+}
+
+/** Nome de arquivo .md seguro a partir do título. */
+export function markdownFileName(title = "", url = "") {
+  const base = String(title || "").trim() || (() => {
+    try { return new URL(url).hostname; } catch { return "pagina"; }
+  })();
+  const slug = base.normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60);
+  return `${slug || "pagina"}.md`;
+}
+
+export { MD_FENCE };
+
+/* ---------- VirusTotal: veredito e detecções ---------- */
+
+export const VT_LABELS = {
+  malicious: "Malicioso",
+  suspicious: "Suspeito",
+  harmless: "Limpo",
+  undetected: "Não detectado",
+  timeout: "Análise pendente",
+};
+
+/**
+ * Resume `data.attributes` de /urls/{id} em um veredito estável.
+ * Puro: não faz rede, facilita teste.
+ */
+export function vtVerdict(attributes = {}) {
+  const stats = attributes.last_analysis_stats || {};
+  const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+  const malicious = num(stats.malicious);
+  const suspicious = num(stats.suspicious);
+  const harmless = num(stats.harmless);
+  const undetected = num(stats.undetected);
+  const timeout = num(stats.timeout);
+  const total = malicious + suspicious + harmless + undetected + timeout;
+  let verdict = "undetected";
+  if (malicious > 0) verdict = "malicious";
+  else if (suspicious > 0) verdict = "suspicious";
+  else if (harmless > 0) verdict = "harmless";
+  else if (timeout > 0 && total > 0) verdict = "timeout";
+  return {
+    verdict,
+    label: VT_LABELS[verdict],
+    stats: { malicious, suspicious, harmless, undetected, timeout, total },
+    ratio: total ? `${malicious + suspicious}/${total}` : "0/0",
+    reputation: Number.isFinite(Number(attributes.reputation)) ? Number(attributes.reputation) : null,
+    finalUrl: attributes.last_final_url || attributes.url || "",
+    title: attributes.title || "",
+    lastAnalysis: attributes.last_analysis_date
+      ? new Date(attributes.last_analysis_date * 1000).toISOString()
+      : "",
+  };
+}
+
+/** Motores que detectaram algo, ordenados por categoria (malicioso primeiro). */
+export function vtDetections(analysisResults = {}, limit = 12) {
+  const itens = [];
+  for (const [motor, info] of Object.entries(analysisResults || {})) {
+    const categoria = info?.category;
+    if (categoria !== "malicious" && categoria !== "suspicious") continue;
+    itens.push({ engine: String(motor).slice(0, 40), category: categoria, result: String(info?.result || "").slice(0, 60) });
+  }
+  itens.sort((a, b) => (a.category === b.category ? a.engine.localeCompare(b.engine) : a.category === "malicious" ? -1 : 1));
+  return itens.slice(0, Math.max(1, limit));
+}
+
+/** URL do relatório público no VirusTotal (sem chave). */
+export function vtGuiUrl(url = "") {
+  try {
+    const alvo = new URL(String(url));
+    if (alvo.protocol !== "http:" && alvo.protocol !== "https:") return "";
+    return `https://www.virustotal.com/gui/url/${vtUrlId(alvo.href)}`;
+  } catch {
+    return "";
+  }
+}
+
+/** Id do VirusTotal para URL: base64url sem padding (URL normalizada, como o VT faz). */
+export function vtUrlId(url = "") {
+  const texto = String(url || "").trim();
+  if (!texto) return "";
+  // Normaliza (https://a.com -> https://a.com/) para API e GUI usarem o mesmo id.
+  let alvo = texto;
+  try {
+    const u = new URL(texto);
+    if (u.protocol === "http:" || u.protocol === "https:") alvo = u.href;
+  } catch { /* mantem o texto original */ }
+  const bytes = new TextEncoder().encode(alvo);
+  let bin = "";
+  for (const b of bytes) bin += String.fromCharCode(b);
+  const b64 = typeof btoa === "function" ? btoa(bin) : Buffer.from(bytes).toString("base64");
+  return b64.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+/** Valida URL http(s) para análise (recusa javascript:, data:, file:...). */
+export function isAnalyzableUrl(url = "") {
+  try {
+    const u = new URL(String(url));
+    return (u.protocol === "http:" || u.protocol === "https:") && Boolean(u.hostname);
+  } catch {
+    return false;
+  }
 }

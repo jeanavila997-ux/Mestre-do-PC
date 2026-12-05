@@ -168,3 +168,177 @@ export async function clearSiteData() {
 export function readNoteContext() {
   return { title: document.title, url: location.href, selection: String(window.getSelection() || "").trim().slice(0, 2000) };
 }
+
+/* ---------- Markdown completo da página (roda na aba) ---------- */
+
+/**
+ * Converte a página atual em Markdown. Roda no ISOLATED world da aba:
+ * lê só o que já está renderizado e não envia nada para fora.
+ */
+export function pageToMarkdown() {
+  const titulo = String(document.title || "").trim();
+  const url = location.href;
+  const LIMITE = 200000;
+  const saida = [];
+  let tamanho = 0;
+
+  const texto = (el) => String(el?.innerText || el?.textContent || "").replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim();
+  const inline = (node) => {
+    if (!node) return "";
+    if (node.nodeType === Node.TEXT_NODE) return node.nodeValue.replace(/\s+/g, " ");
+    if (node.nodeType !== Node.ELEMENT_NODE) return "";
+    const tag = node.tagName.toLowerCase();
+    const dentro = [...node.childNodes].map(inline).join("");
+    if (tag === "strong" || tag === "b") return dentro.trim() ? `**${dentro.trim()}**` : "";
+    if (tag === "em" || tag === "i") return dentro.trim() ? `*${dentro.trim()}*` : "";
+    if (tag === "code") return dentro.trim() ? "`" + dentro.trim() + "`" : "";
+    if (tag === "br") return "  \n";
+    if (tag === "img") {
+      const alt = (node.getAttribute("alt") || "").replace(/[\[\]]/g, "").slice(0, 120);
+      const src = node.currentSrc || node.src || "";
+      return src ? `![${alt}](${src})` : "";
+    }
+    if (tag === "a") {
+      const href = node.href || "";
+      const rotulo = dentro.trim() || href;
+      if (!href || href.startsWith("javascript:")) return rotulo;
+      return `[${rotulo}](${href})`;
+    }
+    return dentro;
+  };
+
+  const pular = new Set(["SCRIPT", "STYLE", "NOSCRIPT", "TEMPLATE", "SVG", "CANVAS", "IFRAME", "FORM", "NAV", "FOOTER"]);
+  const raiz = document.querySelector("main, article, [role='main']") || document.body;
+  if (!raiz) return { markdown: "", title: titulo, url, truncated: false };
+
+  const fila = [raiz];
+  let preenchido = false;
+  while (fila.length) {
+    const el = fila.shift();
+    if (el.nodeType === Node.ELEMENT_NODE && (pular.has(el.tagName) || el.hidden)) continue;
+    if (el.nodeType === Node.ELEMENT_NODE) {
+      const tag = el.tagName.toLowerCase();
+      if (/^h[1-6]$/.test(tag)) {
+        const t = texto(el);
+        if (t) { saida.push(`${"#".repeat(Number(tag[1]))} ${t}\n`); preenchido = true; }
+        continue;
+      }
+      if (tag === "pre") {
+        const t = el.innerText.replace(/\s+$/, "");
+        if (t.trim()) { saida.push("```\n" + t + "\n```\n"); preenchido = true; }
+        continue;
+      }
+      if (tag === "blockquote") {
+        const t = texto(el);
+        if (t) { saida.push(t.split("\n").map((l) => "> " + l).join("\n") + "\n"); preenchido = true; }
+        continue;
+      }
+      if (tag === "table") {
+        const linhas = [...el.rows].slice(0, 200).map((r) => [...r.cells].map((c) => texto(c).replace(/\|/g, "\\|").replace(/\n/g, " ")));
+        if (linhas.length) {
+          const largura = Math.max(...linhas.map((l) => l.length));
+          const cab = linhas[0].concat(Array(Math.max(0, largura - linhas[0].length)).fill(""));
+          saida.push("| " + cab.join(" | ") + " |");
+          saida.push("| " + cab.map(() => "---").join(" | ") + " |");
+          for (const l of linhas.slice(1)) {
+            saida.push("| " + l.concat(Array(Math.max(0, largura - l.length)).fill("")).join(" | ") + " |");
+          }
+          saida.push("");
+          preenchido = true;
+        }
+        continue;
+      }
+      if (tag === "ul" || tag === "ol") {
+        const itens = [...el.children].filter((c) => c.tagName === "LI");
+        itens.forEach((li, i) => {
+          const t = inline(li).replace(/\s+/g, " ").trim();
+          if (t) saida.push(`${tag === "ol" ? `${i + 1}.` : "-"} ${t}\n`);
+        });
+        if (itens.length) { saida.push(""); preenchido = true; }
+        continue;
+      }
+      if (tag === "hr") { saida.push("---\n"); continue; }
+      if (tag === "p" || tag === "div" || tag === "section" || tag === "article" || tag === "main") {
+        // Blocos só entram como parágrafo se tiverem texto direto (evita duplicar).
+        const temFilhoDeBloco = [...el.children].some((c) => /^(P|DIV|SECTION|ARTICLE|MAIN|UL|OL|TABLE|PRE|BLOCKQUOTE|H[1-6])$/.test(c.tagName));
+        if (!temFilhoDeBloco) {
+          const t = inline(el).replace(/[ \t]{2,}/g, " ").trim();
+          if (t) { saida.push(t + "\n"); preenchido = true; }
+          continue;
+        }
+      }
+    }
+    fila.push(...el.childNodes);
+  }
+
+  let markdown = saida.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+  let truncated = false;
+  if (markdown.length > LIMITE) { markdown = markdown.slice(0, LIMITE); truncated = true; }
+  if (!preenchido) {
+    // Fallback: páginas sem estrutura (canvas, app SPA) — usa o texto visível.
+    markdown = String(document.body?.innerText || "").replace(/\n{3,}/g, "\n\n").trim().slice(0, LIMITE);
+  }
+  return { markdown, title: titulo, url, truncated, generatedAt: new Date().toISOString() };
+}
+
+/* ---------- Buscar na página (destaca e conta) ---------- */
+
+const MARCA_BUSCA = "mestre-find-mark";
+
+/** Destaca todas as ocorrências do termo e devolve a contagem. */
+export function findInPage(term) {
+  const alvo = String(term || "").trim();
+  document.querySelectorAll("mark[data-mestre-find]").forEach((m) => {
+    const pai = m.parentNode;
+    if (!pai) return;
+    pai.replaceChild(document.createTextNode(m.textContent), m);
+    pai.normalize();
+  });
+  if (!alvo) return { count: 0, term: "" };
+  const raiz = document.querySelector("main, article, body") || document.body;
+  const walker = document.createTreeWalker(raiz, NodeFilter.SHOW_TEXT, {
+    acceptNode: (n) => (n.nodeValue.trim() && !/^(SCRIPT|STYLE|NOSCRIPT|TEXTAREA)$/.test(n.parentNode?.tagName || ""))
+      ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT,
+  });
+  const alvos = [];
+  while (walker.nextNode()) alvos.push(walker.currentNode);
+  const agulha = alvo.toLowerCase();
+  let count = 0;
+  for (const no of alvos) {
+    const texto = no.nodeValue;
+    const baixo = texto.toLowerCase();
+    let pos = baixo.indexOf(agulha);
+    if (pos < 0) continue;
+    const frag = document.createDocumentFragment();
+    let cursor = 0;
+    while (pos >= 0) {
+      if (pos > cursor) frag.appendChild(document.createTextNode(texto.slice(cursor, pos)));
+      const marca = document.createElement("mark");
+      marca.dataset.mestreFind = MARCA_BUSCA;
+      marca.style.cssText = "background:#ffe066;color:#111;border-radius:2px;outline:1px solid #d4a017";
+      marca.textContent = texto.slice(pos, pos + alvo.length);
+      frag.appendChild(marca);
+      count += 1;
+      cursor = pos + alvo.length;
+      pos = baixo.indexOf(agulha, cursor);
+    }
+    if (cursor < texto.length) frag.appendChild(document.createTextNode(texto.slice(cursor)));
+    no.parentNode.replaceChild(frag, no);
+  }
+  const primeira = document.querySelector("mark[data-mestre-find]");
+  if (primeira?.scrollIntoView) primeira.scrollIntoView({ block: "center", behavior: "smooth" });
+  return { count, term: alvo };
+}
+
+/** Remove os destaques da busca. */
+export function clearFindHighlights() {
+  let removidos = 0;
+  document.querySelectorAll("mark[data-mestre-find]").forEach((m) => {
+    const pai = m.parentNode;
+    if (!pai) return;
+    pai.replaceChild(document.createTextNode(m.textContent), m);
+    pai.normalize();
+    removidos += 1;
+  });
+  return removidos;
+}

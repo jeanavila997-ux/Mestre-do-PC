@@ -18,6 +18,7 @@ async function load() {
   document.getElementById("extensionToken").value = settings.extensionToken;
   document.getElementById("analysisModel").value = settings.analysisModel || DEFAULTS.analysisModel;
   document.getElementById("allowPageAnalysis").checked = settings.allowPageAnalysis === true;
+  document.getElementById("virustotalApiKey").value = settings.virustotalApiKey || "";
 }
 
 async function save() {
@@ -26,6 +27,7 @@ async function save() {
     extensionToken: document.getElementById("extensionToken").value.trim(),
     analysisModel: document.getElementById("analysisModel").value.trim().replace(/\s+/g, "") || DEFAULTS.analysisModel,
     allowPageAnalysis: document.getElementById("allowPageAnalysis").checked,
+    virustotalApiKey: document.getElementById("virustotalApiKey").value.trim(),
   };
   const origins = [settings.launcherUrl + "/*"];
   if (!await chrome.permissions.request({ origins })) {
