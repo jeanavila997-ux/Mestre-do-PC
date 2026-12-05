@@ -21,6 +21,7 @@ import { dirname, join, resolve, extname } from "node:path";
 import { spawn } from "node:child_process";
 import * as operonDomain from "./operon/index.js";
 import { createOperonMcp, operonToolSchemas } from "./operon/mcp.js";
+import { callMemoryTool, isMemoryTool, memoryToolSchemas } from "./memory-tools.js";
 
 import { isLocalMcpEnabled, refreshLocalMcpTokenFromFile } from "./auth/local-token.js"; // força carga de .env.local e expõe o token
 import { assertPublicWebhookUrl } from "./security/webhook-url.js";
@@ -1361,6 +1362,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
     tools: [
       ...TOOLS,
       ...operonToolSchemas,
+      ...memoryToolSchemas,
       ...nexoBridge.getToolSchemas(),
       ...chromeDevToolsBridge.getToolSchemas(),
     ],
@@ -1369,6 +1371,10 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
 
 server.setRequestHandler(CallToolRequestSchema, async (request) => {
   const { name, arguments: args } = request.params;
+
+  if (isMemoryTool(name)) {
+    return callMemoryTool(name, args || {}, { baseUrl: MESTRE_BASE_URL, headers: mcpHeaders });
+  }
 
   if (operonMcp.isTool(name)) {
     return operonMcp.callTool(name, args);

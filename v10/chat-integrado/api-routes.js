@@ -47,6 +47,13 @@ import {
   isDesktopCommanderTool,
   listDesktopCommanderTools,
 } from "./desktop-commander-client.js";
+import {
+  createMemory,
+  deleteMemory,
+  getMemory,
+  listMemories,
+  updateMemory,
+} from "../memory-manager.js";
 
 let syncStarted = false;
 let skillsCache = null;
@@ -558,7 +565,24 @@ export async function handleApiRoute(req, res, url, ctx) {
 
   if (path === "/api/memorias" && method === "GET") {
     if (!auth) return fail(res, 403, { error: "Não autorizado" }, allowedOrigin), true;
-    ok(res, { memorias: db.listarMemorias() }, allowedOrigin);
+    const memories = await listMemories({
+      userId: url.searchParams.get("userId") || "default",
+      projectId: url.searchParams.get("projectId") || undefined,
+      agentId: url.searchParams.get("agentId") || undefined,
+      sessionId: url.searchParams.get("sessionId") || undefined,
+      search: url.searchParams.get("search") || undefined,
+      limit: Number(url.searchParams.get("limit")) || 100,
+    });
+    ok(res, {
+      memorias: memories.map((memory) => ({
+        ...memory,
+        titulo: memory.title,
+        conteudo: memory.content,
+        ativa: 1,
+        criada_em: memory.createdAt,
+        atualizada_em: memory.updatedAt,
+      })),
+    }, allowedOrigin);
     return true;
   }
 
@@ -566,8 +590,22 @@ export async function handleApiRoute(req, res, url, ctx) {
     if (!auth) return fail(res, 403, { error: "Não autorizado" }, allowedOrigin), true;
     let body;
     try { body = await readBody(req); } catch { fail(res, 400, { error: "JSON inválido" }, allowedOrigin); return true; }
-    const mem = db.addMemoria(body.titulo, body.conteudo);
-    fail(res, 201, mem, allowedOrigin);
+    try {
+      const mem = await createMemory({
+        type: body.type || "note",
+        title: body.titulo || body.title,
+        content: body.conteudo || body.content,
+        scope: body.scope || "user",
+        userId: body.userId,
+        projectId: body.projectId,
+        agentId: body.agentId,
+        sessionId: body.sessionId,
+        source: "chat-integrado",
+      });
+      fail(res, 201, mem, allowedOrigin);
+    } catch (error) {
+      fail(res, 400, { error: error.message }, allowedOrigin);
+    }
     return true;
   }
 
@@ -575,24 +613,40 @@ export async function handleApiRoute(req, res, url, ctx) {
     if (!auth) return fail(res, 403, { error: "Não autorizado" }, allowedOrigin), true;
     let body;
     try { body = await readBody(req); } catch { fail(res, 400, { error: "JSON inválido" }, allowedOrigin); return true; }
-    db.atualizarMemoria(parts[3], body);
-    ok(res, { success: true }, allowedOrigin);
+    let memory;
+    try {
+      memory = await updateMemory(parts[3], {
+        title: body.titulo ?? body.title,
+        content: body.conteudo ?? body.content,
+        type: body.type,
+        scope: body.scope,
+        userId: body.userId,
+        projectId: body.projectId,
+        agentId: body.agentId,
+        sessionId: body.sessionId,
+      });
+    } catch (error) {
+      return fail(res, 400, { error: error.message }, allowedOrigin), true;
+    }
+    if (!memory) return fail(res, 404, { error: "Memória não encontrada" }, allowedOrigin), true;
+    ok(res, { success: true, memoria: memory }, allowedOrigin);
     return true;
   }
 
   if (parts[2] === "memorias" && parts[3] && !parts[4] && method === "DELETE") {
     if (!auth) return fail(res, 403, { error: "Não autorizado" }, allowedOrigin), true;
-    db.deletarMemoria(parts[3]);
+    const deleted = await deleteMemory(parts[3]);
+    if (!deleted) return fail(res, 404, { error: "Memória não encontrada" }, allowedOrigin), true;
     ok(res, { success: true }, allowedOrigin);
     return true;
   }
 
   if (parts[2] === "memorias" && parts[3] && parts[4] === "toggle" && method === "POST") {
     if (!auth) return fail(res, 403, { error: "Não autorizado" }, allowedOrigin), true;
-    const mem = db.getMemoria(parts[3]);
+    const mem = await getMemory(parts[3]);
     if (!mem) { fail(res, 404, { error: "Memória não encontrada" }, allowedOrigin); return true; }
-    db.atualizarMemoria(parts[3], { ativa: !mem.ativa });
-    ok(res, { success: true, ativa: !mem.ativa }, allowedOrigin);
+    await deleteMemory(parts[3]);
+    ok(res, { success: true, ativa: false }, allowedOrigin);
     return true;
   }
 

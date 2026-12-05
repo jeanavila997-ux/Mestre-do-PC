@@ -904,6 +904,11 @@ async function streamModelOnce(model, messages, controller, externalProvider) {
         model,
         messages,
         stream: true,
+        memory: {
+          userId: "default",
+          projectId: "mestre-do-pc",
+          sessionId: state.conversaId || undefined,
+        },
         // Sem think:false, modelos com raciocínio (ex.: qwen3.5) gastam o num_predict pensando e devolvem content vazio.
         think: false,
         options: state.profileOptions || undefined,
@@ -2219,6 +2224,15 @@ async function sendMessage() {
         personaId: prepared?.persona?.id || "",
         learn: !state.provedorAtivo,
       }).catch(() => {});
+      if (!state.provedorAtivo) {
+        apiPost("/memories/extract", {
+          userText: attachmentContext.text,
+          assistantText: reply,
+          userId: "default",
+          projectId: "mestre-do-pc",
+          sessionId: state.conversaId,
+        }).catch(() => {});
+      }
     } else {
       addMessage("(resposta vazia)", "ai");
     }
