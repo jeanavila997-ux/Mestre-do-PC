@@ -3905,6 +3905,77 @@
       "destructive": false,
       "command": "$out=@(); foreach($d in (Get-ChildItem 'C:\\Users' -Directory | Where-Object { $_.Name -notin @('All Users','Default User','Default','Todos os Usuários','Usuário Padrão') })){ $sz=0; try { $sz=(Get-ChildItem $d.FullName -Recurse -Force -ErrorAction SilentlyContinue | Where-Object { -not $_.PSIsContainer } | Measure-Object Length -Sum).Sum } catch {}; $out += [PSCustomObject]@{Pasta=$d.Name; TamanhoMB=[int]($sz/1MB)} }; $out | Sort-Object TamanhoMB -Descending | Format-Table -AutoSize; Write-Host 'Vinculo conta <-> pasta (registro do Windows):' -ForegroundColor Cyan; Get-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\ProfileList\\*' | ForEach-Object { $u=''; try { $u=(New-Object System.Security.Principal.SecurityIdentifier($_.PSChildName)).Translate([System.Security.Principal.NTAccount]).Value } catch {}; if($u){ [PSCustomObject]@{Conta=$u; Pasta=$_.ProfileImagePath} } } | Format-Table -AutoSize",
       "description": "Mostra cada pasta de usuário em C:\\Users com o tamanho real e a conta do Windows a que pertence. Use antes de qualquer transferência."
+    },
+    {
+      "id": "browser_inventario_extensoes",
+      "title": "Inventário de extensões (Chrome/Edge/Brave)",
+      "category": "Navegador",
+      "destructive": false,
+      "classe": "leitura",
+      "confirmacao": "nenhuma",
+      "command": "if (-not $env:MESTRE_PROJETO_PATH) { Write-Host \"❌ MESTRE_PROJETO_PATH não definido.\" -ForegroundColor Red; exit 1 }; & pwsh -NoProfile -File (Join-Path $env:MESTRE_PROJETO_PATH 'scripts\\browser-devtools.ps1') -Action inventario-extensoes",
+      "description": "Lista extensões instaladas nos perfis Chromium (Chrome/Edge/Brave): nome, versão e manifest_version. Somente leitura."
+    },
+    {
+      "id": "vt_version",
+      "title": "VirusTotal vt-cli: versão (health-check)",
+      "category": "Blue Team",
+      "destructive": false,
+      "classe": "leitura",
+      "confirmacao": "nenhuma",
+      "command": "vt version",
+      "description": "Verifica se o vt-cli está instalado e no PATH. Pré-requisito: winget install --id VirusTotal.vt-cli -e --version 1.3.1 (ou rode scripts/install-prereqs.ps1 -Pacote vt-cli). Não consulta arquivos nem usa cota."
+    },
+    {
+      "id": "wifi_netsh_interfaces",
+      "title": "Wi-Fi: estado da interface atual",
+      "category": "Rede",
+      "destructive": false,
+      "classe": "leitura",
+      "confirmacao": "nenhuma",
+      "command": "netsh wlan show interfaces",
+      "description": "Mostra SSID, BSSID, banda, sinal, canal e estado da conexão Wi-Fi atual. Somente leitura."
+    },
+    {
+      "id": "wifi_netsh_drivers",
+      "title": "Wi-Fi: capacidades do adaptador/driver",
+      "category": "Rede",
+      "destructive": false,
+      "classe": "leitura",
+      "confirmacao": "nenhuma",
+      "command": "netsh wlan show drivers",
+      "description": "Lista versão do driver, suporte a bandas/standards (802.11), host network e FIPS. Somente leitura."
+    },
+    {
+      "id": "wifi_netsh_networks",
+      "title": "Wi-Fi: redes ao alcance (todos os BSSIDs)",
+      "category": "Rede",
+      "destructive": false,
+      "classe": "leitura",
+      "confirmacao": "nenhuma",
+      "command": "netsh wlan show networks mode=bssid",
+      "description": "Escanear passivo das redes visíveis com SSID, BSSID, sinal, tipo de autenticação e canais. Somente leitura (não injeta nem desconecta nada)."
+    },
+    {
+      "id": "wifi_netsh_profiles",
+      "title": "Wi-Fi: perfis salvos no PC",
+      "category": "Rede",
+      "destructive": false,
+      "classe": "leitura",
+      "confirmacao": "nenhuma",
+      "command": "netsh wlan show profiles",
+      "description": "Lista os perfis Wi-Fi salvos (nomes das redes memorizadas). Sem senhas — para isso há o perfil mascarado abaixo. Somente leitura."
+    },
+    {
+      "id": "wifi_netsh_report",
+      "title": "Wi-Fi: relatório de conexões (wlanreport)",
+      "category": "Rede",
+      "destructive": false,
+      "classe": "leitura",
+      "confirmacao": "nenhuma",
+      "requerAdmin": true,
+      "command": "netsh wlan show wlanreport; Start-Process 'C:\\ProgramData\\Microsoft\\Windows\\WlanReport\\wlan-report-latest.html'",
+      "description": "Gera o relatório HTML histórico de conexões/erros do Wi-Fi (precisa de janela de administrador) e abre o arquivo em C:\\ProgramData\\Microsoft\\Windows\\WlanReport\\wlan-report-latest.html. Não altera configuração."
     }
   ],
   "templates": [
@@ -5786,6 +5857,104 @@
         "url": "^https?://[^'\"\\\\;|$`<>{}\\s]{1,500}$"
       },
       "description": "Abre um site pelo endereço (ex.: https://exemplo.com) — a função clássica da barra de endereços, além das pesquisas."
+    },
+    {
+      "id": "vt_file_lookup",
+      "title": "VirusTotal: consultar hash (sem upload)",
+      "category": "Blue Team",
+      "destructive": false,
+      "classe": "leitura",
+      "confirmacao": "nenhuma",
+      "pattern": "vt file {{HASH}} --format json",
+      "params": {
+        "hash": "^[a-fA-F0-9]{64}$"
+      },
+      "description": "Consulta o relatório do arquivo no VirusTotal pelo SHA-256. Envia APENAS o hash — o arquivo nunca é transmitido. Cota gratuita: 4/min, 500/dia.",
+      "enabled": true
+    },
+    {
+      "id": "vt_url_lookup",
+      "title": "VirusTotal: consultar URL (revela a URL à VT)",
+      "category": "Blue Team",
+      "destructive": false,
+      "classe": "leitura",
+      "confirmacao": "nenhuma",
+      "pattern": "vt url '{{URL}}' --format json",
+      "params": {
+        "url": "^[A-Za-z0-9._~:/?#\\[\\]@!&()*+,=%-]{1,2048}$"
+      },
+      "description": "Consulta a reputação de uma URL no VirusTotal. A URL revelada diz à VirusTotal (Google) qual site você está investigando — evitar em consultoria com NDA; prefira hash-first quando possível.",
+      "enabled": true
+    },
+    {
+      "id": "vt_domain_lookup",
+      "title": "VirusTotal: consultar domínio (revela o domínio à VT)",
+      "category": "Blue Team",
+      "destructive": false,
+      "classe": "leitura",
+      "confirmacao": "nenhuma",
+      "pattern": "vt domain {{DOMAIN}} --format json",
+      "params": {
+        "domain": "^[A-Za-z0-9][A-Za-z0-9._-]{0,253}$"
+      },
+      "description": "Consulta a reputação de um domínio. Mesmo aviso de privacidade do lookup de URL: a consulta informa à VirusTotal o domínio investigado.",
+      "enabled": true
+    },
+    {
+      "id": "vt_ip_lookup",
+      "title": "VirusTotal: consultar IP (revela o IP à VT)",
+      "category": "Blue Team",
+      "destructive": false,
+      "classe": "leitura",
+      "confirmacao": "nenhuma",
+      "pattern": "vt ip {{IP}} --format json",
+      "params": {
+        "ip": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])$"
+      },
+      "description": "Consulta a reputação de um IPv4. Mesmo aviso de privacidade: a consulta informa à VirusTotal o IP investigado.",
+      "enabled": true
+    },
+    {
+      "id": "vt_url_scan",
+      "title": "VirusTotal: solicitar scan de URL",
+      "category": "Blue Team",
+      "destructive": true,
+      "classe": "execucao",
+      "confirmacao": "simples",
+      "pattern": "vt scan url '{{URL}}' --wait",
+      "params": {
+        "url": "^[A-Za-z0-9._~:/?#\\[\\]@!&()*+,=%-]{1,2048}$"
+      },
+      "description": "Solicita ao VirusTotal uma análise nova da URL e aguarda o resultado. A URL passa a fazer parte do corpus público da VT. Confirmação exigida antes da execução.",
+      "enabled": true
+    },
+    {
+      "id": "vt_file_scan",
+      "title": "VirusTotal: UPLOAD de arquivo (IRREVERSÍVEL)",
+      "category": "Blue Team",
+      "destructive": true,
+      "classe": "execucao",
+      "confirmacao": "dupla",
+      "pattern": "vt scan file '{{PATH}}' --wait",
+      "params": {
+        "path": "^[A-Za-z]:\\\\[^\"'`\\r\\n]{1,260}$"
+      },
+      "description": "DESATIVADA DE PROPÓSITO. Envia o arquivo inteiro ao VirusTotal, que passa a ser público e permanente no corpus — não há desfazer. Para ativar, habilite em /gerenciar-comandos.html e só depois de confirmar com o titular dos dados que o arquivo pode ser publicado. Para a maior parte dos casos, use a operação vt_file_lookup (hash-first).",
+      "enabled": false
+    },
+    {
+      "id": "wifi_netsh_key_clear",
+      "title": "Wi-Fi: perfil salvo com senha MASCARADA",
+      "category": "Rede",
+      "destructive": true,
+      "classe": "leitura",
+      "confirmacao": "dupla",
+      "pattern": "netsh wlan show profile name='{{SSID}}' key=clear | ForEach-Object { if ($_ -match '(?i)chave|key') { ($_ -replace '\\s*:.*$', ': ******** (mascarado pelo Mestre do PC - para ver a senha, rode o netsh diretamente no seu terminal)') } else { $_ } }",
+      "params": {
+        "ssid": "^[^\"'`;&|`$<>\\r\\n]{1,32}$"
+      },
+      "description": "Mostra o perfil Wi-Fi salvo com a senha MASCARADA (o Mestre nunca exibe nem registra a senha real; para vê-la, rode o netsh manualmente). Pedidos de confirmação dupla porque expõe metadados da rede. Somente leitura.",
+      "enabled": true
     }
   ]
 }

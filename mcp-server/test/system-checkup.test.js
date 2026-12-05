@@ -197,3 +197,50 @@ test("saida que nao e JSON marca parseError e conta como falha", async () => {
   assert.match(r.results.gpu.parseError, /JSON/);
   assert.equal(r.ok, false);
 });
+
+/* ---------- summary.failures[]: POR QUE falhou, não só QUANTOS ---------- */
+
+test("summary.failures[] explica cada modulo com module, commandId e reason", async () => {
+  const r = await runSystemCheckup({}, { queue: fakeQueue(["disk", "gpu"]) });
+  assert.equal(r.summary.failed, 2);
+  assert.ok(Array.isArray(r.summary.failures));
+  assert.deepEqual(r.summary.failures, [
+    { module: "gpu", commandId: "diag.gpu.vram", reason: "exitCode 1 - acesso negado" },
+    { module: "disk", commandId: "diag.disk.smart_space", reason: "exitCode 1 - acesso negado" },
+  ]);
+});
+
+test("checkup saudavel nao emite failures", async () => {
+  const r = await runSystemCheckup({}, { queue: fakeQueue() });
+  assert.equal(r.summary.failed, 0);
+  assert.equal(r.summary.failures, undefined);
+});
+
+test("timeout gera reason proprio de timeout", async () => {
+  const queue = {
+    getStatus: () => ({ maxConcurrency: 2, running: 0, queued: 0 }),
+    runBatch: async (tasks) => tasks.map((t) => ({
+      id: t.commandId, ok: false, exitCode: null, timedOut: true, error: "",
+      stdout: "", stderr: "", durationMs: 20001, queuedMs: 0,
+    })),
+  };
+  const r = await runSystemCheckup({ modules: ["gpu"] }, { queue });
+  assert.deepEqual(r.summary.failures, [
+    { module: "gpu", commandId: "diag.gpu.vram", reason: "timeout: excedeu 20000 ms" },
+  ]);
+});
+
+test("saida sem JSON vai para failures com reason de saida invalida", async () => {
+  const queue = {
+    getStatus: () => ({ maxConcurrency: 2, running: 0, queued: 0 }),
+    runBatch: async (tasks) => tasks.map((t) => ({
+      id: t.commandId, ok: true, exitCode: 0, timedOut: false, error: "",
+      stdout: "texto solto, nao JSON", stderr: "", durationMs: 10, queuedMs: 0,
+    })),
+  };
+  const r = await runSystemCheckup({ modules: ["disk"] }, { queue });
+  assert.equal(r.summary.failures.length, 1);
+  assert.equal(r.summary.failures[0].module, "disk");
+  assert.equal(r.summary.failures[0].commandId, "diag.disk.smart_space");
+  assert.match(r.summary.failures[0].reason, /saida invalida/);
+});

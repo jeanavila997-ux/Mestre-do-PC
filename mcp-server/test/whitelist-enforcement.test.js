@@ -180,11 +180,23 @@ test("todo id do registry MCP existe em allowed-operations.json", async () => {
   const missing = mcpIds.filter((id) => !catalogIds.has(id));
   assert.deepEqual(missing, [], `ids do registry MCP ausentes do catálogo: ${missing.join(", ")}`);
 
-  // Cobertura inversa: toda operação do catálogo deve estar publicada como tool MCP.
-  // (Exceto operações sem descrição/title mínimos — nenhuma no catálogo atual.)
+  // Cobertura inversa: toda operação ATIVA do catálogo deve estar publicada
+  // como tool MCP. Operações com `enabled: false` (ex.: vt_file_scan, upload
+  // irreversível ao VirusTotal) ficam no catálogo mas NÃO viram tool — o
+  // buildMcpToolRegistry as filtra de propósito. Elas são o ponto do design,
+  // não um furo: ficam visíveis na UI (/gerenciar-comandos.html) sem estarem
+  // acessíveis ao LLM até ativação manual.
+  const desativadas = new Set([
+    ...catalog.operations.filter((op) => op.enabled === false).map((op) => op.id),
+    ...catalog.templates.filter((tpl) => tpl.enabled === false).map((tpl) => tpl.id),
+  ]);
   const publishedIds = new Set(mcpIds);
-  const unpublished = [...catalogIds].filter((id) => !publishedIds.has(id));
-  assert.deepEqual(unpublished, [], `operações do catálogo não publicadas como tools MCP: ${unpublished.join(", ")}`);
+  const unpublished = [...catalogIds].filter((id) => !publishedIds.has(id) && !desativadas.has(id));
+  assert.deepEqual(unpublished, [], `operações ativas do catálogo não publicadas como tools MCP: ${unpublished.join(", ")}`);
+  // E nenhuma desativada pode vazar como tool:
+  for (const id of desativadas) {
+    assert.ok(!publishedIds.has(id), `operação desativada ${id} não deveria ser tool MCP`);
+  }
 });
 
 test("schemas MCP anunciam operações destrutivas para clientes como a Vitrine", async () => {

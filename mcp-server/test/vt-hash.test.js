@@ -1,0 +1,195 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdtemp, writeFile, readFile, readdir } from "node:fs/promises";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+
+import {
+  QUOTA,
+  isValidHash,
+  sha256File,
+  createVtCache,
+  createRateLimiter,
+  computeVerdict,
+  lookupFileHash,
+  vtHashCheckup,
+  vtHealth,
+} from "../tools/vt-hash.js";
+
+const HASH_A = "0".repeat(64);
+const HASH_B = "b".repeat(64);
+
+/* ---------- validação de hash ---------- */
+
+test("isValidHash aceita SHA-256 hexadecimal e rejeita injeção", () => {
+  assert.equal(isValidHash(HASH_A), true);
+  assert.equal(isValidHash(HASH_A.toUpperCase()), true);
+  for (const ruim of ["", "abc", "$(calc)", "0".repeat(63), "0".repeat(65), "z".repeat(64), "0".repeat(64) + "; rm", null, 42]) {
+    assert.equal(isValidHash(ruim), false, `deveria rejeitar: ${JSON.stringify(ruim)}`);
+  }
+});
+
+/* ---------- sha256 local ---------- */
+
+test("sha256File calcula SHA-256 local de arquivo temporário", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "vt-"));
+  const p = join(dir, "amostra.txt");
+  await writeFile(p, "conteudo de teste");
+  const hash = await sha256File(p);
+  assert.equal(hash.length, 64);
+  assert.match(hash, /^[a-f0-9]{64}$/);
+  // determinístico
+  assert.equal(hash, await sha256File(p));
+  await assert.rejects(() => sha256File(join(dir, "nao-existe")));
+});
+
+/* ---------- cache em disco ---------- */
+
+test("createVtCache: miss ausente, hit após set, miss após TTL e corrupção", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "vt-cache-"));
+  const cache = createVtCache({ dir, ttlMs: 1000 });
+  assert.equal(await cache.get(HASH_A), null, "ausente = miss sem erro");
+
+  const payload = { verdict: "clean", stats: { malicious: 0 } };
+  await cache.set(HASH_A, payload);
+  assert.deepEqual(await cache.get(HASH_A), payload, "hit dentro do TTL");
+
+  // corrupção: escreve lixo no arquivo
+  await writeFile(join(dir, `${HASH_A}.json`), "{nao-json");
+  assert.equal(await cache.get(HASH_A), null, "corrompido = miss");
+
+  // expiração
+  await cache.set(HASH_B, { verdict: "malicious" });
+  const cacheExpirado = createVtCache({ dir, ttlMs: -1 });
+  assert.equal(await cacheExpirado.get(HASH_B), null, "expirado = miss");
+});
+
+/* ---------- rate limiter ---------- */
+
+test("createRateLimiter serializa e respeita intervalo mínimo", async () => {
+  const limiter = createRateLimiter({ minIntervalMs: 30 });
+  const tempos = [];
+  const marca = () => { tempos.push(Date.now()); };
+  await Promise.all([limiter.run(marca), limiter.run(marca), limiter.run(marca)]);
+  assert.equal(tempos.length, 3);
+  // intervalo entre execuções >= 30ms
+  for (let i = 1; i < tempos.length; i += 1) {
+    assert.ok(tempos[i] - tempos[i - 1] >= 25, `intervalo ${i}: ${tempos[i] - tempos[i - 1]}`);
+  }
+});
+
+test("createRateLimiter continua após falha", async () => {
+  const limiter = createRateLimiter({ minIntervalMs: 0 });
+  await assert.rejects(() => limiter.run(() => { throw new Error("x"); }));
+  const r = await limiter.run(() => 42);
+  assert.equal(r, 42);
+  assert.throws(() => createRateLimiter({ minIntervalMs: -1 }));
+});
+
+/* ---------- computeVerdict ---------- */
+
+test("computeVerdict: malicious > suspicious > clean, e stats ausente", () => {
+  assert.equal(computeVerdict({ malicious: 2, suspicious: 0, undetected: 60 }).verdict, "malicious");
+  assert.equal(computeVerdict({ malicious: 0, suspicious: 1, undetected: 60 }).verdict, "suspicious");
+  assert.equal(computeVerdict({ malicious: 0, suspicious: 0, undetected: 60 }).verdict, "clean");
+  assert.equal(computeVerdict(null).verdict, "unknown");
+  assert.equal(computeVerdict({}).verdict, "unknown");
+  const comLabel = computeVerdict({ malicious: 1, harmless: 70, undetected: 5 });
+  assert.equal(comLabel.engines, 76);
+});
+
+/* ---------- lookupFileHash (mock runner, sem rede) ---------- */
+
+function mockRunner(statsOverride) {
+  return async () => ({
+    ok: true, exitCode: 0,
+    stdout: JSON.stringify({ data: { attributes: { last_analysis_stats: statsOverride ?? { malicious: 0, suspicious: 0, undetected: 60, harmless: 12 } } } }),
+    stderr: "",
+  });
+}
+
+test("lookupFileHash: consulta e cacheia o veredito", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "vt-"));
+  const cache = createVtCache({ dir });
+  let chamadas = 0;
+  const runner = async (args) => { chamadas += 1; return mockRunner()(args); };
+
+  const r1 = await lookupFileHash(HASH_A, { cache, runner });
+  assert.equal(r1.ok, true);
+  assert.equal(r1.cached, false);
+  assert.equal(r1.verdict, "clean");
+  assert.equal(chamadas, 1);
+
+  const r2 = await lookupFileHash(HASH_A, { cache, runner });
+  assert.equal(r2.cached, true, "segunda consulta vem do cache");
+  assert.equal(chamadas, 1, "cache não chama a rede");
+});
+
+test("lookupFileHash: hash inválido não chama runner", async () => {
+  let chamou = false;
+  const r = await lookupFileHash("$(calc)", { runner: () => { chamou = true; } });
+  assert.equal(r.ok, false);
+  assert.match(r.reason, /hash invalido/);
+  assert.equal(chamou, false);
+});
+
+test("lookupFileHash: 401 vira mensagem de API key", async () => {
+  const r = await lookupFileHash(HASH_A, {
+    runner: async () => ({ ok: false, exitCode: 1, error: "", stderr: "401 Unauthorized", stdout: "" }),
+  });
+  assert.equal(r.ok, false);
+  assert.match(r.reason, /VTCLI_APIKEY/);
+});
+
+/* ---------- vtHashCheckup (mock, sem rede) ---------- */
+
+test("vtHashCheckup: lote com arquivo válido e inexistente, summary.failures", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "vt-checkup-"));
+  const ok = join(dir, "ok.txt");
+  await writeFile(ok, "conteudo");
+  const cache = createVtCache({ dir: join(dir, "cache") });
+  const limiter = createRateLimiter({ minIntervalMs: 0 });
+
+  const r = await vtHashCheckup(
+    { paths: [ok, join(dir, "inexistente.exe"), ok] },
+    { cache, limiter, runner: mockRunner() },
+  );
+  assert.equal(r.command, "vt.hash.checkup");
+  assert.equal(r.summary.requested, 3);
+  assert.equal(r.summary.succeeded, 2, "ok + duplicado (segundo vem do cache)");
+  assert.equal(r.summary.failed, 1);
+  assert.equal(r.summary.cached, 1, "duplicado consulta o cache");
+  assert.equal(r.summary.networkCalls, 1, "só o primeiro foi à rede");
+  assert.ok(Array.isArray(r.summary.failures));
+  assert.match(r.summary.failures[0].reason, /inexistente/);
+  assert.equal(r.results[0].ok, true);
+  assert.equal(r.results[0].verdict, "clean");
+  assert.match(r.results[0].sha256, /^[a-f0-9]{64}$/);
+});
+
+test("vtHashCheckup: limita a 20 paths e avisa", async () => {
+  const cache = createVtCache({ dir: join(tmpdir(), `vt-${Date.now()}`) });
+  const r = await vtHashCheckup(
+    { paths: Array(25).fill("C:/x/y.exe") },
+    { cache, limiter: createRateLimiter({ minIntervalMs: 0 }), runner: mockRunner() },
+  );
+  assert.equal(r.summary.requested, 20);
+  assert.ok(r.summary.warnings.some((w) => /limite de 20/.test(w)));
+});
+
+/* ---------- vtHealth ---------- */
+
+test("vtHealth: binário ausente dá dica de instalação", async () => {
+  const r = await vtHealth({ runner: async () => ({ ok: false, error: "spawn vt ENOENT", stdout: "", stderr: "" }) });
+  assert.equal(r.ok, false);
+  assert.equal(r.vtFound, false);
+  assert.equal(typeof r.apiKeyConfigured, "boolean");
+  assert.deepEqual(r.quota, QUOTA);
+});
+
+test("vtHealth: binário presente devolve versão", async () => {
+  const r = await vtHealth({ runner: async () => ({ ok: true, stdout: "vt-cli version 1.3.1\n", stderr: "" }) });
+  assert.equal(r.ok, true);
+  assert.equal(r.vtFound, true);
+  assert.match(r.version, /1\.3\.1/);
+});

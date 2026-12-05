@@ -192,11 +192,22 @@ export async function runSystemCheckup(input = {}, { queue = psQueue } = {}) {
   const results = {};
   let succeeded = 0;
   let failed = 0;
+  const failures = [];
   tarefas.forEach((entrada, i) => {
     const bruto = lote[i] || { ok: false, error: "sem resultado" };
     const { data, parseError } = parseJsonOutput(bruto);
     const ok = bruto.ok && !parseError;
     if (ok) succeeded += 1; else failed += 1;
+    // summary.failures[]: explica POR QUE cada módulo falhou (o summary.failed
+    // tradicional só diz QUANTOS). Motivos podem conter conteúdo de runtime,
+    // então seguem truncados e nunca interpolados em comando.
+    if (!ok) {
+      const motivo = bruto.error
+        || (bruto.timedOut ? `timeout: excedeu ${entrada.task.timeoutMs ?? 15000} ms` : "")
+        || (parseError ? `saida invalida: ${parseError}` : "")
+        || `exitCode ${bruto.exitCode ?? "?"}${bruto.stderr ? ` - ${String(bruto.stderr).slice(0, 200)}` : ""}`;
+      failures.push({ module: entrada.module, commandId: entrada.task.commandId, reason: motivo });
+    }
     results[entrada.module] = {
       ok,
       commandId: entrada.task.commandId,
@@ -223,6 +234,7 @@ export async function runSystemCheckup(input = {}, { queue = psQueue } = {}) {
       failed,
       partialFailure: succeeded > 0 && failed > 0,
       queueConfig: queue.getStatus(),
+      ...(failures.length ? { failures } : {}),
       ...(warnings.length ? { warnings } : {}),
     },
     results,

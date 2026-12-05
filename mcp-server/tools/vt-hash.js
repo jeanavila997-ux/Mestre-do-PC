@@ -1,0 +1,371 @@
+/**
+ * MOD-VT — Consultas hash-first ao VirusTotal via vt-cli (binário `vt`).
+ *
+ * CAMADA 1 (esta): calcula SHA-256 LOCAL do arquivo e consulta `vt file <hash>`
+ * — só o hash sai da máquina; o arquivo NUNCA é transmitido. O upload
+ * (`vt scan file`) é camada 2 opt-in e fica desativado no catálogo.
+ *
+ * Cota do plano gratuito: 4 req/min, 500/dia. Por isso:
+ *  - cache em disco com TTL 24 h (v10/data/vt-cache/<sha256>.json) — consulta
+ *    repetida não queima requisição;
+ *  - rate limiter serial com intervalo de 15 s entre chamas à rede;
+ *  - runner por ARGV (spawn 'vt', args array) — nunca string interpolada, e a
+ *    chave vai pelo ambiente (VTCLI_APIKEY), nunca como `--apikey` em argumentos
+ *    (apareceria em logs/audit/ e no psQueue).
+ *
+ * Segurança de entrada: o hash é validado com regex antes de qualquer uso;
+ * caminho de arquivo é dado LOCAL (só leitura via stream) e o conteúdo nunca
+ * é ecoado — o cliente já conhece os caminhos que enviou.
+ */
+import { createHash } from "node:crypto";
+import { spawn } from "node:child_process";
+import { createReadStream } from "node:fs";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+
+const SHA256_RE = /^[a-fA-F0-9]{64}$/;
+const MAX_DUMP_CHARS = 2_000_000; // limite de saída do vt-cli, mesmo padrão do psQueue
+const TIPO_QUOTA = Object.freeze({ perMinute: 4, perDay: 500 });
+const TTL_PADRAO_MS = 24 * 60 * 60 * 1000;
+const INTERVALO_PADRAO_MS = Math.ceil(60_000 / TIPO_QUOTA.perMinute); // 15 s
+
+export const QUOTA = TIPO_QUOTA;
+
+export function isValidHash(value) {
+  return SHA256_RE.test(String(value ?? "").trim().toLowerCase());
+}
+
+function dirCachePadrao() {
+  return process.env.MESTRE_VT_CACHE_DIR
+    || join(__dirname, "..", "..", "v10", "data", "vt-cache");
+}
+
+/** SHA-256 do arquivo lido em stream — local, sem tocar na rede. */
+export function sha256File(path) {
+  return new Promise((resolve, reject) => {
+    const hash = createHash("sha256");
+    const stream = createReadStream(path);
+    stream.on("error", (err) => {
+      stream.close();
+      reject(err);
+    });
+    stream.on("data", (chunk) => hash.update(chunk));
+    stream.on("end", () => resolve(hash.digest("hex").toLowerCase()));
+  });
+}
+
+/** Cache em disco: <dir>/<sha256>.json com { cachedAt, payload }. Nunca lança. */
+export function createVtCache({ dir = dirCachePadrao(), ttlMs = TTL_PADRAO_MS } = {}) {
+  const caminho = (hash) => join(dir, `${hash.toLowerCase()}.json`);
+
+  async function get(hash) {
+    let bruto;
+    try {
+      bruto = await readFile(caminho(hash), "utf8");
+    } catch {
+      return null; // ausente = miss sem erro
+    }
+    try {
+      const parsed = JSON.parse(bruto);
+      if (!parsed || typeof parsed.cachedAt !== "number" || !parsed.payload) return null;
+      if (Date.now() - parsed.cachedAt > ttlMs) return null; // expirado = miss
+      return parsed.payload;
+    } catch {
+      return null; // corrompido = miss (será sobrescrito no próximo set)
+    }
+  }
+
+  async function set(hash, payload) {
+    try {
+      await mkdir(dir, { recursive: true });
+      await writeFile(caminho(hash), JSON.stringify({ cachedAt: Date.now(), payload }), "utf8");
+      return true;
+    } catch {
+      return false; // cache é best-effort: falha de disco não derruba o tool
+    }
+  }
+
+  return { dir, get, set };
+}
+
+/** Serializa chamadas de rede com intervalo mínimo entre elas (cota 4/min). */
+export function createRateLimiter({ minIntervalMs = INTERVALO_PADRAO_MS } = {}) {
+  if (!Number.isFinite(minIntervalMs) || minIntervalMs < 0) {
+    throw new Error("minIntervalMs deve ser um número >= 0.");
+  }
+  let ultimo = 0;
+  let cadeia = Promise.resolve();
+
+  function run(fn) {
+    const execucao = cadeia.then(async () => {
+      const agora = Date.now();
+      const espera = ultimo === 0 ? 0 : Math.max(0, ultimo + minIntervalMs - agora);
+      if (espera > 0) await new Promise((r) => setTimeout(r, espera));
+      ultimo = Date.now();
+      return fn();
+    });
+    // a cadeia continua mesmo se a chamada falhar
+    cadeia = execucao.then(() => undefined, () => undefined);
+    return execucao;
+  }
+
+  return { run, get minIntervalMs() { return minIntervalMs; } };
+}
+
+/** Runner padrão: executa o binário `vt` com ARGV array e captura a saída. */
+export function runVtCli(args, { timeoutMs = 30_000 } = {}) {
+  return new Promise((resolve) => {
+    const started = Date.now();
+    let stdout = "";
+    let stderr = "";
+    let finalizado = false;
+
+    let child;
+    try {
+      child = spawn("vt", args.map(String), { shell: false, windowsHide: true });
+    } catch (err) {
+      return resolve({ ok: false, error: err.message, stdout: "", stderr: "", durationMs: 0 });
+    }
+    child.on("error", (err) => {
+      if (finalizado) return;
+      finalizado = true;
+      clearTimeout(timer);
+      const dica = err?.code === "ENOENT"
+        ? "vt-cli não encontrado — rode pwsh -File scripts/install-prereqs.ps1 -Pacote vt-cli"
+        : "";
+      resolve({ ok: false, error: dica ? `${err.message}. ${dica}` : err.message, stdout, stderr, durationMs: Date.now() - started });
+    });
+
+    const encerrar = (extra = {}) => {
+      if (finalizado) return;
+      finalizado = true;
+      clearTimeout(timer);
+      resolve({ ok: !extra.erro, exitCode: child.exitCode, stdout, stderr, durationMs: Date.now() - started, ...extra });
+    };
+
+    const timer = setTimeout(() => {
+      try { child.kill("SIGKILL"); } catch { /* já saiu */ }
+      encerrar({ erro: true, timedOut: true, error: `timeout: excedeu ${timeoutMs} ms` });
+    }, timeoutMs);
+    if (typeof timer.unref === "function") timer.unref();
+
+    child.stdout?.on("data", (chunk) => { if (stdout.length < MAX_DUMP_CHARS) stdout += chunk.toString("utf8"); });
+    child.stderr?.on("data", (chunk) => { if (stderr.length < 64 * 1024) stderr += chunk.toString("utf8"); });
+    child.on("close", (code) => {
+      if (finalizado) return;
+      encerrar({ erro: code !== 0, exitCode: code });
+    });
+  });
+}
+
+/** Extrai o JSON da última linha iniciando por "{" (vt-cli pode emitir avisos antes). */
+function parseJsonVt(texto) {
+  const bruto = String(texto || "").trim();
+  if (!bruto) return { data: null, parseError: "saida vazia" };
+  try {
+    return { data: JSON.parse(bruto), parseError: "" };
+  } catch {
+    const ultima = bruto.split(/\r?\n/).filter((l) => l.trim().startsWith("{")).pop();
+    if (ultima) {
+      try { return { data: JSON.parse(ultima), parseError: "" }; } catch { /* cai abaixo */ }
+    }
+    return { data: null, parseError: "saida nao e JSON valido" };
+  }
+}
+
+const STAT_KEYS = ["malicious", "suspicious", "undetected", "harmless", "timeout"];
+
+/** Deriva o veredito a partir de last_analysis_stats. Puro, para testes. */
+export function computeVerdict(stats) {
+  const s = stats && typeof stats === "object" ? stats : {};
+  const base = {};
+  let algumNumero = false;
+  for (const k of STAT_KEYS) {
+    const n = Number(s[k]);
+    if (Number.isFinite(n)) { base[k] = n; algumNumero = true; }
+  }
+  if (!algumNumero) return { stats: null, verdict: "unknown", totals: { malicious: 0, suspicious: 0 } };
+  const malicious = base.malicious ?? 0;
+  const suspicious = base.suspicious ?? 0;
+  const verdict = malicious > 0 ? "malicious" : suspicious > 0 ? "suspicious" : "clean";
+  const undetected = base.undetected ?? 0;
+  const harmless = base.harmless ?? 0;
+  const engines = malicious + suspicious + undetected + harmless + (base.timeout ?? 0);
+  return { stats: base, verdict, engines, label: null };
+}
+
+function motivoFalhaVt(stderr, error, timedOut, exitCode) {
+  const texto = `${error || ""} ${stderr || ""}`.toLowerCase();
+  if (timedOut) return "timeout: vt-cli excedeu o tempo";
+  if (/401|unauthor|forbidden|403/.test(texto)) return "API key ausente ou invalida: configure VTCLI_APIKEY em .env.local (ou rode 'vt init')";
+  if (/quota|429/.test(texto)) return `quota do VirusTotal esgotada (${QUOTA.perMinute}/min, ${QUOTA.perDay}/dia no plano gratuito)`;
+  return error || (exitCode != null ? `exitCode ${exitCode}` : "motivo desconhecido");
+}
+
+/**
+ * Consulta UM hash já validado: cache → rate limiter → vt-cli → verdict.
+ * `runner(args)` receb o argv completo; `limiter.run` serializa a rede.
+ */
+export async function lookupFileHash(hash, { cache, limiter, runner, ttlRefresh = true } = {}) {
+  const hashLimpo = String(hash).toLowerCase();
+  if (!SHA256_RE.test(hashLimpo)) {
+    return { ok: false, hash: hashLimpo, verdict: "unknown", reason: "hash invalido (esperado SHA-256 hexadecimal de 64 caracteres)" };
+  }
+  if (cache) {
+    const doCache = await cache.get(hashLimpo);
+    if (doCache) return { ok: true, hash: hashLimpo, cached: true, ...doCache };
+  }
+  const saida = limiter
+    ? await limiter.run(() => runner(["file", hashLimpo, "--format", "json"]))
+    : await runner(["file", hashLimpo, "--format", "json"]);
+  if (!saida.ok) {
+    return { ok: false, hash: hashLimpo, cached: false, verdict: "unknown", reason: motivoFalhaVt(saida.stderr, saida.error, saida.timedOut, saida.exitCode), stderr: String(saida.stderr || "").slice(0, 400) };
+  }
+  const { data, parseError } = parseJsonVt(saida.stdout);
+  if (!data) {
+    return { ok: false, hash: hashLimpo, cached: false, verdict: "unknown", reason: `saida invalida: ${parseError}` };
+  }
+  const attrs = data?.data?.attributes ?? data?.attributes ?? {};
+  const statsBrutos = attrs.last_analysis_stats ?? {};
+  const { stats, verdict, engines } = computeVerdict(statsBrutos);
+  if (!stats) {
+    return { ok: false, hash: hashLimpo, cached: false, verdict: "unknown", reason: "resposta sem last_analysis_stats (arquivo pode ser desconhecido do VirusTotal)" };
+  }
+  const payload = {
+    verdict,
+    stats,
+    engines,
+    label: attrs.popular_threat_classification?.suggested_threat_label ?? null,
+    meaningfulName: attrs.meaningful_name ?? null,
+    typeTags: Array.isArray(attrs.type_tags) ? attrs.type_tags.slice(0, 8) : [],
+  };
+  if (cache && ttlRefresh) await cache.set(hashLimpo, payload);
+  return { ok: true, hash: hashLimpo, cached: false, ...payload };
+}
+
+/**
+ * Checkup em lote: até 20 caminhos locais → SHA-256 local → consulta por hash.
+ * Nunca transmite o arquivo. Relatório no padrão do projeto (summary + failures[]).
+ */
+export async function vtHashCheckup(input = {}, { cache = createVtCache(), limiter = createRateLimiter(), runner = runVtCli, maxPaths = 20 } = {}) {
+  const inicio = Date.now();
+  const origem = Array.isArray(input.paths) ? input.paths : [];
+  const excedentes = Math.max(0, origem.length - maxPaths);
+  const caminhos = origem.slice(0, maxPaths);
+
+  const relatorios = [];
+  const failures = [];
+  let succeeded = 0;
+  let cachedCount = 0;
+  let networkCalls = 0;
+
+  for (let i = 0; i < caminhos.length; i += 1) {
+    const path = String(caminhos[i] ?? "").trim();
+    const item = { index: i, path, ok: false };
+
+    if (!path) {
+      item.reason = "caminho vazio";
+      failures.push({ path, reason: item.reason });
+      relatorios.push(item);
+      continue;
+    }
+    let hash;
+    try {
+      hash = await sha256File(path);
+    } catch (err) {
+      const motivo = err?.code === "ENOENT" ? "arquivo inexistente" : `falha ao ler: ${err?.code || err?.message}`;
+      item.reason = motivo;
+      failures.push({ path, reason: motivo });
+      relatorios.push(item);
+      continue;
+    }
+    item.sha256 = hash;
+
+    // Consulta (com cache); a rede é limitada por 4/min pelo limiter.
+    const antes = Date.now();
+    const consulta = await lookupFileHash(hash, {
+      cache,
+      limiter: {
+        run: (fn) => {
+          networkCalls += 1;
+          return limiter.run(fn);
+        },
+      },
+      runner,
+    });
+    const esperaMs = Date.now() - antes;
+
+    if (!consulta.ok) {
+      item.reason = consulta.reason;
+      item.verdict = "unknown";
+      failures.push({ path, reason: consulta.reason });
+      relatorios.push(item);
+      continue;
+    }
+    if (consulta.cached) cachedCount += 1;
+    succeeded += 1;
+    relatorios.push({
+      ...item,
+      ok: true,
+      cached: !!consulta.cached,
+      verdict: consulta.verdict,
+      stats: consulta.stats,
+      engines: consulta.engines ?? null,
+      label: consulta.label ?? null,
+      esperaNavegLimitedMs: consulta.cached ? 0 : esperaMs,
+    });
+  }
+
+  const failed = caminhos.length - succeeded;
+  const apiKeyConfigured = Boolean(process.env.VTCLI_APIKEY);
+  const warnings = [];
+  if (excedentes > 0) warnings.push(`${excedentes} path(s) ignorado(s): limite de ${maxPaths} por chamada`);
+  if (caminhos.length > 0 && !apiKeyConfigured) warnings.push("VTCLI_APIKEY vazia em .env.local — o vt-cli só funciona se houver chave em 'vt init' ou .env.local");
+  if (caminhos.length === 0) warnings.push("nenhum path informado");
+
+  return {
+    ok: succeeded > 0,
+    command: "vt.hash.checkup",
+    timestampUtc: new Date().toISOString(),
+    totalWallTimeMs: Date.now() - inicio,
+    quota: { ...QUOTA },
+    cacheDir: cache.dir,
+    summary: {
+      requested: caminhos.length,
+      succeeded,
+      failed,
+      cached: cachedCount,
+      networkCalls,
+      partialFailure: succeeded > 0 && failed > 0,
+      apiKeyConfigured,
+      ...(failures.length ? { failures } : {}),
+      ...(warnings.length ? { warnings } : {}),
+    },
+    results: relatorios,
+  };
+}
+
+/** Health-check: binário presente, versão, chave configurada e cota. */
+export async function vtHealth({ runner = runVtCli } = {}) {
+  const apiKeyConfigured = Boolean(process.env.VTCLI_APIKEY);
+  let vtFound = false;
+  let version = null;
+  const saida = await runner(["version"], { timeoutMs: 10_000 });
+  if (saida.ok) {
+    vtFound = true;
+    version = String(saida.stdout || "").trim().split(/\r?\n/)[0] || null;
+  }
+  return {
+    ok: vtFound,
+    command: "vt.health",
+    vtFound,
+    version,
+    apiKeyConfigured,
+    quota: { ...QUOTA },
+    cacheDir: dirCachePadrao(),
+    ...(saida.ok ? {} : { reason: motivoFalhaVt(saida.stderr, saida.error, saida.timedOut, saida.exitCode) }),
+  };
+}

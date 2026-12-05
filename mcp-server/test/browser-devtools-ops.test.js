@@ -22,6 +22,7 @@ const BROWSER_IDS = [
   "browser_analisar_devtools",
   "browser_iniciar_edge_cdp",
   "browser_abrir_extensao_pasta",
+  "browser_inventario_extensoes",
 ];
 
 async function reservePort() {
@@ -83,6 +84,7 @@ test("catálogo declara a categoria Navegador e os -Action do script", async () 
     "analisar-devtools",
     "iniciar-edge-cdp",
     "abrir-extensao-pasta",
+    "inventario-extensoes",
   ]) {
     assert.match(html, new RegExp(`-Action ${action}`));
   }

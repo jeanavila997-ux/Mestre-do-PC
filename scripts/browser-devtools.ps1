@@ -25,6 +25,7 @@ param(
     'analisar-devtools',
     'iniciar-edge-cdp',
     'abrir-extensao-pasta',
+    'inventario-extensoes',
     'enviar-f12',
     'abrir-onenote'
   )]
@@ -349,6 +350,65 @@ switch ($Action) {
     } else {
       Start-Process 'https://www.onenote.com/notebooks'
       Write-Host 'App do OneNote não encontrado; aberto na web.' -ForegroundColor Yellow
+    }
+  }
+
+  'inventario-extensoes' {
+    Write-Section 'Inventário de extensões (Chromium: Chrome/Edge/Brave)'
+    $navegadores = @(
+      @{ Nome = 'Chrome'; Raiz = (Join-Path $env:LOCALAPPDATA 'Google\Chrome\User Data') },
+      @{ Nome = 'Edge';   Raiz = (Join-Path $env:LOCALAPPDATA 'Microsoft\Edge\User Data') },
+      @{ Nome = 'Brave';  Raiz = (Join-Path $env:LOCALAPPDATA 'BraveSoftware\Brave-Browser\User Data') }
+    ) | Where-Object { $_.Raiz -and (Test-Path -LiteralPath $_.Raiz) }
+
+    if (-not $navegadores -or @($navegadores).Count -eq 0) {
+      Write-Host 'Nenhum perfil Chromium (Chrome/Edge/Brave) encontrado.' -ForegroundColor Yellow
+      return
+    }
+
+    $total = 0
+    foreach ($nav in $navegadores) {
+      $perfis = @(Get-ChildItem -LiteralPath $nav.Raiz -Directory -ErrorAction SilentlyContinue |
+        Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'Preferences') })
+      foreach ($perfil in $perfis) {
+        $dirExt = Join-Path $perfil.FullName 'Extensions'
+        if (-not (Test-Path -LiteralPath $dirExt)) { continue }
+        foreach ($dirId in @(Get-ChildItem -LiteralPath $dirExt -Directory -ErrorAction SilentlyContinue)) {
+          $dirVer = Get-ChildItem -LiteralPath $dirId.FullName -Directory -ErrorAction SilentlyContinue |
+            Sort-Object Name -Descending | Select-Object -First 1
+          if (-not $dirVer) { continue }
+
+          $manifest = $null
+          try { $manifest = Get-Content -LiteralPath (Join-Path $dirVer.FullName 'manifest.json') -Raw -Encoding UTF8 | ConvertFrom-Json } catch { }
+
+          $nome = $manifest.name
+          if ($nome -match '^__MSG_([A-Za-z0-9_]+)__') {
+            $chave = $Matches[1]
+            $locale = if ($manifest.default_locale) { $manifest.default_locale } else { 'en' }
+            foreach ($tentativa in @($locale, 'en')) {
+              $arquivoMsgs = Join-Path $dirVer.FullName ("_locales\{0}\messages.json" -f $tentativa)
+              if (-not (Test-Path -LiteralPath $arquivoMsgs)) { continue }
+              try {
+                $json = Get-Content -LiteralPath $arquivoMsgs -Raw -Encoding UTF8 | ConvertFrom-Json
+                $entrada = $json.$chave
+                if ($entrada -and $entrada.message) { $nome = $entrada.message; break }
+              } catch { }
+            }
+          }
+          if (-not $nome -or $nome -match '^__MSG_') { $nome = $dirId.Name }
+          $versao = if ($manifest.version) { $manifest.version } else { '(sem versão)' }
+          $mv = if ($null -ne $manifest.manifest_version) { $manifest.manifest_version } else { '?' }
+
+          Write-Host ("  {0,-6} {1,-16} {2,-34} v{3,-12} MV{4}" -f $nav.Nome, $perfil.Name, $nome, $versao, $mv) -NoNewline
+          Write-Host ("  [{0}]" -f $dirId.Name) -ForegroundColor DarkGray
+          $total += 1
+        }
+      }
+    }
+    Write-Host ""
+    Write-Host "Total: $total extensão(ões). Somente leitura — nada foi alterado." -ForegroundColor Green
+    if ($total -eq 0) {
+      Write-Host 'Nenhuma extensão instalada nos perfis encontrados.' -ForegroundColor Yellow
     }
   }
 }

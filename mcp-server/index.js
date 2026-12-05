@@ -23,6 +23,8 @@ import * as operonDomain from "./operon/index.js";
 import { createOperonMcp, operonToolSchemas } from "./operon/mcp.js";
 import { callMemoryTool, isMemoryTool, memoryToolSchemas } from "./memory-tools.js";
 import { runSystemCheckup } from "./tools/system-checkup.js";
+import { parseSwInternalsDump } from "./tools/browser-sw-parse.js";
+import { vtHashCheckup, vtHealth, QUOTA as VT_QUOTA } from "./tools/vt-hash.js";
 
 import { isLocalMcpEnabled, refreshLocalMcpTokenFromFile } from "./auth/local-token.js"; // força carga de .env.local e expõe o token
 import { assertPublicWebhookUrl } from "./security/webhook-url.js";
@@ -1374,6 +1376,42 @@ const EXTRA_TOOLS = [
       required: [],
     },
   },
+  {
+    name: "browser_sw_parse",
+    description: "Analisa (somente leitura) o texto do dump chrome://serviceworker-internals ou edge://serviceworker-internals e extrai registros e workers: state, scope, script, kind (extension/page) e presenca de fetch handler. Parser puro JS — nao executa PowerShell nem toca no navegador. Obtenha o dump com Ctrl+A/Ctrl+C na pagina serviceworker-internals do navegador.",
+    annotations: { readOnlyHint: true, destructiveHint: false },
+    inputSchema: {
+      type: "object",
+      properties: {
+        dump: { type: "string", description: "Texto completo do dump serviceworker-internals (colar o conteudo da pagina)." },
+      },
+      required: ["dump"],
+    },
+  },
+  {
+    name: "vt_health",
+    description: `Health-check do MOD-VT (VirusTotal via vt-cli): presenca do binario 'vt', versao, se VTCLI_APIKEY esta configurada (em .env.local ou vt init) e a cota do plano gratuito (${VT_QUOTA.perMinute}/min, ${VT_QUOTA.perDay}/dia). Somente leitura; nao consulta arquivos.`,
+    annotations: { readOnlyHint: true, destructiveHint: false },
+    inputSchema: { type: "object", properties: {}, required: [] },
+  },
+  {
+    name: "vt_hash_checkup",
+    description: `Checkup de ameacas em lote (MOD-VT, camada hash-first): calcula SHA-256 LOCAL dos arquivos e consulta o VirusTotal APENAS pelo hash — o arquivo NUNCA e transmitido. Consulta repetida usa cache de 24 h em v10/data/vt-cache (nao queima cota: ${VT_QUOTA.perMinute}/min, ${VT_QUOTA.perDay}/dia no plano gratuito). Devolve verdict clean/suspicious/malicious + contagem de engines por arquivo. Para UPLOAD do arquivo, use a operacao de launcher vt_file_scan (desativada por padrao e irreversivel).`,
+    annotations: { readOnlyHint: true, destructiveHint: false },
+    inputSchema: {
+      type: "object",
+      properties: {
+        paths: {
+          type: "array",
+          items: { type: "string" },
+          minItems: 1,
+          maxItems: 20,
+          description: "Caminhos locais dos arquivos a verificar (SHA-256 calculado localmente; apenas o hash sai da maquina).",
+        },
+      },
+      required: ["paths"],
+    },
+  },
 ];
 
 const TOOLS = operationRegistry.buildMcpToolSchemas(EXTRA_TOOLS);
@@ -1433,6 +1471,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         succeeded: report.summary.succeeded,
         failed: report.summary.failed,
         partialFailure: report.summary.partialFailure,
+        ...(report.summary.failures ? { failures: report.summary.failures } : {}),
         totalWallTimeMs: report.totalWallTimeMs,
       });
       return {
@@ -1442,6 +1481,65 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
     } catch (err) {
       await auditLog(AuditLevel.ERROR, "diag_system_checkup_failed", { error: err?.message || String(err) });
       return { isError: true, content: [{ type: "text", text: `❌ Checkup falhou: ${err?.message || err}` }] };
+    }
+  }
+
+  // Parser puro-JS do dump de Service Workers (browser.sw.parse) — sem PS,
+  // sem CDP, sem efeito colateral; por isso nao registra auditoria de comando.
+  if (name === "browser_sw_parse") {
+    try {
+      const relatorio = parseSwInternalsDump(args?.dump);
+      return {
+        isError: !relatorio.ok,
+        content: [{ type: "text", text: JSON.stringify(relatorio, null, 2) }],
+      };
+    } catch (err) {
+      return { isError: true, content: [{ type: "text", text: `FALHA ao analisar dump de SW: ${err?.message || err}` }] };
+    }
+  }
+
+  // MOD-VT: health-check e checkup hash-first do VirusTotal. Camada 1 apenas:
+  // a consulta sai com o SHA-256, nunca com o arquivo (upload e camada 2,
+  // desativada por padrao no catalogo). Caminhos NAO sao auditados.
+  if (name === "vt_health") {
+    try {
+      const report = await vtHealth();
+      await auditLog(report.ok ? AuditLevel.INFO : AuditLevel.WARNING, "vt_health", {
+        vtFound: report.vtFound,
+        version: report.version,
+        apiKeyConfigured: report.apiKeyConfigured,
+        ...(report.reason ? { reason: report.reason } : {}),
+      });
+      return {
+        isError: !report.ok,
+        content: [{ type: "text", text: JSON.stringify(report, null, 2) }],
+      };
+    } catch (err) {
+      await auditLog(AuditLevel.ERROR, "vt_health_failed", { error: err?.message || String(err) });
+      return { isError: true, content: [{ type: "text", text: `Erro no health-check vt-cli: ${err?.message || err}` }] };
+    }
+  }
+
+  if (name === "vt_hash_checkup") {
+    try {
+      const report = await vtHashCheckup(args || {});
+      await auditLog(report.ok ? AuditLevel.INFO : AuditLevel.WARNING, "vt_hash_checkup", {
+        requested: report.summary.requested,
+        succeeded: report.summary.succeeded,
+        failed: report.summary.failed,
+        cached: report.summary.cached,
+        networkCalls: report.summary.networkCalls,
+        verdicts: report.summary.succeeded > 0
+          ? report.results.filter((r) => r.ok).map((r) => r.verdict).join(",")
+          : "",
+      });
+      return {
+        isError: !report.ok,
+        content: [{ type: "text", text: JSON.stringify(report, null, 2) }],
+      };
+    } catch (err) {
+      await auditLog(AuditLevel.ERROR, "vt_hash_checkup_failed", { error: err?.message || String(err) });
+      return { isError: true, content: [{ type: "text", text: `Erro no checkup do VirusTotal: ${err?.message || err}` }] };
     }
   }
 

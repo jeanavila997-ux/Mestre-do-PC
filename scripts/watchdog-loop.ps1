@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   Watchdog em loop do launcher do Mestre do PC (:7777) — versão user-level.
 .DESCRIPTION
