@@ -22,18 +22,23 @@
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.30.0",
     "@qwen-code/cua-sdk": "^0.27.0",
-    "@wonderwhy-er/desktop-commander": "^0.3.4",
+    "@wonderwhy-er/desktop-commander": "^0.3.5",
     "mysql2": "^3.11.0"
   },
   "overrides": {
+    "archiver": "8.0.0",
     "cross-spawn": "7.1.1",
+    "glob": "14.0.7",
+    "readdir-glob": "4.0.0",
+    "uuid": "11.1.1",
     "ws": "8.23.1",
     "@wonderwhy-er/desktop-commander": {
-      "node-forge": "1.4.4"
+      "node-forge": "1.4.4",
+      "zod": "4.6.7"
     },
     "tar": "8.0.2"
   },
   "allowScripts": {
-    "@wonderwhy-er/desktop-commander@0.3.4": true
+    "@wonderwhy-er/desktop-commander@0.3.5": true
   }
 }
