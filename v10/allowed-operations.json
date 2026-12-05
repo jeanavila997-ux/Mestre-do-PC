@@ -1708,6 +1708,38 @@
       "description": "Instala Notepad++."
     },
     {
+      "id": "instalar_power_toys",
+      "title": "Instalar PowerToys",
+      "category": "Instalações",
+      "destructive": false,
+      "command": "winget install --id Microsoft.PowerToys --accept-source-agreements --accept-package-agreements; Write-Host \"✅ Instalação do PowerToys iniciada!\" -ForegroundColor Green",
+      "description": "Instala o Microsoft PowerToys: FancyZones, PowerRename, Color Picker, Keyboard Manager e outros utilitários de produtividade."
+    },
+    {
+      "id": "instalar_everything",
+      "title": "Instalar Everything",
+      "category": "Instalações",
+      "destructive": false,
+      "command": "winget install --id voidtools.Everything --accept-source-agreements --accept-package-agreements; Write-Host \"✅ Instalação do Everything iniciada!\" -ForegroundColor Green",
+      "description": "Instala o Everything (voidtools): busca instantânea de arquivos e pastas por nome em todo o PC."
+    },
+    {
+      "id": "instalar_obs_studio",
+      "title": "Instalar OBS Studio",
+      "category": "Instalações",
+      "destructive": false,
+      "command": "winget install --id OBSProject.OBSStudio --accept-source-agreements --accept-package-agreements; Write-Host \"✅ Instalação do OBS Studio iniciada!\" -ForegroundColor Green",
+      "description": "Instala o OBS Studio: gravação de tela e transmissões ao vivo com cenas, áudio e filtros."
+    },
+    {
+      "id": "instalar_bitwarden",
+      "title": "Instalar Bitwarden",
+      "category": "Instalações",
+      "destructive": false,
+      "command": "winget install --id Bitwarden.Bitwarden --accept-source-agreements --accept-package-agreements; Write-Host \"✅ Instalação do Bitwarden iniciada!\" -ForegroundColor Green",
+      "description": "Instala o Bitwarden: gerenciador de senhas seguro e gratuito, com extensões e aplicativos."
+    },
+    {
       "id": "instalar_winrar",
       "title": "Instalar WinRAR",
       "category": "Instalações",
