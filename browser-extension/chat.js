@@ -7,14 +7,14 @@
 
 import { getSettings } from "./settings.js";
 import { ProviderStore } from "./llm-providers.js";
-import { chatWithAI } from "./mestre-api.js";
+import { chatWithAI, chatWithAIStream } from "./mestre-api.js";
 import { buildPageSummary, canScriptUrl, formatJson } from "./tools-core.js";
 import { extractPageRaw } from "./page-scripts.js";
 import {
   criarMensagem, normalizarHistorico, historicoParaModelo,
   blocosDeTexto, tituloDaConversa, montarPromptHabilidades,
   extrairJson, validarHabilidades, normalizarSalvas, mesclarHabilidades,
-  perguntaDaHabilidade, LIMITE_TEXTO,
+  perguntaDaHabilidade, lerArquivoHabilidades, conversaParaMarkdown, LIMITE_TEXTO,
 } from "./chat-core.js";
 
 const CHAVES = {
@@ -46,6 +46,9 @@ const UI = {
   painelInfo: document.getElementById("painelInfo"),
   listaHabilidades: document.getElementById("listaHabilidades"),
   btnExportar: document.getElementById("btnExportar"),
+  btnImportar: document.getElementById("btnImportar"),
+  arquivoImport: document.getElementById("arquivoImport"),
+  btnExportarConversa: document.getElementById("btnExportarConversa"),
   btnLimparHabilidades: document.getElementById("btnLimparHabilidades"),
   btnFecharPainel: document.getElementById("btnFecharPainel"),
 };
@@ -53,6 +56,7 @@ const UI = {
 let mensagens = [];
 let habilidades = [];
 let enviando = false;
+let controladorAbort = null;
 
 /* ---------- utilidades de UI ---------- */
 
@@ -83,8 +87,8 @@ function inserirNoCampo(extra) {
   UI.entrada.focus();
 }
 
-function baixarJson(nome, valor) {
-  const blob = new Blob([formatJson(valor)], { type: "application/json" });
+function baixarArquivo(nome, texto, tipo = "application/json") {
+  const blob = new Blob([texto], { type: tipo });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
@@ -93,6 +97,10 @@ function baixarJson(nome, valor) {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+function baixarJson(nome, valor) {
+  baixarArquivo(nome, formatJson(valor), "application/json");
 }
 
 /* ---------- provedores ---------- */
@@ -275,34 +283,75 @@ async function carregar() {
 
 /* ---------- conversa ---------- */
 
-function mostrarPendente(texto = "Pensando…") {
-  const pendente = renderizarMensagem({ role: "assistant", content: texto }, { pendente: true });
-  pendente.id = "msgPendente";
-  UI.lista.append(pendente);
-  pendente.scrollIntoView({ block: "end" });
+/** Bolha provisória que recebe o texto token a token. */
+function bolhaStreaming() {
+  const artigo = document.createElement("article");
+  artigo.className = "msg assistant pendente";
+  artigo.id = "msgStream";
+  const rotulo = document.createElement("div");
+  rotulo.className = "rotulo";
+  rotulo.textContent = "IA";
+  const corpo = document.createElement("div");
+  corpo.className = "corpo";
+  corpo.textContent = "…";
+  artigo.append(rotulo, corpo);
+  UI.lista.append(artigo);
+  artigo.scrollIntoView({ block: "end" });
+  return corpo;
 }
 
+function parar() {
+  if (!enviando || !controladorAbort) return;
+  controladorAbort.abort();
+  status("Interrompendo…");
+}
+
+/** Envia o histórico e escreve a resposta em streaming na tela. */
 async function responder() {
+  enviando = true;
+  UI.btnEnviar.disabled = false;
+  UI.btnEnviar.textContent = "⏹ Parar";
+  UI.btnHabilidades.disabled = true;
+  controladorAbort = new AbortController();
+  const assinatura = controladorAbort;
+  const corpo = bolhaStreaming();
+  let acumulado = "";
+  let interrompido = false;
   try {
-    const resposta = await chatWithAI(historicoParaModelo(mensagens), opcoesDeEnvio());
-    mensagens.push(criarMensagem("assistant", resposta));
+    const texto = await chatWithAIStream(historicoParaModelo(mensagens), {
+      ...opcoesDeEnvio(),
+      signal: assinatura.signal,
+      onDelta: (delta) => {
+        acumulado += delta;
+        corpo.textContent = acumulado;
+        corpo.scrollIntoView({ block: "end" });
+      },
+    });
+    mensagens.push(criarMensagem("assistant", texto));
     status("");
   } catch (e) {
-    status("Falha ao falar com a IA: " + e.message, "erro");
+    if (assinatura.signal.aborted || e?.name === "AbortError") {
+      interrompido = true;
+      if (acumulado.trim()) mensagens.push(criarMensagem("assistant", acumulado));
+      status("Resposta interrompida.");
+    } else {
+      status("Falha ao falar com a IA: " + e.message, "erro");
+    }
   } finally {
+    controladorAbort = null;
     enviando = false;
     UI.btnEnviar.disabled = false;
     UI.btnEnviar.textContent = "Enviar";
     UI.btnHabilidades.disabled = false;
-    document.getElementById("msgPendente")?.remove();
+    document.getElementById("msgStream")?.remove();
     await persistir();
     desenhar();
-    UI.entrada.focus();
+    if (!interrompido) UI.entrada.focus();
   }
 }
 
 async function enviar() {
-  if (enviando) return;
+  if (enviando) { parar(); return; }
   let nova;
   try {
     nova = criarMensagem("user", UI.entrada.value);
@@ -314,12 +363,8 @@ async function enviar() {
   mensagens.push(nova);
   UI.entrada.value = "";
   atualizarContador();
-  enviando = true;
-  UI.btnEnviar.disabled = true;
-  UI.btnEnviar.textContent = "⏳ Pensando…";
   status("");
   desenhar();
-  mostrarPendente();
   await persistir();
   await responder();
 }
@@ -328,11 +373,9 @@ async function enviar() {
 async function regerarResposta() {
   if (enviando || mensagens.at(-1)?.role !== "assistant") return;
   mensagens.pop();
-  enviando = true;
-  UI.btnEnviar.disabled = true;
   status("Regerando resposta…");
   desenhar();
-  mostrarPendente("Regerando…");
+  await persistir();
   await responder();
 }
 
@@ -467,6 +510,33 @@ async function exportarHabilidades() {
   status(`Exportado: ${nome}`, "ok");
 }
 
+/** Importa habilidades de um JSON exportado (array ou {habilidades:[...]}). */
+async function importarHabilidades(arquivo) {
+  if (!arquivo) return;
+  try {
+    const texto = await arquivo.text();
+    const leitura = lerArquivoHabilidades(texto);
+    if (!leitura.ok) throw new Error(leitura.erro);
+    const acervo = mesclarHabilidades(habilidades, leitura.habilidades, { origem: "importado" });
+    habilidades = acervo.habilidades;
+    await salvarHabilidades();
+    desenharHabilidades();
+    UI.painel.hidden = false;
+    status(`${leitura.habilidades.length} lida(s); ${acervo.adicionadas} nova(s), ${acervo.total} no acervo.`, "ok");
+  } catch (e) {
+    status("Falha ao importar: " + e.message, "erro");
+  } finally {
+    UI.arquivoImport.value = "";
+  }
+}
+
+function exportarConversa() {
+  if (!mensagens.length) { status("Nada para exportar ainda."); return; }
+  const nome = `mestre-conversa-${new Date().toISOString().slice(0, 10)}.md`;
+  baixarArquivo(nome, conversaParaMarkdown(mensagens, { titulo: tituloDaConversa(mensagens) }), "text/markdown");
+  status("Conversa exportada: " + nome, "ok");
+}
+
 async function limparHabilidades() {
   if (!habilidades.length) { status("O acervo está vazio."); return; }
   if (!confirm("Remover todas as habilidades salvas?")) return;
@@ -488,6 +558,9 @@ function ligarEventos() {
   UI.btnPainel.addEventListener("click", () => { UI.painel.hidden = !UI.painel.hidden; });
   UI.btnFecharPainel.addEventListener("click", () => { UI.painel.hidden = true; });
   UI.btnExportar.addEventListener("click", exportarHabilidades);
+  UI.btnImportar.addEventListener("click", () => UI.arquivoImport.click());
+  UI.arquivoImport.addEventListener("change", () => importarHabilidades(UI.arquivoImport.files?.[0]));
+  UI.btnExportarConversa.addEventListener("click", exportarConversa);
   UI.btnLimparHabilidades.addEventListener("click", limparHabilidades);
   UI.entrada.addEventListener("input", atualizarContador);
   UI.entrada.addEventListener("keydown", (e) => {

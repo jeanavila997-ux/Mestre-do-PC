@@ -200,3 +200,63 @@ export function perguntaDaHabilidade(habilidade, { pagina = "" } = {}) {
     "Transforme isso em passos executáveis com os dados desta página e diga o que eu preciso informar.",
   ].filter(Boolean).join("\n");
 }
+
+/* ---------- streaming ---------- */
+
+/** Junta o resto da leitura com o pedaço novo e devolve linhas completas. */
+export function separarLinhas(resto, pedaco) {
+  const buffer = String(resto || "") + String(pedaco || "");
+  const partes = buffer.split("\n");
+  const novoResto = partes.pop() ?? "";
+  const linhas = partes.map((l) => l.replace(/\r$/, "")).filter((l) => l.trim() !== "");
+  return { linhas, resto: novoResto };
+}
+
+/**
+ * Texto incremental de uma linha de stream.
+ * - "ndjson": Ollama via launcher ({"message":{"content":...}})
+ * - "sse": /chat/completions (data: {"choices":[{"delta":{"content":...}}]})
+ * Linha inválida ou de controle devolve "".
+ */
+export function deltaDoStream(linha, formato = "ndjson") {
+  const l = String(linha || "").trim();
+  if (!l) return "";
+  if (formato === "sse") {
+    if (/^data:\s*\[DONE\]$/i.test(l) || l.startsWith(":")) return "";
+    const dado = l.startsWith("data:") ? l.slice(5).trim() : (l.startsWith("{") ? l : "");
+    if (!dado) return "";
+    try {
+      const j = JSON.parse(dado);
+      const escolha = j?.choices?.[0];
+      return escolha?.delta?.content || escolha?.message?.content || "";
+    } catch { return ""; }
+  }
+  try {
+    const j = JSON.parse(l);
+    if (j?.error) return "";
+    if (typeof j?.message?.content === "string") return j.message.content;
+    if (typeof j?.response === "string") return j.response;
+    if (typeof j?.delta === "string") return j.delta;
+    return "";
+  } catch { return ""; }
+}
+
+/* ---------- acervo: importar / exportar ---------- */
+
+/** Lê um JSON exportado (array ou {habilidades:[...]}) e valida o conteúdo. */
+export function lerArquivoHabilidades(texto) {
+  const leitura = extrairJson(texto);
+  if (!leitura.ok) return { ok: false, habilidades: [], erro: leitura.erro };
+  const habilidades = validarHabilidades(leitura.valor);
+  if (!habilidades.length) return { ok: false, habilidades: [], erro: "nenhuma habilidade válida no arquivo" };
+  return { ok: true, habilidades, erro: "" };
+}
+
+/** Markdown da conversa para guardar/compartilhar. */
+export function conversaParaMarkdown(mensagens, { titulo = "Conversa", data = new Date().toISOString() } = {}) {
+  const linhas = [`# ${titulo}`, "", `_${data}_`, ""];
+  for (const m of normalizarHistorico(mensagens)) {
+    linhas.push(m.role === "user" ? "## Você" : "## IA", "", m.content, "");
+  }
+  return linhas.join("\n").trim() + "\n";
+}
