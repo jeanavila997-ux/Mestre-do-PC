@@ -84,6 +84,11 @@ após a implementação, com frases reais capturadas do chat.
 O modelo do executor ainda NÃO está definido: `llama3.2:3b` já instalado
 (mais leve); `qwen3:4b` (~2.5GB, melhor JSON/tool-call) não foi baixado.
 
+> **NOTA (2026-12-05):** `tev1:4b` foi **removido do disco local** para liberar
+> espaço (4.6GB — pesado para a RTX 3050 4GB). O padrão do projeto passou a ser
+> **só `tev1:0.8b`** (833MB, 100% GPU, 114ms — ver benchmark). Para reavaliar o
+> 4b no futuro: `ollama pull tev1:4b` e rodar `node v10/decisor/benchmark.mjs tev1:4b`
+
 ## 6. Checklist de implementação (para o próximo agente)
 
 Ordem sugerida — cada passo é testável isoladamente:
