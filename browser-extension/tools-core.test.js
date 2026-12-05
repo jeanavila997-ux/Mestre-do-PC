@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  ADMIN_OPS, EXTRACT_TYPES, THEMES, adminConfirmationOk, adminNeedsConfirmation,
+  ADMIN_OPS, EXTRACT_TYPES, INFO_OPS, THEMES, adminConfirmationOk, adminNeedsConfirmation,
   buildPageSummary, buildThemeCss, canScriptUrl, extensionsPageUrl, findEmails, findPhones, findPrices,
   formatNoteText, isDefaultDesign, normalizeDesign, rowsForType, rowsToObjects, safeFileName, searchLines,
   siteKey, summarizeCookies, summarizeStorageEntries, summaryPrompt, toCsv, tryParseJson,
@@ -102,6 +102,20 @@ test("apps: nota formatada e nome de arquivo seguro", () => {
   assert.match(n, /^📄 Título\nhttps:\/\/x\.com\n\n> trecho/);
   assert.equal(safeFileName("Ração: 25kg / R$", "csv"), "Racao-25kg-R.csv");
   assert.equal(safeFileName("", "json"), "pagina.json");
+});
+
+test("informações rápidas: diagnóstico somente-leitura, ids do catálogo", () => {
+  const ids = new Set();
+  for (const op of INFO_OPS) {
+    assert.match(op.id, /^[a-z][a-z0-9_]+$/, op.id);
+    assert.ok(!op.id.startsWith("admin_"), `${op.id} não deve usar prefixo admin_`);
+    assert.ok(!ids.has(op.id), "id repetido " + op.id);
+    ids.add(op.id);
+    assert.ok(op.titulo.length > 3 && op.descricao.length > 15, op.id);
+    assert.ok(op.icone.length > 0, op.id);
+    // não pode colidir com o painel administrativo
+    assert.equal(ADMIN_OPS.some((a) => a.id === op.id), false, `${op.id} duplicado em ADMIN_OPS`);
+  }
 });
 
 test("administração: catálogo fixo, classes e confirmações", () => {

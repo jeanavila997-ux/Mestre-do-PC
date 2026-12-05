@@ -289,14 +289,6 @@ export const ADMIN_OPS = [
     descricao: "Abre uma janela de administrador (UAC) que encerra o launcher travado na porta 7777, sobe de novo pela tarefa MestreDoPC_Admin_Launcher e confere o /ping." },
   { id: "admin_limpar_temp_sem_lixeira", grupo: "Limpeza", titulo: "Limpar TEMP seguro (arquivos com mais de 24 h)", classe: "execucao", elevado: true, confirmacao: "simples",
     descricao: "Janela de administrador (UAC): apaga só arquivos e pastas com mais de 24 h em %TEMP% e C:\\Windows\\Temp. NÃO toca na Lixeira nem em arquivos pessoais." },
-  { id: "admin_relatorio_rapido", grupo: "Diagnóstico", titulo: "Relatório rápido do PC", classe: "leitura", elevado: false, confirmacao: "nenhuma",
-    descricao: "Mostra Windows, uptime, RAM, disco C, top 10 processos por RAM e status da internet." },
-  { id: "admin_temperatura_sistema", grupo: "Diagnóstico", titulo: "Temperatura do sistema", classe: "leitura", elevado: false, confirmacao: "nenhuma",
-    descricao: "Tenta ler a temperatura do hardware via ACPI/WMI. Nem todo computador expõe o sensor (mostra aviso)." },
-  { id: "admin_espaco_disco", grupo: "Diagnóstico", titulo: "Espaço livre nos discos", classe: "leitura", elevado: false, confirmacao: "nenhuma",
-    descricao: "Mostra total, livre e porcentagem livre de cada disco fixo." },
-  { id: "admin_tempo_ultimo_boot", grupo: "Diagnóstico", titulo: "Uptime e último boot", classe: "leitura", elevado: false, confirmacao: "nenhuma",
-    descricao: "Mostra quando o computador foi ligado pela última vez e há quanto tempo está ligado." },
   { id: "admin_criar_ponto_restauracao", grupo: "Sistema", titulo: "Criar ponto de restauração", classe: "execucao", elevado: true, confirmacao: "simples",
     descricao: "Abre uma janela de administrador (UAC) e cria um ponto de restauração do Windows no C:. Não apaga nada." },
   { id: "admin_turbo_admin", grupo: "Sistema", titulo: "Turbo admin (Temp do Windows, DISM, Windows Update, retrim)", classe: "destrutiva", elevado: true, confirmacao: "simples",
@@ -350,6 +342,22 @@ export const ADMIN_OPS = [
 ];
 
 export const ADMIN_CLASS_LABEL = { leitura: "Leitura", execucao: "Execução", destrutiva: "Destrutiva" };
+
+/**
+ * Consultas de diagnóstico somente-leitura (seção "Informações rápidas").
+ * Ficam separadas de ADMIN_OPS: são leitura pura, sem UAC e sem confirmação,
+ * e usam os ids originais do catálogo (não levam prefixo admin_).
+ */
+export const INFO_OPS = [
+  { id: "relatorio_rapido_do_pc", icone: "🖥️", titulo: "Relatório do PC",
+    descricao: "Mostra Windows, uptime, RAM, disco C, top 10 processos por RAM e status da internet." },
+  { id: "temperatura_sistema", icone: "🌡️", titulo: "Temperatura do sistema",
+    descricao: "Tenta ler a temperatura do hardware via ACPI/WMI. Nem todo computador expõe o sensor (mostra aviso)." },
+  { id: "espaco_disco", icone: "💾", titulo: "Espaço em disco",
+    descricao: "Mostra total, livre e porcentagem livre de cada disco fixo." },
+  { id: "tempo_ultimo_boot", icone: "⏱️", titulo: "Uptime / último boot",
+    descricao: "Mostra quando o computador foi ligado pela última vez e há quanto tempo está ligado." },
+];
 
 export function findAdminOp(id) {
   return ADMIN_OPS.find((op) => op.id === id) || null;

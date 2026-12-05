@@ -15,7 +15,7 @@ import {
   listAllUrls,
   openSpeedtest,
 } from "./tab-actions.js";
-import { ADMIN_CLASS_LABEL, ADMIN_OPS } from "./tools-core.js";
+import { ADMIN_CLASS_LABEL, ADMIN_OPS, INFO_OPS } from "./tools-core.js";
 import { applySavedDesign, openToolsWindow } from "./tools-actions.js";
 import { askMestreAI, runOperation, waitForJob } from "./mestre-api.js";
 
@@ -154,6 +154,18 @@ async function activeTab() {
   return tab || null;
 }
 
+function renderInfoButtons() {
+  const box = document.getElementById("infoButtons");
+  if (!box) return;
+  box.replaceChildren(...INFO_OPS.map((op) => {
+    const b = document.createElement("button");
+    b.dataset.info = op.id;
+    b.title = op.descricao;
+    b.textContent = `${op.icone} ${op.titulo}`;
+    return b;
+  }));
+}
+
 function renderAdminButtons() {
   const box = document.getElementById("adminButtons");
   let group = "";
@@ -204,6 +216,7 @@ function wireTools() {
 function wireActions() {
   if (wireActions.done) return;
   wireActions.done = true;
+  renderInfoButtons();
   renderAdminButtons();
   wireTools();
   UI.btnDiagnostico.addEventListener("click", async () => {
