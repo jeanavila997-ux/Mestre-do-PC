@@ -1,0 +1,84 @@
+/**
+ * Background service worker for Mestre do PC browser extension.
+ * Menus de contexto enxutos + toda a fala com o launcher via mestre-api.js.
+ */
+
+import { applySavedDesign, hasAutoDesignPermission, openToolsWindow } from "./tools-actions.js";
+import { askMestreAI, runOperation } from "./mestre-api.js";
+
+// Menu de contexto enxuto: 3 ações de um clique + 1 submenu com o painel.
+// Todas as ferramentas e as 30 ops de administração continuam no popup/painel.
+const FERRAMENTAS_MENU = [
+  { id: "extrair", title: "📋 Extrair lista de informações" },
+  { id: "json", title: "🧾 JSON / resumo em JSON" },
+  { id: "design", title: "🎨 Mudar design da página" },
+  { id: "dev", title: "🧪 Modo dev" },
+  { id: "apps", title: "🗒️ Copiar página como nota" },
+];
+
+function notify(title, message) {
+  return chrome.notifications.create({
+    type: "basic",
+    iconUrl: "icons/icon128.png",
+    title,
+    message: String(message).slice(0, 180),
+  });
+}
+
+chrome.runtime.onInstalled.addListener(async () => {
+  await chrome.contextMenus.removeAll();
+  const items = [
+    { id: "mestre-diagnostico", title: "🖥️ Mestre do PC: Diagnóstico rápido", contexts: ["page", "selection"] },
+    { id: "mestre-limpeza", title: "🧹 Mestre do PC: Limpeza rápida", contexts: ["page", "selection"] },
+    { id: "mestre-analisar-texto", title: "🧠 Mestre do PC: Analisar com IA", contexts: ["selection"] },
+  ];
+  for (const item of items) {
+    chrome.contextMenus.create(item);
+  }
+  chrome.contextMenus.create({ id: "mestre-ferramentas", title: "🧰 Mestre do PC: Ferramentas", contexts: ["page", "selection"] });
+  for (const t of FERRAMENTAS_MENU) {
+    chrome.contextMenus.create({ id: "mestre-tool-" + t.id, parentId: "mestre-ferramentas", title: t.title, contexts: ["page", "selection"] });
+  }
+  chrome.contextMenus.create({
+    id: "mestre-admin-painel",
+    parentId: "mestre-ferramentas",
+    title: "🛡️ Painel de administração",
+    contexts: ["page", "selection"],
+  });
+});
+
+// Com a permissão opcional concedida (por site), reaplica o design salvo a cada carregamento.
+chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
+  if (changeInfo.status !== "complete" || !tab?.url) return;
+  try {
+    if (await hasAutoDesignPermission(tab.url)) await applySavedDesign(tabId, tab.url);
+  } catch { /* sem permissão para esta aba */ }
+});
+
+chrome.contextMenus.onClicked.addListener(async (info, tab) => {
+  try {
+    const menuId = String(info.menuItemId);
+    if (menuId === "mestre-admin-painel") {
+      await openToolsWindow("admin", tab);
+      return;
+    }
+    if (menuId.startsWith("mestre-tool-")) {
+      await openToolsWindow(menuId.slice("mestre-tool-".length), tab);
+      return;
+    }
+    if (menuId === "mestre-diagnostico") {
+      await runOperation("diagnostico_completo");
+      await notify("Mestre do PC", "Diagnóstico iniciado no app local — veja a saída pelo popup ou pelo painel.");
+    } else if (menuId === "mestre-limpeza") {
+      await runOperation("limpeza_rapida_completa");
+      await notify("Mestre do PC", "Limpeza rápida iniciada no app local (não toca na Lixeira).");
+    } else if (menuId === "mestre-analisar-texto" && info.selectionText) {
+      const answer = await askMestreAI(
+        `Contexto da página: ${tab?.title || ""}\nURL: ${tab?.url || ""}\n\nTexto selecionado:\n${info.selectionText}\n\nCom base nisso, sugira ações de automação ou manutenção do Windows, se aplicável.`,
+      );
+      await notify("Mestre do PC - Análise", answer);
+    }
+  } catch (e) {
+    await notify("Mestre do PC - Erro", e.message);
+  }
+});

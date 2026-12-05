@@ -1,0 +1,3398 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Mestre do PC __APP_VERSION__</title>
+    <link rel="stylesheet" href="/ui-tokens.css" />
+    <link rel="stylesheet" href="/aprovacoes-ui.css" />
+    <meta name="description" content="Launcher local do Mestre do PC: comandos PowerShell com whitelist, métricas do sistema, Ollama e Chat Integrado em 127.0.0.1." />
+    <link rel="icon" type="image/png" sizes="512x512" href="/favicon.png" />
+    <script>
+      (() => {
+        try {
+          const session = JSON.parse(localStorage.getItem("mestre-site-session") || "null");
+          if (!session || session.expiresAt <= Date.now()) {
+            const next = `${location.pathname}${location.search}`;
+            location.replace(`/login.html?next=${encodeURIComponent(next)}`);
+          }
+        } catch {
+          location.replace(`/login.html?next=${encodeURIComponent(location.pathname)}`);
+        }
+      })();
+    </script>
+    <style>
+      /* ===== ANIMAÇÕES AVANÇADAS (inspirado Hyperframes) ===== */
+      @keyframes fadeInUp {
+        from { opacity: 0; transform: translateY(30px); }
+        to { opacity: 1; transform: translateY(0); }
+      }
+      @keyframes fadeInScale {
+        from { opacity: 0; transform: scale(0.92); }
+        to { opacity: 1; transform: scale(1); }
+      }
+      @keyframes slideInLeft {
+        from { opacity: 0; transform: translateX(-40px); }
+        to { opacity: 1; transform: translateX(0); }
+      }
+      @keyframes slideInRight {
+        from { opacity: 0; transform: translateX(40px); }
+        to { opacity: 1; transform: translateX(0); }
+      }
+      @keyframes pulse {
+        0%, 100% { opacity: 1; transform: scale(1); }
+        50% { opacity: 0.7; transform: scale(0.97); }
+      }
+      @keyframes glow {
+        0%, 100% { box-shadow: 0 0 5px var(--accent), 0 0 10px rgba(0,212,255,0.3); }
+        50% { box-shadow: 0 0 15px var(--accent), 0 0 25px rgba(0,212,255,0.5); }
+      }
+      @keyframes shimmer {
+        0% { background-position: -200% center; }
+        100% { background-position: 200% center; }
+      }
+      @keyframes float {
+        0%, 100% { transform: translateY(0px); }
+        50% { transform: translateY(-6px); }
+      }
+      @keyframes rotate {
+        from { transform: rotate(0deg); }
+        to { transform: rotate(360deg); }
+      }
+      @keyframes typing {
+        from { width: 0; }
+        to { width: 100%; }
+      }
+      @keyframes blink {
+        0%, 50% { border-color: var(--accent); }
+        51%, 100% { border-color: transparent; }
+      }
+      @keyframes countUp {
+        from { opacity: 0; transform: translateY(10px); }
+        to { opacity: 1; transform: translateY(0); }
+      }
+      @keyframes ripple {
+        to { transform: scale(4); opacity: 0; }
+      }
+      @keyframes gradientShift {
+        0% { background-position: 0% 50%; }
+        50% { background-position: 100% 50%; }
+        100% { background-position: 0% 50%; }
+      }
+      @keyframes borderGlow {
+        0%, 100% { border-color: var(--accent); }
+        50% { border-color: var(--accent2); }
+      }
+      @keyframes progressPulse {
+        0%, 100% { opacity: 1; }
+        50% { opacity: 0.6; }
+      }
+      /* Classes utilitárias de animação */
+      .animate-fade-in-up { animation: fadeInUp 0.5s ease-out forwards; }
+      .animate-fade-in-scale { animation: fadeInScale 0.4s ease-out forwards; }
+      .animate-slide-in-left { animation: slideInLeft 0.5s ease-out forwards; }
+      .animate-slide-in-right { animation: slideInRight 0.5s ease-out forwards; }
+      .animate-pulse { animation: pulse 2s ease-in-out infinite; }
+      .animate-glow { animation: glow 2s ease-in-out infinite; }
+      .animate-float { animation: float 3s ease-in-out infinite; }
+      .animate-gradient { background-size: 200% 200%; animation: gradientShift 3s ease infinite; }
+      .animate-border-glow { animation: borderGlow 2s ease-in-out infinite; }
+      .animate-progress { animation: progressPulse 1.5s ease-in-out infinite; }
+      /* Stagger delays */
+      .delay-1 { animation-delay: 0.1s; }
+      .delay-2 { animation-delay: 0.2s; }
+      .delay-3 { animation-delay: 0.3s; }
+      .delay-4 { animation-delay: 0.4s; }
+      .delay-5 { animation-delay: 0.5s; }
+      .delay-6 { animation-delay: 0.6s; }
+      .delay-7 { animation-delay: 0.7s; }
+      .delay-8 { animation-delay: 0.8s; }
+      /* Efeito de hover mejorado */
+      .hover-lift {
+        transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.3s ease;
+      }
+      .hover-lift:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 12px 30px rgba(0,212,255,0.2), 0 4px 10px rgba(0,0,0,0.3);
+      }
+      .hover-scale {
+        transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      }
+      .hover-scale:hover {
+        transform: scale(1.05);
+      }
+      .hover-glow {
+        transition: box-shadow 0.3s ease;
+      }
+      .hover-glow:hover {
+        box-shadow: 0 0 20px rgba(0,212,255,0.4), 0 0 40px rgba(0,212,255,0.2);
+      }
+      /* Partículas decorativas */
+      .particle {
+        position: fixed;
+        width: 4px;
+        height: 4px;
+        background: var(--accent);
+        border-radius: 50%;
+        pointer-events: none;
+        opacity: 0.4;
+        animation: float 4s ease-in-out infinite;
+      }
+      /* Card entrance animation.
+         Usa `backwards` (e NÃO `forwards` + opacity:0 na base): o estado normal do
+         card precisa ser visível por si só. Com `forwards`, a visibilidade dependia
+         do preenchimento da fadeInUp — e qualquer regra que substituísse a
+         propriedade `animation` (ex.: .cmd-card-new:hover) derrubava o card de volta
+         para opacity:0, fazendo o comando sumir ao passar o mouse.
+         Com `backwards`, o estado base é visível e a animação de entrada continua. */
+      .cmd-card {
+        animation: fadeInUp 0.4s ease-out backwards;
+      }
+      /* Progress bar animation */
+      .progress-fill {
+        position: relative;
+        overflow: hidden;
+      }
+      .progress-fill::after {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent);
+        animation: shimmer 2s infinite;
+        background-size: 200% 100%;
+      }
+      /* Botão com ripple effect */
+      .btn {
+        position: relative;
+        overflow: hidden;
+      }
+      .btn::after {
+        content: '';
+        position: absolute;
+        width: 100%;
+        height: 100%;
+        top: 50%;
+        left: 50%;
+        background: rgba(255,255,255,0.3);
+        border-radius: 50%;
+        transform: translate(-50%, -50%) scale(0);
+        opacity: 0;
+      }
+      .btn:active::after {
+        animation: ripple 0.6s ease-out;
+      }
+      /* Metric card hover */
+      .metric-card {
+        transition: transform 0.3s ease, box-shadow 0.3s ease, border-color 0.3s ease;
+        border: 1px solid var(--border);
+      }
+      .metric-card:hover {
+        transform: translateY(-4px);
+        box-shadow: 0 8px 25px rgba(0,212,255,0.15);
+        border-color: var(--accent);
+      }
+      .metric-card:hover .metric-value {
+        text-shadow: 0 0 20px var(--accent);
+      }
+      .metric-value {
+        transition: text-shadow 0.3s ease, color 0.3s ease;
+      }
+      /* Nav item animation */
+      .nav-item {
+        position: relative;
+        overflow: hidden;
+        width: 100%;
+        text-align: left;
+        background: transparent;
+        border: none;
+        color: inherit;
+        font: inherit;
+        cursor: pointer;
+      }
+      .nav-item::before {
+        content: '';
+        position: absolute;
+        left: 0;
+        bottom: 0;
+        width: 0;
+        height: 2px;
+        background: var(--accent);
+        transition: width 0.3s ease;
+      }
+      .nav-item:hover::before,
+      .nav-item.active::before {
+        width: 100%;
+      }
+      /* Category header animation */
+      .category-header {
+        position: relative;
+        overflow: hidden;
+      }
+      .category-header::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: -100%;
+        width: 100%;
+        height: 100%;
+        background: linear-gradient(90deg, transparent, rgba(0,212,255,0.1), transparent);
+        transition: left 0.5s ease;
+      }
+      .category-header:hover::before {
+        left: 100%;
+      }
+      /* Toast animation */
+      .toast {
+        animation: fadeInScale 0.3s ease-out;
+      }
+      .param-modal {
+        animation: fadeInScale 0.3s ease-out;
+      }
+      .term-modal {
+        animation: fadeInScale 0.3s ease-out;
+      }
+      /* Scroll reveal — CLS fix: revelação apenas por opacidade (sem translate),
+         para os cards ocuparem o lugar desde o primeiro frame e não gerarem layout shift */
+      .reveal {
+        opacity: 0;
+        transition: opacity 0.6s ease;
+      }
+      .reveal.visible {
+        opacity: 1;
+      }
+      /* Animações para tema claro */
+      body.light .particle {
+        background: var(--accent) !important;
+        opacity: 0.15 !important;
+      }
+      body.light .hover-lift:hover {
+        box-shadow: 0 8px 25px rgba(9,105,218,0.15);
+      }
+      body.light .metric-card:hover .metric-value {
+        text-shadow: 0 0 15px var(--accent);
+      }
+      body.light .search:focus {
+        box-shadow: 0 0 15px rgba(9,105,218,0.2);
+      }
+      body.light .cmd-card:hover {
+        border-color: rgba(9,105,218,0.4);
+        box-shadow: 0 6px 20px rgba(9,105,218,0.15);
+      }
+      :root {
+        --bg: #05070a;
+        --panel: #0d1117;
+        --accent: #00d4ff;
+        --accent2: #00ff88;
+        --text: #e6edf3;
+        --border: rgba(255, 255, 255, 0.1);
+        --card: #161b22;
+        --danger: #f85149;
+        --success: #238636;
+        --warning: #f0a800;
+        --purple: #a200ff;
+      }
+      /* ===== Abas da tela inicial (V11.3) =====
+         Cada bloco da página diz em quais abas aparece (data-aba="inicio rede ...").
+         A aba ativa fica em body[data-aba-ativa]; durante a busca, todas as
+         categorias de comandos aparecem. */
+      .abas { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 18px; padding: 6px; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; position: sticky; top: 0; z-index: 20; }
+      .aba { flex: 1 1 auto; min-width: 110px; padding: 9px 14px; border: 1px solid transparent; border-radius: 9px; background: transparent; color: var(--text); font: inherit; font-weight: 600; cursor: pointer; opacity: .75; transition: background .15s, opacity .15s, border-color .15s; }
+      .aba:hover { opacity: 1; background: rgba(0,212,255,0.08); }
+      .aba[aria-selected="true"] { opacity: 1; background: rgba(0,212,255,0.14); border-color: rgba(0,212,255,0.45); color: var(--accent); }
+      .aba:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+      .aba-vazia { display: none; padding: 28px; text-align: center; color: #8b949e; border: 1px dashed var(--border); border-radius: 12px; }
+      #redeHost:empty { display: none; }
+      body[data-aba-ativa="inicio"] [data-aba]:not([data-aba~="inicio"]),
+      body[data-aba-ativa="comandos"] [data-aba]:not([data-aba~="comandos"]),
+      body[data-aba-ativa="rede"] [data-aba]:not([data-aba~="rede"]),
+      body[data-aba-ativa="seguranca"] [data-aba]:not([data-aba~="seguranca"]),
+      body[data-aba-ativa="ia"] [data-aba]:not([data-aba~="ia"]),
+      body[data-aba-ativa="busca"] [data-aba]:not(.category):not([data-aba~="comandos"]) { display: none !important; }
+      @media (max-width: 768px) { .aba { min-width: 0; flex: 1 1 30%; padding: 8px 6px; font-size: .85rem; } }
+      /* ===== TEMA CLARO (NOVO V10) ===== */
+      body.light {
+        --bg: #f6f8fa;
+        --panel: #ffffff;
+        --accent: #0969da;
+        --accent2: #1a7f37;
+        --text: #1f2328;
+        --border: rgba(0,0,0,0.12);
+        --card: #f3f4f6;
+        --danger: #cf222e;
+        --success: #1a7f37;
+        --warning: #9a6700;
+        --purple: #8250df;
+      }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      body {
+        font-family: "Segoe UI", system-ui, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        display: flex;
+        min-height: 100vh;
+        transition: background 0.3s, color 0.3s;
+      }
+      .sidebar {
+        width: 260px;
+        background: var(--panel);
+        border-right: 1px solid var(--border);
+        padding: 20px 12px;
+        position: fixed;
+        height: 100vh;
+        overflow-y: auto;
+        z-index: 1000;
+        transition: width 0.22s ease, padding 0.22s ease, box-shadow 0.22s ease;
+      }
+      .logo-img { width: 100%; margin-bottom: 20px; border-radius: 10px; cursor: pointer; transition: transform 0.2s, filter 0.2s; }
+      .logo-img:hover { transform: scale(1.04); filter: drop-shadow(0 0 12px rgba(0,212,255,0.5)); }
+      .nav-item {
+        display: block;
+        padding: 9px 14px;
+        color: var(--text);
+        text-decoration: none;
+        border-radius: 8px;
+        font-size: 0.85rem;
+        cursor: pointer;
+        margin-bottom: 3px;
+        transition: 0.2s;
+        opacity: 0.7;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .nav-item::before { content: ""; display: none; }
+      .nav-item:hover { background: rgba(0,212,255,0.1); opacity: 1; }
+      .nav-item.active { background: rgba(0,212,255,0.2); color: var(--accent); opacity: 1; }
+      .main { margin-left: 260px; padding: 24px 28px; flex: 1; transition: margin-left 0.22s ease; }
+      body.sidebar-collapsed .sidebar {
+        width: 64px;
+        padding: 14px 8px;
+        overflow-x: hidden;
+      }
+      body.sidebar-collapsed .main { margin-left: 64px; }
+      body.sidebar-collapsed .sidebar:not(:hover):not(:focus-within) .logo-img {
+        opacity: 0;
+        height: 0;
+        margin: 0;
+        pointer-events: none;
+      }
+      body.sidebar-collapsed .sidebar:not(:hover):not(:focus-within) .nav-item {
+        height: 34px;
+        padding: 8px 0;
+        text-align: center;
+        color: transparent;
+        text-overflow: clip;
+      }
+      body.sidebar-collapsed .sidebar:not(:hover):not(:focus-within) .nav-item::before {
+        content: attr(data-index);
+        display: inline-block;
+        color: var(--text);
+        font-weight: 700;
+        opacity: 0.85;
+      }
+      body.sidebar-collapsed .sidebar:not(:hover):not(:focus-within) .nav-item.active::before { color: var(--accent); }
+      body.sidebar-collapsed .sidebar:hover,
+      body.sidebar-collapsed .sidebar:focus-within {
+        width: 260px;
+        padding: 20px 12px;
+        box-shadow: 18px 0 36px rgba(0,0,0,0.35);
+      }
+      .header.command-bar {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 12px;
+        margin-bottom: 16px;
+        padding: 14px 16px 12px;
+        background:
+          linear-gradient(180deg, rgba(0, 212, 255, 0.07), transparent 48%),
+          var(--panel);
+        border: 1px solid rgba(0, 212, 255, 0.22);
+        border-radius: 14px;
+      }
+      .command-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      .header h1 {
+        font-size: 1.35rem;
+        font-weight: 650;
+        letter-spacing: -0.02em;
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+        line-height: 1.2;
+      }
+      .brand-name { white-space: nowrap; }
+      .version-pill {
+        font-size: 0.72rem;
+        font-weight: 700;
+        letter-spacing: 0.01em;
+        color: #041018;
+        background: var(--accent);
+        border-radius: 999px;
+        padding: 2px 8px;
+        line-height: 1.4;
+      }
+      body.light .version-pill { color: #fff; }
+      .header-license { font-size: 0.95rem; color: var(--text-muted, #a8b6c4); font-weight: 600; }
+      .header-license-name { color: var(--accent2); }
+      .command-tools { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+      .command-search {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        width: 100%;
+        min-height: 44px;
+        padding: 0 12px 0 14px;
+        background: rgba(0, 0, 0, 0.28);
+        border: 1px solid rgba(0, 212, 255, 0.35);
+        border-radius: 10px;
+      }
+      body.light .command-search { background: #fff; }
+      .command-search:focus-within {
+        border-color: var(--accent);
+        box-shadow: 0 0 0 3px rgba(0, 212, 255, 0.18);
+      }
+      .search-glyph { color: var(--accent); font-size: 1.05rem; line-height: 1; }
+      .search {
+        flex: 1;
+        min-width: 0;
+        width: auto;
+        padding: 10px 0;
+        background: transparent;
+        border: 0;
+        border-radius: 0;
+        color: var(--text);
+        font-size: 0.95rem;
+        outline: none;
+      }
+      .search-kbd {
+        font-family: inherit;
+        font-size: 0.72rem;
+        color: var(--text-muted, #a8b6c4);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        padding: 2px 6px;
+        white-space: nowrap;
+      }
+      .command-groups {
+        display: grid;
+        grid-template-columns: minmax(0, 1.7fr) minmax(220px, 1fr);
+        gap: 12px 18px;
+      }
+      .command-group { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+      .command-group-label {
+        font-size: 0.75rem;
+        font-weight: 650;
+        color: var(--text-muted, #a8b6c4);
+      }
+      .command-group-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+      .btn-open-ps {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        min-height: 34px;
+        padding: 6px 12px;
+        background: rgba(0, 212, 255, 0.08);
+        border: 1px solid rgba(0, 212, 255, 0.45);
+        border-radius: 8px;
+        color: var(--text);
+        cursor: pointer;
+        font: inherit;
+        font-size: 0.82rem;
+        font-weight: 650;
+        line-height: 1.2;
+        text-decoration: none;
+        white-space: nowrap;
+        transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+      }
+      .btn-open-ps:hover { background: var(--accent); color: #041018; border-color: var(--accent); }
+      body.light .btn-open-ps:hover { color: #fff; }
+      .btn-open-ps:focus-visible,
+      .btn-theme:focus-visible,
+      .search:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+      .btn-stop {
+        background: rgba(248, 81, 73, 0.12);
+        border-color: rgba(248, 81, 73, 0.75);
+        color: #ffb4ae;
+      }
+      body.light .btn-stop { color: #a40e26; }
+      .btn-stop:hover { background: var(--danger); color: #fff; border-color: var(--danger); }
+      .btn-start { border-color: rgba(0, 255, 136, 0.55); color: var(--accent2); background: rgba(0, 255, 136, 0.08); }
+      .btn-start:hover { background: var(--accent2); color: #041018; border-color: var(--accent2); }
+      .btn-start.aguardando { animation: neonGreenPulse 1.5s ease-in-out infinite; }
+      .btn-ia-local {
+        background: rgba(162, 0, 255, 0.14);
+        border: 1px solid rgba(210, 160, 255, 0.75);
+        color: #f0e4ff;
+      }
+      body.light .btn-ia-local { color: #5a32a3; }
+      .btn-ia-local:hover { background: #8b2be2; color: #fff; border-color: #8b2be2; }
+      .btn-theme {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 34px;
+        min-height: 34px;
+        padding: 6px 10px;
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        color: var(--text);
+        cursor: pointer;
+        font-size: 1rem;
+        transition: border-color 0.15s ease, background 0.15s ease;
+      }
+      .btn-theme:hover { border-color: var(--accent); }
+      /* ===== NOVO: dashboard ===== */
+      .dashboard {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 12px;
+        margin-bottom: 20px;
+        width: 100%;
+      }
+      .metric-card {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-left: 3px solid rgba(0, 212, 255, 0.55);
+        border-radius: 12px;
+        padding: 14px 16px 12px;
+        position: relative;
+        overflow: hidden;
+        min-width: 0;
+      }
+      .metric-card::before { content: none; }
+      .metric-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+      .metric-icon { font-size: 1.05rem; line-height: 1; }
+      .metric-value {
+        font-size: clamp(1.55rem, 2.2vw, 2rem);
+        font-weight: 720;
+        color: var(--text);
+        font-family: "Cascadia Mono", Consolas, ui-monospace, monospace;
+        font-variant-numeric: tabular-nums;
+        min-height: 1.2em;
+        line-height: 1.15;
+        margin-top: 8px;
+        overflow-wrap: anywhere;
+      }
+      .metric-label {
+        font-size: 0.8rem;
+        color: var(--text-muted, #a8b6c4);
+        font-weight: 650;
+        letter-spacing: 0;
+        text-transform: none;
+        margin-top: 0;
+        min-height: 1em;
+      }
+      .metric-foot { min-height: 1.1em; margin-top: 4px; }
+      .metric-hint { font-size: 0.75rem; color: var(--text-muted, #a8b6c4); }
+      .progress-bar { height: 6px; background: rgba(255, 255, 255, 0.08); border-radius: 99px; overflow: hidden; margin-top: 10px; min-height: 6px; }
+      body.light .progress-bar { background: rgba(0, 0, 0, 0.08); }
+      .progress-fill { height: 100%; background: var(--accent); transition: width 0.45s ease; }
+      .metric-card[data-tone="ok"] { border-left-color: var(--ok, #3ddc97); }
+      .metric-card[data-tone="warn"] { border-left-color: var(--warning); }
+      .metric-card[data-tone="danger"] { border-left-color: var(--danger); }
+      .metric-card[data-tone="ok"] .progress-fill { background: var(--ok, #3ddc97); }
+      .metric-card[data-tone="warn"] .progress-fill { background: var(--warning); }
+      .metric-card[data-tone="danger"] .progress-fill { background: #ff6b63; }
+      .metric-card[data-tone="ok"] .metric-value { color: #8dffc0; }
+      .metric-card[data-tone="warn"] .metric-value { color: #f0c14d; }
+      .metric-card[data-tone="danger"] .metric-value { color: #ff9b94; }
+      body.light .metric-card[data-tone="ok"] .metric-value { color: #116329; }
+      body.light .metric-card[data-tone="warn"] .metric-value { color: #7d4e00; }
+      body.light .metric-card[data-tone="danger"] .metric-value { color: #a40e26; }
+      .info-bar {
+        background: rgba(0,212,255,0.07);
+        border: 1px solid rgba(0,212,255,0.2);
+        border-radius: 10px;
+        padding: 12px 18px;
+        margin-bottom: 24px;
+        font-size: 0.88rem;
+        color: #8b949e;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .info-bar strong { color: var(--accent); }
+      .status-container { display: flex; align-items: center; gap: 20px; width: 100%; flex-wrap: wrap; }
+      .status-divider { border-left: 1px solid rgba(255,255,255,0.1); padding-left: 20px; }
+      .btn-verify { margin-left: auto; padding: 5px 14px; background: rgba(0,212,255,0.15); border: 1px solid var(--accent); border-radius: 20px; color: var(--accent); cursor: pointer; font-size: 0.82rem; }
+      /* ===== NOVO: barra de favoritos ===== */
+      .favorites-bar {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 12px 16px;
+        margin-bottom: 20px;
+        display: none;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+      }
+      .favorites-bar.show { display: flex; }
+      .fav-label { font-size: 0.8rem; color: var(--accent2); font-weight: 600; margin-right: 4px; }
+      .fav-chip {
+        padding: 5px 12px;
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 20px;
+        font-size: 0.75rem;
+        cursor: pointer;
+        transition: 0.2s;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .fav-chip:hover { border-color: var(--accent); }
+      .fav-chip .x { color: var(--danger); font-weight: bold; }
+      /* ===== NOVO: painel de fila ===== */
+      .queue-panel {
+        background: var(--panel);
+        border: 1px solid rgba(162,0,255,0.3);
+        border-radius: 10px;
+        padding: 14px 16px;
+        margin-bottom: 20px;
+        display: none;
+      }
+      .queue-panel.show { display: block; }
+      .queue-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+      .queue-header h2 { color: var(--purple); font-size: 0.95rem; }
+      .queue-header .queue-actions { display: flex; gap: 8px; }
+      .queue-item {
+        padding: 8px 12px;
+        background: var(--card);
+        border-radius: 6px;
+        margin-bottom: 6px;
+        font-size: 0.82rem;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .queue-item .x { color: var(--danger); cursor: pointer; font-weight: bold; }
+      .btn-queue-run { padding: 6px 14px; background: var(--purple); border: none; border-radius: 6px; color: white; cursor: pointer; font-size: 0.8rem; font-weight: 600; }
+      .btn-queue-clear { padding: 6px 14px; background: transparent; border: 1px solid var(--border); border-radius: 6px; color: var(--text); cursor: pointer; font-size: 0.8rem; }
+      /* ===== Categorias (padrão V7) ===== */
+      .category { margin-bottom: 20px; background: var(--panel); border-radius: 12px; border: 1px solid var(--border); overflow: hidden; }
+      .category-header {
+        background: linear-gradient(90deg, rgba(0,212,255,0.15), rgba(0,255,136,0.1));
+        border-bottom: 1px solid var(--border);
+        color: var(--accent);
+        padding: 14px 20px;
+        font-weight: bold;
+        font-size: 1rem;
+        cursor: pointer;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        -webkit-user-select: none;
+        user-select: none;
+        transition: 0.2s;
+      }
+      .category-header:hover { background: linear-gradient(90deg, rgba(0,212,255,0.22), rgba(0,255,136,0.15)); }
+      .category-content { padding: 16px; display: none; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 12px; }
+      .category-header .chevron {
+        transition: transform 0.25s ease;
+        font-size: 0.8rem;
+        opacity: 0.75;
+      }
+      .category.active .category-content { display: grid; }
+      .category.active .category-header .chevron { transform: rotate(180deg); opacity: 1; }
+      .subcategory-header {
+        grid-column: 1 / -1;
+        padding: 10px 12px;
+        margin: 8px 0 4px;
+        background: rgba(0,212,255,0.08);
+        border: 1px solid rgba(0,212,255,0.15);
+        border-radius: 8px;
+        color: var(--accent);
+        font-weight: 700;
+        font-size: 0.92rem;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      body.light .subcategory-header { background: rgba(9,105,218,0.08); border-color: rgba(9,105,218,0.15); color: var(--accent); }
+      .cmd-card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 15px; transition: 0.3s; position: relative; }
+      .cmd-card:hover { border-color: rgba(0,212,255,0.4); transform: translateY(-3px); box-shadow: 0 6px 20px rgba(0,0,0,0.4); }
+      .cmd-card h4 { color: var(--accent2); margin-bottom: 7px; font-size: 0.93rem; padding-right: 28px; }
+      .cmd-card .fav-star {
+        position: absolute; top: 12px; right: 14px;
+        cursor: pointer; font-size: 1.1rem; opacity: 0.4; transition: 0.2s;
+      }
+      .cmd-card .fav-star:hover { opacity: 1; }
+      .cmd-card .fav-star.active { opacity: 1; color: var(--warning); }
+      .cmd-card code {
+        display: block; background: #010409; padding: 12px; border-radius: 8px;
+        font-family: "Cascadia Mono", Consolas, monospace; font-size: 0.8rem; color: #79c0ff;
+        white-space: pre-wrap; word-break: break-all; margin: 10px 0; border: 1px solid rgba(255,255,255,0.05);
+        max-height: 120px; overflow-y: auto;
+      }
+      body.light .cmd-card code { background: #f0f0f0; color: #0550ae; }
+      .btn-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+      .btn { padding: 8px 16px; border: none; border-radius: 6px; font-weight: 600; cursor: pointer; font-size: 0.82rem; transition: 0.2s; }
+      .btn-copy { background: var(--success); color: white; }
+      .btn-run { background: var(--danger); color: white; }
+      /* NOVO V10 revisao: aviso visual em comandos destrutivos */
+      .cmd-card.danger { border-color: var(--danger); }
+      .cmd-card.danger:hover { border-color: var(--danger); box-shadow: 0 0 12px rgba(248,81,73,0.35); }
+
+      /* ===== ANIMAÇÃO NEON VERDE PARA COMANDOS NOVOS V11 ===== */
+      @keyframes neonGreenPulse {
+        0%   { box-shadow: 0 0 5px rgba(0,255,136,0.3), 0 0 10px rgba(0,255,136,0.15); border-color: rgba(0,255,136,0.3); }
+        25%  { box-shadow: 0 0 12px rgba(0,255,136,0.5), 0 0 24px rgba(0,255,136,0.25), 0 0 36px rgba(0,255,136,0.1); border-color: rgba(0,255,136,0.6); }
+        50%  { box-shadow: 0 0 18px rgba(0,255,136,0.7), 0 0 36px rgba(0,255,136,0.35), 0 0 54px rgba(0,255,136,0.15); border-color: rgba(0,255,136,0.85); }
+        75%  { box-shadow: 0 0 12px rgba(0,255,136,0.5), 0 0 24px rgba(0,255,136,0.25), 0 0 36px rgba(0,255,136,0.1); border-color: rgba(0,255,136,0.6); }
+        100% { box-shadow: 0 0 5px rgba(0,255,136,0.3), 0 0 10px rgba(0,255,136,0.15); border-color: rgba(0,255,136,0.3); }
+      }
+      @keyframes neonGreenTextGlow {
+        0%   { text-shadow: 0 0 2px rgba(0,255,136,0.5), 0 0 4px rgba(0,255,136,0.2); }
+        50%  { text-shadow: 0 0 6px rgba(0,255,136,0.9), 0 0 12px rgba(0,255,136,0.5), 0 0 18px rgba(0,255,136,0.25); }
+        100% { text-shadow: 0 0 2px rgba(0,255,136,0.5), 0 0 4px rgba(0,255,136,0.2); }
+      }
+      @keyframes neonGreenBtnGlow {
+        0%   { box-shadow: 0 0 4px rgba(0,255,136,0.4), 0 0 8px rgba(0,255,136,0.15); }
+        50%  { box-shadow: 0 0 10px rgba(0,255,136,0.8), 0 0 20px rgba(0,255,136,0.4), 0 0 30px rgba(0,255,136,0.15); }
+        100% { box-shadow: 0 0 4px rgba(0,255,136,0.4), 0 0 8px rgba(0,255,136,0.15); }
+      }
+      .cmd-card-new {
+        border-left: 3px solid rgba(0,255,136,0.5) !important;
+        position: relative;
+      }
+      .cmd-card-new::before {
+        content: "NOVO";
+        position: absolute;
+        top: -7px;
+        right: 38px;
+        font-size: 0.6rem;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        background: linear-gradient(135deg, #00ff88, #00d4ff);
+        color: #000;
+        padding: 2px 8px;
+        border-radius: 20px;
+        box-shadow: 0 0 8px rgba(0,255,136,0.5);
+        animation: neonGreenPulse 2s ease-in-out infinite;
+        z-index: 2;
+      }
+      .cmd-card-web { background: linear-gradient(135deg, rgba(0,212,255,0.08), rgba(162,0,255,0.06)); border-color: rgba(0,212,255,0.25); }
+      .cmd-card-web:hover { border-color: rgba(0,212,255,0.5); box-shadow: 0 0 14px rgba(0,212,255,0.15); }
+      .cmd-card code.prompt-text { white-space: pre-wrap; }
+      .cmd-card-repo a.btn { text-decoration: none; display: inline-flex; align-items: center; }
+      .web-card-desc { font-size: 0.82rem; color: #8b949e; margin: 8px 0 12px; line-height: 1.35; }
+      .cmd-card-new h4 { transition: 0.3s; }
+      .cmd-card-new:hover {
+        border-color: rgba(0,255,136,0.7) !important;
+        animation: neonGreenPulse 1.5s ease-in-out infinite;
+        transform: translateY(-4px) scale(1.01);
+      }
+      .cmd-card-new:hover h4 {
+        animation: neonGreenTextGlow 1.5s ease-in-out infinite;
+        color: #00ff88 !important;
+      }
+      .cmd-card-new:hover .btn-run {
+        animation: neonGreenBtnGlow 1.5s ease-in-out infinite;
+        background: #00ff88 !important;
+        color: #000 !important;
+      }
+      .cmd-card-new:hover .btn-copy,
+      .cmd-card-new:hover .btn-queue-add,
+      .cmd-card-new:hover .btn-live {
+        animation: neonGreenBtnGlow 1.5s ease-in-out infinite;
+      }
+      /* Tema claro: neon verde funciona nos dois temas */
+      body.light .cmd-card-new::before {
+        background: linear-gradient(135deg, #00cc6a, #00b8d4);
+        color: #fff;
+      }
+      body.light .cmd-card-new:hover h4 {
+        color: #00b85c !important;
+      }
+      body.light .cmd-card-new:hover .btn-run {
+        background: #00cc6a !important;
+        color: #fff !important;
+      }
+      .danger-badge {
+        display: inline-block;
+        margin-left: 8px;
+        margin-bottom: 7px;
+        padding: 2px 8px;
+        background: rgba(248,81,73,0.15);
+        color: #ff7b71; /* contraste fix: 5.7:1 sobre o fundo do badge (Lighthouse reclamava 4.35:1 com var(--danger)) */
+        border: 1px solid rgba(248,81,73,0.4);
+        border-radius: 12px;
+        font-size: 0.72rem;
+        font-weight: 600;
+        letter-spacing: 0.3px;
+      }
+      .btn-queue-add { background: var(--purple); color: white; }
+      .btn-live { background: var(--accent); color: #000; }
+      .btn:hover { transform: scale(1.06); opacity: 0.9; }
+      .badge { font-size: 0.7rem; background: rgba(0,212,255,0.2); color: var(--accent); border-radius: 20px; padding: 2px 8px; margin-left: 6px; font-weight: 600; }
+      .toast {
+        position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%);
+        background: var(--accent2); color: #000; padding: 13px 30px; border-radius: 50px;
+        font-weight: bold; box-shadow: 0 12px 30px rgba(0,255,136,0.45); z-index: 9999;
+        display: none; align-items: center; gap: 8px; font-size: 0.95rem;
+      }
+      /* Modal de confirmação de comando (substitui window.confirm no fluxo da IA) */
+      .cmd-confirm-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.78); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); z-index: 10050; display: none; justify-content: center; align-items: center; }
+      .cmd-confirm-overlay.open { display: flex; }
+      .cmd-confirm-modal { width: 620px; max-width: 94vw; background: var(--panel); border: 1px solid var(--danger); border-radius: 14px; overflow: hidden; }
+      .cmd-confirm-modal.safe { border-color: var(--accent2); }
+      .cmd-confirm-head { padding: 14px 18px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 10px; font-weight: 700; }
+      .cmd-confirm-body { padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; font-size: 0.88rem; }
+      .cmd-confirm-body pre { background: #010409; border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 10px; max-height: 220px; overflow: auto; white-space: pre-wrap; font-family: "Cascadia Mono", Consolas, monospace; font-size: 0.8rem; color: #79c0ff; }
+      .cmd-confirm-meta { color: #8b949e; font-size: 0.8rem; }
+      .cmd-confirm-foot { padding: 12px 18px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 10px; }
+      .cmd-confirm-foot button { padding: 8px 16px; border-radius: 7px; border: 1px solid var(--border); background: var(--card); color: var(--text); font-weight: 600; cursor: pointer; }
+      .cmd-confirm-foot button.primary { background: var(--danger); border-color: var(--danger); color: #fff; }
+      .cmd-confirm-foot button.primary.safe { background: var(--accent2); border-color: var(--accent2); color: #000; }
+      /* ===== Modal parâmetro (padrão V7) ===== */
+      .param-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.75); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); z-index: 9000; justify-content: center; align-items: center; }
+      .param-modal { background: var(--panel); border: 1px solid rgba(0,212,255,0.3); border-radius: 14px; padding: 28px 32px; width: 420px; max-width: 95vw; }
+      .param-title { color: var(--accent); margin-bottom: 8px; font-size: 1rem; }
+      .param-desc { color: #8b949e; font-size: 0.88rem; margin-bottom: 14px; }
+      .param-input { width: 100%; padding: 11px 16px; background: var(--card); border: 1px solid var(--border); border-radius: 8px; color: var(--text); font-size: 0.93rem; outline: none; margin-bottom: 18px; }
+      .param-actions { display: flex; gap: 10px; justify-content: flex-end; }
+      .btn-param-cancel { padding: 8px 18px; background: transparent; border: 1px solid var(--border); border-radius: 8px; color: #8b949e; cursor: pointer; font-size: 0.88rem; }
+      .btn-param-confirm { padding: 8px 20px; background: var(--danger); border: none; border-radius: 8px; color: white; font-weight: 600; cursor: pointer; font-size: 0.88rem; }
+      /* ===== Painel de Output (redesign V11.2) ===== */
+      .output-panel { display: none; margin-bottom: 20px; background: #010409; border: 1px solid rgba(0,212,255,0.3); border-radius: 14px; overflow: hidden; box-shadow: 0 12px 32px rgba(0,0,0,0.35); }
+      .output-header { padding: 12px 18px; background: linear-gradient(135deg, rgba(0,212,255,0.14), rgba(0,255,136,0.06)); border-bottom: 1px solid rgba(0,212,255,0.2); display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+      .output-title { color: var(--accent); font-weight: bold; font-size: 0.92rem; display: flex; align-items: center; gap: 8px; }
+      .output-close { background: none; border: none; color: #8b949e; cursor: pointer; font-size: 1.15rem; border-radius: 6px; padding: 2px 6px; transition: 0.15s; }
+      .output-close:hover { color: var(--danger); background: rgba(248,81,73,0.1); }
+      .output-content { padding: 16px 18px; font-family: "Cascadia Mono", Consolas, monospace; font-size: 0.82rem; color: #e6edf3; white-space: pre-wrap; word-break: break-all; max-height: 280px; overflow-y: auto; margin: 0; }
+      /* Barra de estatísticas */
+      .output-stats { display: flex; gap: 8px; padding: 10px 18px; background: rgba(255,255,255,0.02); border-bottom: 1px solid rgba(255,255,255,0.06); flex-wrap: wrap; }
+      .output-stat-pill { display: flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 20px; font-size: 0.76rem; font-weight: 600; background: var(--card); border: 1px solid var(--border); color: var(--text); }
+      .output-stat-pill.total { border-color: rgba(0,212,255,0.35); color: var(--accent); }
+      .output-stat-pill.ok { border-color: rgba(63,185,80,0.4); color: var(--success); }
+      .output-stat-pill.err { border-color: rgba(248,81,73,0.4); color: var(--danger); }
+      /* ===== Toolbar + exportação em múltiplos formatos ===== */
+      .output-header-actions { display: flex; gap: 6px; align-items: center; position: relative; }
+      .output-action-btn { background: var(--card); border: 1px solid var(--border); color: var(--text); border-radius: 7px; padding: 5px 12px; cursor: pointer; font-size: 0.8rem; transition: 0.15s; }
+      .output-action-btn:hover { border-color: var(--accent); background: rgba(0,212,255,0.1); }
+      .output-export-wrap { position: relative; }
+      .output-export-menu { display: none; position: absolute; top: calc(100% + 6px); right: 0; z-index: 40; min-width: 190px; background: var(--panel); border: 1px solid var(--accent); border-radius: 10px; box-shadow: 0 14px 34px rgba(0,0,0,0.45); overflow: hidden; padding: 6px; }
+      .output-export-menu.open { display: block; }
+      .output-export-menu button { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; padding: 8px 10px; background: none; border: none; border-radius: 7px; color: var(--text); font-size: 0.82rem; cursor: pointer; transition: 0.12s; }
+      .output-export-menu button:hover { background: rgba(0,212,255,0.12); color: var(--accent); }
+      .output-history { max-height: 320px; overflow-y: auto; border-top: 1px solid rgba(0,212,255,0.2); }
+      .output-empty { padding: 24px 18px; font-size: 0.85rem; color: #8b949e; text-align: center; }
+      .output-entry { margin: 10px 12px; padding: 12px 14px; border-radius: 10px; background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.06); border-left: 3px solid transparent; transition: 0.15s; }
+      .output-entry:hover { background: rgba(255,255,255,0.04); border-color: rgba(255,255,255,0.1); }
+      .output-entry.ok { border-left-color: var(--success); }
+      .output-entry.err { border-left-color: var(--danger); }
+      .output-entry.warn { border-left-color: #f0a800; }
+      .output-entry.admin { border-left-color: #58a6ff; }
+      .output-stat-pill.warn { border-color: rgba(240,168,0,0.4); color: #f0a800; }
+      .output-entry-head { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 8px; align-items: baseline; }
+      .output-entry-title { font-size: 0.82rem; font-weight: 600; color: var(--text); word-break: break-all; }
+      .output-entry-date { font-size: 0.7rem; color: #8b949e; white-space: nowrap; }
+      .output-entry-body { font-family: "Cascadia Mono", Consolas, monospace; font-size: 0.78rem; color: #79c0ff; white-space: pre-wrap; word-break: break-all; max-height: 120px; overflow-y: auto; background: rgba(0,0,0,0.3); padding: 10px 12px; border-radius: 8px; margin: 0 0 8px; }
+      body.light .output-entry-body { background: rgba(0,0,0,0.05); color: #0550ae; }
+      .output-entry-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+      .output-entry-actions button { padding: 4px 10px; background: var(--card); border: 1px solid var(--border); border-radius: 6px; color: var(--text); font-size: 0.72rem; cursor: pointer; transition: 0.2s; }
+      .output-entry-actions button:hover { border-color: var(--accent); }
+      .output-entry-actions button.btn-ia:hover { border-color: var(--purple); color: #c9a0ff; }
+      .output-entry-actions button.btn-mem:hover { border-color: var(--accent2); color: var(--accent2); }
+      /* ===== NOVO: Terminal modal com output ao vivo ===== */
+      .term-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.8); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); z-index: 9500; justify-content: center; align-items: center; }
+      .term-overlay.open { display: flex; }
+      .term-modal { width: 800px; max-width: 95vw; height: 70vh; background: var(--panel); border: 1px solid var(--accent2); border-radius: 14px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 0 40px rgba(0,255,136,0.2); }
+      .term-head { padding: 12px 18px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+      .term-head h2 { color: var(--accent2); font-size: 0.95rem; }
+      .term-head .term-close { background: none; border: none; color: #8b949e; font-size: 1.3rem; cursor: pointer; }
+      .term-body { flex: 1; overflow-y: auto; padding: 16px; font-family: "Cascadia Mono", Consolas, monospace; font-size: 0.82rem; color: #e6edf3; white-space: pre-wrap; word-break: break-all; }
+      .term-busy { color: var(--warning); }
+      ::-webkit-scrollbar { width: 6px; }
+      ::-webkit-scrollbar-track { background: transparent; }
+      ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.15); border-radius: 3px; }
+      /* ===== PWA & RESPONSIVIDADE MOBILE ANDROID ===== */
+      .btn-pwa-install {
+        display: none;
+        border-color: rgba(0, 255, 136, 0.7);
+        color: var(--accent2);
+      }
+      @media (max-width: 980px) {
+        .command-groups { grid-template-columns: 1fr; }
+      }
+      @media (max-width: 420px) {
+        .dashboard { grid-template-columns: 1fr; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .metric-card, .btn-open-ps, .progress-fill { transition: none; }
+      }
+      .mobile-menu-btn {
+        display: none;
+        background: var(--card);
+        border: 1px solid var(--accent);
+        color: var(--accent);
+        border-radius: 8px;
+        padding: 8px 12px;
+        font-size: 1.15rem;
+        cursor: pointer;
+      }
+      @media (max-width: 768px) {
+        .mobile-menu-btn { display: inline-flex; align-items: center; justify-content: center; }
+        .sidebar, body.sidebar-collapsed .sidebar {
+          transform: translateX(-105%);
+          width: 260px !important;
+          padding: 16px 12px !important;
+          box-shadow: 8px 0 30px rgba(0,0,0,0.75);
+        }
+        body.mobile-nav-open .sidebar {
+          transform: translateX(0);
+        }
+        body.sidebar-collapsed .sidebar .logo-img {
+          width: 85% !important;
+          max-width: 170px !important;
+        }
+        body.sidebar-collapsed .nav-item {
+          justify-content: flex-start !important;
+          padding: 10px 14px !important;
+        }
+        body.sidebar-collapsed .nav-item .nav-label,
+        body.sidebar-collapsed .nav-item .badge {
+          display: inline !important;
+        }
+        .main, body.sidebar-collapsed .main {
+          margin-left: 0 !important;
+          padding: 14px 12px 80px !important;
+          width: 100% !important;
+          max-width: 100vw !important;
+          overflow-x: hidden;
+        }
+        .header.command-bar {
+          padding: 12px;
+          gap: 10px;
+        }
+        .header h1 {
+          font-size: 1.05rem;
+          width: auto;
+          flex: 1 1 auto;
+        }
+        .command-tools { width: auto; }
+        .command-groups { grid-template-columns: 1fr; }
+        .search-kbd { display: none; }
+        .search, .search:focus {
+          width: auto !important;
+          flex: 1 1 auto;
+          min-width: 0;
+        }
+        .btn-open-ps {
+          min-height: 40px;
+          padding: 8px 12px;
+          font-size: 0.8rem;
+        }
+        .dashboard {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 8px;
+        }
+        .metric-card { padding: 12px 10px; }
+        .metric-value { font-size: 1.25rem; }
+        .category-content, #repoList {
+          grid-template-columns: 1fr !important;
+          padding: 12px !important;
+        }
+        .status-container {
+          flex-direction: column;
+          align-items: flex-start;
+          gap: 6px;
+        }
+        .status-divider {
+          border-left: none;
+          padding-left: 0;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <nav class="sidebar" aria-label="Categorias">
+      <img src="/logo-mestre-transparent.png" class="logo-img" alt="Mestre do PC V11" title="Voltar ao início" onclick="voltarInicio()" onerror="this.style.display='none'" />
+      <div id="nav"></div>
+    </nav>
+    <div class="main" id="main-content" role="main">
+      <header class="header command-bar">
+        <div class="command-top">
+          <h1>
+            <button class="mobile-menu-btn" onclick="document.body.classList.toggle('mobile-nav-open')" title="Menu de categorias" aria-label="Menu de categorias">☰</button>
+            <span class="brand-mark" aria-hidden="true">🛡️</span>
+            <span class="brand-name">Mestre do PC</span>
+            <span class="version-pill" id="appVersion">__APP_VERSION__</span>
+            <span class="header-license"><span class="header-license-name">JEAN</span></span>
+          </h1>
+          <div class="command-tools">
+            <button class="btn-theme" id="themeToggle" onclick="toggleTheme()" title="Alternar tema" aria-label="Alternar tema">🌙</button>
+            <button class="btn-open-ps btn-stop" id="btnPower" onclick="togglePower()" title="Parar o launcher (encerra o servidor local)">⏻ Parar</button>
+          </div>
+        </div>
+        <label class="command-search">
+          <span class="search-glyph" aria-hidden="true">🔍</span>
+          <input type="search" id="searchInput" class="search" placeholder="Buscar comando..." aria-label="Buscar comando" autocomplete="off" />
+          <kbd class="search-kbd">Ctrl+K</kbd>
+        </label>
+        <div class="command-groups">
+          <section class="command-group" aria-label="Agentes">
+            <span class="command-group-label">Agentes</span>
+            <div class="command-group-actions">
+              <button class="btn-open-ps" onclick="openPS()">⚡ PowerShell</button>
+              <button class="btn-open-ps" data-agent="opencode" onclick="openAgent('opencode')" title="Abrir OpenCode no terminal">OpenCode</button>
+              <button class="btn-open-ps" data-agent="grok" onclick="openAgent('grok')" title="Abrir Grok CLI no terminal">Grok CLI</button>
+              <button class="btn-open-ps" data-agent="copilot" onclick="openAgent('copilot')" title="Abrir GitHub Copilot CLI">Copilot</button>
+              <button class="btn-open-ps" data-agent="claude" onclick="openAgent('claude')" title="Abrir Claude Code no terminal">Claude</button>
+              <button class="btn-open-ps" onclick="openCliAgentsMenu()" title="Todos os agentes CLI: instalado, versão, abrir ou link de instalação">🧰 Agentes CLI</button>
+              <button class="btn-open-ps btn-ia-local" onclick="mestreChat.open()">🤖 IA Local</button>
+            </div>
+          </section>
+          <section class="command-group" aria-label="Sistema">
+            <span class="command-group-label">Sistema</span>
+            <div class="command-group-actions">
+              <a id="btnChavesApi" class="btn-open-ps" href="/chaves-api.html" title="Configurar APIs">🔑 Configurar API</a>
+              <a class="btn-open-ps" href="/gerenciar-comandos.html" title="Editar, ativar e desativar comandos e ferramentas">⚙️ Gerenciar</a>
+              <a class="btn-open-ps" href="/novidades-v11.html" title="Ver novidades da V11.2">🎉 Novidades V11.2</a>
+              <button class="btn-open-ps btn-pwa-install" id="pwaInstallBtn" onclick="installPwaApp()" title="Instalar aplicativo no Android / PC">📲 Instalar App</button>
+            </div>
+          </section>
+        </div>
+      </header>
+      <nav class="abas" id="abas" role="tablist" aria-label="Seções do painel">
+        <button type="button" class="aba" role="tab" id="aba-inicio" data-aba-alvo="inicio" aria-selected="true">🏠 Início</button>
+        <button type="button" class="aba" role="tab" id="aba-comandos" data-aba-alvo="comandos" aria-selected="false">🧰 Comandos</button>
+        <button type="button" class="aba" role="tab" id="aba-rede" data-aba-alvo="rede" aria-selected="false">📡 Rede</button>
+        <button type="button" class="aba" role="tab" id="aba-seguranca" data-aba-alvo="seguranca" aria-selected="false">🛡️ Segurança</button>
+        <button type="button" class="aba" role="tab" id="aba-ia" data-aba-alvo="ia" aria-selected="false">🤖 IA &amp; Dev</button>
+      </nav>
+      <div class="dashboard" id="dashboard" data-aba="inicio">
+        <article class="metric-card" id="cardCpu" data-tone="neutral">
+          <div class="metric-top"><span class="metric-label" id="labelCpu">CPU</span><span class="metric-icon" aria-hidden="true">🖥️</span></div>
+          <div class="metric-value" id="mCpu">--</div>
+          <div class="metric-foot"><span class="metric-hint" id="mCpuHint">uso do processador</span></div>
+          <div class="progress-bar" id="mCpuMeter" role="meter" aria-labelledby="labelCpu" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="progress-fill" id="mCpuBar" style="width:0%"></div></div>
+        </article>
+        <article class="metric-card" id="cardRam" data-tone="neutral">
+          <div class="metric-top"><span class="metric-label" id="labelRam">RAM livre (GB)</span><span class="metric-icon" aria-hidden="true">📊</span></div>
+          <div class="metric-value" id="mRam">--</div>
+          <div class="metric-foot"><span class="metric-hint" id="mRamHint">memória disponível</span></div>
+          <div class="progress-bar" id="mRamMeter" role="meter" aria-labelledby="labelRam" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-valuetext="uso da RAM"><div class="progress-fill" id="mRamBar" style="width:0%"></div></div>
+        </article>
+        <article class="metric-card" id="cardDisk" data-tone="neutral">
+          <div class="metric-top"><span class="metric-label" id="labelDisk">Disco livre (GB)</span><span class="metric-icon" aria-hidden="true">💾</span></div>
+          <div class="metric-value" id="mDisk">--</div>
+          <div class="metric-foot"><span class="metric-hint" id="mDiskHint">espaço disponível</span></div>
+          <div class="progress-bar" id="mDiskMeter" role="meter" aria-labelledby="labelDisk" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-valuetext="uso do disco"><div class="progress-fill" id="mDiskBar" style="width:0%"></div></div>
+        </article>
+        <article class="metric-card" id="cardUp" data-tone="neutral">
+          <div class="metric-top"><span class="metric-label" id="labelUp">Tempo ligado</span><span class="metric-icon" aria-hidden="true">⏱️</span></div>
+          <div class="metric-value" id="mUp">--</div>
+          <div class="metric-foot"><span class="metric-hint">desde a última inicialização</span></div>
+        </article>
+      </div>
+      <div class="info-bar" id="serverStatus" data-aba="inicio">
+        <div class="status-container">
+          <div id="launcherStatus"><span id="launcherStatusIcon">🔴</span> <span id="statusText">Launcher offline — <strong>Execute o atalho Mestre do PC</strong></span></div>
+          <div id="mcpStatus" class="status-divider"><span id="mcpStatusIcon">⚪</span> MCP: <span id="mcpStatusText">Indisponível</span></div>
+          <div id="ollamaStatus" class="status-divider"><span id="ollamaStatusIcon">⚪</span> Ollama: <span id="ollamaStatusText">Verificando...</span></div>
+          <div id="modelProfileStatus" class="status-divider" title="Perfil de modelo ativo no MCP"><span id="modelProfileIcon">🤖</span> Perfil: <span id="modelProfileText">-</span></div>
+          <button class="btn-verify" onclick="refreshAll()">↻ Verificar</button>
+          <button class="btn-verify" id="modoLivreBtn" type="button" onclick="toggleModoLivre()" title="Opt-in: PowerShell fora da whitelist. Só liga com a sua confirmação.">🔒 Modo Livre</button>
+        </div>
+      </div>
+      <div id="aprovacoesPendentes" hidden data-aba="inicio seguranca"></div>
+      <!-- NOVO: Barra de favoritos -->
+      <div class="favorites-bar" id="favBar" data-aba="inicio comandos">
+        <span class="fav-label">⭐ Favoritos:</span>
+        <div id="favList" style="display:contents"></div>
+      </div>
+      <!-- NOVO: Painel de fila de comandos -->
+      <div class="queue-panel" id="queuePanel" data-aba="inicio comandos">
+        <div class="queue-header">
+          <h2>📋 Fila de Comandos (<span id="queueCount">0</span>)</h2>
+          <div class="queue-actions">
+            <button class="btn-queue-run" onclick="runQueue()">▶ Executar Fila</button>
+            <button class="btn-queue-clear" onclick="clearQueue()">🗑️ Limpar</button>
+            <button class="btn-queue-clear" onclick="exportHistory()">📤 Exportar Histórico</button>
+          </div>
+        </div>
+        <div id="queueList"></div>
+      </div>
+      <!-- Modal de parâmetro (suporta 1+ campos) -->
+      <div id="paramOverlay" class="param-overlay">
+        <div class="param-modal">
+          <h2 id="paramTitle" class="param-title">Parâmetro necessário</h2>
+          <div id="paramFields"></div>
+          <div class="param-actions">
+            <button class="btn-param-cancel" onclick="cancelParam()">Cancelar</button>
+            <button class="btn-param-confirm" onclick="confirmParam()">▶ Executar</button>
+          </div>
+        </div>
+      </div>
+      <!-- Modal Web Search / Web Fetch -->
+      <div id="webOverlay" class="param-overlay" style="display:none">
+        <div class="param-modal">
+          <h2 id="webModalTitle" class="param-title">Buscar na Web</h2>
+          <div id="webModalFields">
+            <p id="webModalDesc" class="param-desc">Informe o termo de busca:</p>
+            <input type="text" id="webModalInput" class="param-input" placeholder="ex: atualização de segurança Windows" onkeydown="if(event.key==='Enter')confirmWebModal()">
+            <input type="text" id="webModalExtra" class="param-input" style="margin-top:10px; display:none" placeholder="Pergunta ou URL complementar">
+          </div>
+          <div class="param-actions">
+            <button class="btn-param-cancel" onclick="closeWebModal()">Cancelar</button>
+            <button class="btn-param-confirm" id="webModalOk" onclick="confirmWebModal()">🔍 Buscar</button>
+          </div>
+        </div>
+      </div>
+      <!-- Painel de Output -->
+      <div id="redeHost" data-aba="rede"></div>
+      <div id="outputPanel" class="output-panel" data-aba="inicio comandos rede seguranca ia">
+        <div class="output-header">
+          <span class="output-title">⚡ Output do Comando</span>
+          <div class="output-header-actions">
+            <div class="output-export-wrap">
+              <button class="output-action-btn" onclick="toggleExportMenu(event)" title="Baixar relatório em diferentes formatos">📥 Exportar ▾</button>
+              <div class="output-export-menu" id="outputExportMenu">
+                <button onclick="exportOutputReport('md')">📝 Markdown (.md)</button>
+                <button onclick="exportOutputReport('txt')">📄 Texto (.txt)</button>
+                <button onclick="exportOutputReport('csv')">📊 CSV (.csv)</button>
+                <button onclick="exportOutputReport('excel')">📗 Excel (.xls)</button>
+                <button onclick="exportOutputReport('word')">📘 Word (.doc)</button>
+                <button onclick="exportOutputReport('pdf')">🧾 PDF (imprimir)</button>
+              </div>
+            </div>
+            <button class="output-action-btn" onclick="clearOutputHistory()" title="Limpar histórico de outputs">🗑️ Limpar</button>
+            <button class="output-close" onclick="document.getElementById('outputPanel').style.display='none'">✕</button>
+          </div>
+        </div>
+        <div class="output-stats" id="outputStats"></div>
+        <pre id="outputContent" class="output-content"></pre>
+        <div class="output-history" id="outputHistory"></div>
+      </div>
+      <!-- NOVO: Terminal modal com output ao vivo -->
+      <div class="term-overlay" id="termOverlay">
+        <div class="term-modal">
+          <div class="term-head">
+            <h2 id="termTitle">TERMINAL AO VIVO</h2>
+            <button class="term-close" onclick="closeTerminalModal()">✕</button>
+          </div>
+          <div class="term-body" id="termBody">[aguardando output...]</div>
+        </div>
+      </div>
+      <!-- NOVO: Modal de Observação Computer Use -->
+      <div class="term-overlay" id="cuObserveOverlay" style="display:none">
+        <div class="term-modal" style="max-width:900px;height:75vh">
+          <div class="term-head">
+            <h2 id="cuObserveTitle">👁️ Observar Janela</h2>
+            <button class="term-close" onclick="closeObserveModal()">✕</button>
+          </div>
+          <div class="term-body" id="cuObserveTree" style="max-height:none">
+            [aguardando observação...]
+          </div>
+        </div>
+      </div>
+      <div id="categories"></div>
+      <p class="aba-vazia" id="abaVazia">Nenhum comando nesta aba. Use a busca (Ctrl+K) para procurar em todas.</p>
+    </div>
+    <!-- Confirmação de comando (destrutivo ou fora da whitelist) -->
+    <div class="cmd-confirm-overlay" id="cmdConfirmOverlay">
+      <div class="cmd-confirm-modal" id="cmdConfirmModal">
+        <div class="cmd-confirm-head" id="cmdConfirmHead">⚠️ Confirmação de segurança</div>
+        <div class="cmd-confirm-body">
+          <div id="cmdConfirmReason"></div>
+          <pre id="cmdConfirmCode"></pre>
+          <div class="cmd-confirm-meta" id="cmdConfirmMeta"></div>
+        </div>
+        <div class="cmd-confirm-foot">
+          <button type="button" onclick="resolveCmdConfirm(false)">Cancelar</button>
+          <button type="button" class="primary" id="cmdConfirmOk" onclick="resolveCmdConfirm(true)">Executar como Administrador</button>
+        </div>
+      </div>
+    </div>
+    <div class="toast" id="toast">✅ Copiado!</div>
+    <script>
+      const UI_ONLY = [
+        {
+          id: "cat-web",
+          label: "🌐 Web / IA",
+          cmds: [
+            ["Buscar na Web", "__WEB_SEARCH__"],
+            ["Buscar e Resumir Página", "__WEB_FETCH__"],
+            ["Consultar Fonte Oficial .gov.br", "__WEB_GOV__"],
+          ],
+        },
+        {
+          id: "cat-computer-use",
+          label: "🖱️ Computer Use",
+          cmds: [
+            ["📋 Listar Aplicativos", "__CU_LIST_APPS__"],
+            ["🪟 Listar Janelas (por PID)", "__CU_LIST_WINDOWS__"],
+            ["👁️ Observar Janela (Árvore UX)", "__CU_OBSERVE__"],
+            ["🖱️ Clicar (Elemento/Coordenada)", "__CU_CLICK__"],
+            ["⌨️ Digitar Texto", "__CU_TYPE__"],
+            ["🔘 Pressionar Tecla", "__CU_PRESS_KEY__"],
+            ["📜 Scroll (Cima/Baixo)", "__CU_SCROLL__"],
+            ["📝 Definir Valor (Input)", "__CU_SET_VALUE__"],
+            ["🎯 Ação Secundária (Menu)", "__CU_SECONDARY_ACTION__"],
+            ["⚡ Hotkey (Atalho)", "__CU_HOTKEY__"],
+            ["🔒 Fechar Computer Use", "__CU_CLOSE__"],
+            ["📊 Status do Computer Use", "__CU_STATUS__"],
+          ],
+        },
+        {
+          id: "cat-prompts",
+          label: "💬 Prompts",
+          cmds: [
+            ["🐢 Analisar lentidão do PC", "Analise a saída abaixo (processos, uso de CPU/RAM/disco e programas de inicialização) e diga, em ordem de impacto, o que está deixando o PC lento. Para cada item, explique o motivo e sugira uma ação segura e reversível:\n\n[cole aqui a saída]", "", { kind: "prompt" }],
+            ["🧾 Explicar erro do Visualizador de Eventos", "Explique em português simples o evento do Windows abaixo: o que significa, se é grave, qual a causa provável e quais passos seguros eu posso seguir para resolver:\n\n[cole aqui o evento: origem, ID e mensagem]", "", { kind: "prompt" }],
+            ["💥 Interpretar tela azul (BSOD)", "Tive uma tela azul. Com base no código de parada e no driver/módulo citados abaixo, explique a causa mais provável e liste diagnósticos em ordem (do mais simples ao mais avançado), sem sugerir nada destrutivo:\n\n[cole aqui o código de parada e o módulo]", "", { kind: "prompt" }],
+            ["🧹 Plano de limpeza segura", "Monte um plano de limpeza de disco seguro para o Windows a partir do relatório abaixo. Separe em: (1) pode apagar sem risco, (2) apagar com cuidado, (3) não apagar. Explique o porquê de cada item:\n\n[cole aqui o relatório de uso de disco]", "", { kind: "prompt" }],
+            ["🌐 Diagnóstico de rede", "Analise os resultados abaixo (ipconfig, ping, tracert, DNS) e diga onde está o problema de conexão: Wi-Fi/cabo, roteador, DNS ou provedor. Indique o próximo teste a fazer:\n\n[cole aqui os resultados]", "", { kind: "prompt" }],
+            ["🚀 Auditoria de inicialização", "Revise a lista de programas que iniciam com o Windows abaixo. Para cada um, diga o que é, se é necessário e se pode ser desativado com segurança:\n\n[cole aqui a lista]", "", { kind: "prompt" }],
+            ["🛡️ Checklist de segurança", "Com base no status abaixo (Defender, firewall, atualizações, TPM/Secure Boot, contas), monte um checklist de segurança do meu PC com o que está OK, o que precisa de atenção e como corrigir:\n\n[cole aqui o status]", "", { kind: "prompt" }],
+            ["📜 Revisar script PowerShell", "Revise o script PowerShell abaixo. Explique o que ele faz linha a linha, aponte riscos (comandos destrutivos, downloads, alterações no registro) e sugira melhorias. Não execute nada:\n\n[cole aqui o script]", "", { kind: "prompt" }],
+            ["🔋 Analisar relatório de bateria", "Analise o relatório de bateria abaixo (powercfg /batteryreport). Diga a saúde atual da bateria comparando capacidade de projeto e capacidade total, e se já vale a pena trocar:\n\n[cole aqui o relatório]", "", { kind: "prompt" }],
+            ["🧩 Avaliar extensões e plugins", "Avalie a lista de extensões/plugins abaixo (navegador, VS Code, Notepad++). Aponte as desnecessárias, as duplicadas e as que podem ser um risco de privacidade ou desempenho:\n\n[cole aqui a lista]", "", { kind: "prompt" }],
+          ],
+        },
+        {
+          id: "cat-repos-estrela",
+          label: "⭐ Repositórios Estrela",
+          cmds: [
+            ["microsoft/copilot-sdk", "git clone https://github.com/microsoft/copilot-sdk.git", "", { kind: "repo", url: "https://github.com/microsoft/copilot-sdk", desc: "SDK multiplataforma para integrar o agente do GitHub Copilot em apps e serviços." }],
+            ["microsoft/JARVIS", "git clone https://github.com/microsoft/JARVIS.git", "", { kind: "repo", url: "https://github.com/microsoft/JARVIS", desc: "Sistema que conecta LLMs à comunidade de modelos de ML (HuggingGPT)." }],
+            ["github/spec-kit", "uv tool install specify-cli --from git+https://github.com/github/spec-kit.git", "", { kind: "repo", url: "https://github.com/github/spec-kit", desc: "Kit para desenvolvimento guiado por especificação (SDD) com agentes de IA." }],
+            ["BrowserMCP/mcp", "npx @browsermcp/mcp@latest", "", { kind: "repo", url: "https://github.com/BrowserMCP/mcp", desc: "Servidor MCP que permite a apps de IA controlar o seu navegador." }],
+            ["femto/mcp-chrome", "git clone https://github.com/femto/mcp-chrome.git", "", { kind: "repo", url: "https://github.com/femto/mcp-chrome", desc: "Servidor MCP para automação do Chrome." }],
+            ["modelcontextprotocol/rust-sdk", "cargo add rmcp", "", { kind: "repo", url: "https://github.com/modelcontextprotocol/rust-sdk", desc: "SDK oficial em Rust do Model Context Protocol." }],
+            ["openai/codex-plugin-cc", "git clone https://github.com/openai/codex-plugin-cc.git", "", { kind: "repo", url: "https://github.com/openai/codex-plugin-cc", desc: "Usa o Codex a partir do Claude Code para revisar código ou delegar tarefas." }],
+            ["deepseek-ai/deepseek-harness", "git clone https://github.com/deepseek-ai/deepseek-harness.git", "", { kind: "repo", url: "https://github.com/deepseek-ai/deepseek-harness", desc: "DeepSeek Harness: tudo é plugin (base do painel dsh)." }],
+            ["vercel/ai", "npm install ai", "", { kind: "repo", url: "https://github.com/vercel/ai", desc: "AI SDK para TypeScript: biblioteca para apps e agentes com IA." }],
+            ["simonw/files-to-prompt", "pipx install files-to-prompt", "", { kind: "repo", url: "https://github.com/simonw/files-to-prompt", desc: "Concatena uma pasta de arquivos num único prompt para LLMs." }],
+            ["openinterpreter/openinterpreter", "git clone https://github.com/openinterpreter/openinterpreter.git", "", { kind: "repo", url: "https://github.com/openinterpreter/openinterpreter", desc: "Agente de código para modelos abertos." }],
+            ["rasbt/LLMs-from-scratch", "git clone https://github.com/rasbt/LLMs-from-scratch.git", "", { kind: "repo", url: "https://github.com/rasbt/LLMs-from-scratch", desc: "Implementa um LLM estilo ChatGPT em PyTorch, passo a passo." }],
+            ["JanDeDobbeleer/oh-my-posh", "winget install JanDeDobbeleer.OhMyPosh", "", { kind: "repo", url: "https://github.com/JanDeDobbeleer/oh-my-posh", desc: "Prompt de terminal personalizável e rápido para qualquer shell." }],
+            ["BornToBeRoot/NETworkManager", "winget install BornToBeRoot.NETworkManager", "", { kind: "repo", url: "https://github.com/BornToBeRoot/NETworkManager", desc: "Ferramenta completa para gerenciar redes e diagnosticar problemas." }],
+            ["esnet/iperf", "git clone https://github.com/esnet/iperf.git", "", { kind: "repo", url: "https://github.com/esnet/iperf", desc: "iperf3: mede a largura de banda TCP, UDP e SCTP." }],
+            ["librespeed/speedtest", "git clone https://github.com/librespeed/speedtest.git", "", { kind: "repo", url: "https://github.com/librespeed/speedtest", desc: "Teste de velocidade auto-hospedado em HTML5." }],
+            ["VirusTotal/vt-cli", "winget install VirusTotal.vt-cli", "", { kind: "repo", url: "https://github.com/VirusTotal/vt-cli", desc: "Linha de comando do VirusTotal (requer chave de API própria)." }],
+            ["EUCPilots/evergreen-module", "Install-Module -Name Evergreen -Scope CurrentUser", "", { kind: "repo", url: "https://github.com/EUCPilots/evergreen-module", desc: "Módulo PowerShell com as versões e links mais recentes de apps comuns." }],
+            ["cloudflare/skills", "npx skills add cloudflare/skills", "", { kind: "repo", url: "https://github.com/cloudflare/skills", desc: "Skills que ensinam agentes a construir na Cloudflare." }],
+            ["firecrawl/skills", "npx skills add firecrawl/skills", "", { kind: "repo", url: "https://github.com/firecrawl/skills", desc: "Skills de busca, scraping e navegação web para agentes." }],
+            ["anthropics/skills", "npx skills add anthropics/skills", "", { kind: "repo", url: "https://github.com/anthropics/skills", desc: "Repositório público de Agent Skills." }],
+          ],
+        },
+      ];
+      const opsById = new Map();
+      let homeCategories = [];
+      const nav = document.getElementById("nav");
+      // <abas>
+      // Em que aba cada categoria de comandos aparece. O resto vai para "Comandos".
+      const ABAS = ["inicio", "comandos", "rede", "seguranca", "ia"];
+      const CATEGORIAS_POR_ABA = {
+        rede: ["rede", "velocidade"],
+        seguranca: ["seguranca", "blue team", "defender", "privacidade", "engenharia reversa (rea)"],
+        ia: ["agentes cli", "modelos", "ollama", "deepseek harness (dsh)", "integracoes", "plugins", "git", "node.js", "python", ".net",
+          "linguagens", "bibliotecas", "pacotes", "devops", "terminal", "powershell", "projeto"],
+      };
+      const CATEGORIAS_UI_IA = ["cat-web", "cat-computer-use", "cat-prompts", "cat-repos-estrela"];
+      function normalizarRotulo(texto) {
+        return String(texto || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+      }
+      function abaDaCategoria(c) {
+        if (c && CATEGORIAS_UI_IA.includes(c.id)) return "ia";
+        const rotulo = normalizarRotulo(c && c.label);
+        for (const [aba, nomes] of Object.entries(CATEGORIAS_POR_ABA)) {
+          if (nomes.includes(rotulo)) return aba;
+        }
+        return "comandos";
+      }
+      // </abas>
+      let abaAtual = "inicio";
+      function lerAbaSalva() {
+        const doHash = (location.hash.match(/^#aba=([a-z]+)$/) || [])[1];
+        if (ABAS.includes(doHash)) return doHash;
+        try { const salva = localStorage.getItem("mestre_v10_aba"); if (ABAS.includes(salva)) return salva; } catch {}
+        return "inicio";
+      }
+      function mudarAba(aba, { focar = false } = {}) {
+        if (!ABAS.includes(aba)) aba = "inicio";
+        abaAtual = aba;
+        const busca = document.getElementById("searchInput");
+        if (busca && busca.value) { busca.value = ""; busca.dispatchEvent(new Event("input")); }
+        document.body.dataset.abaAtiva = aba;
+        document.querySelectorAll("#abas .aba").forEach((b) => {
+          const ativa = b.dataset.abaAlvo === aba;
+          b.setAttribute("aria-selected", ativa ? "true" : "false");
+          b.tabIndex = ativa ? 0 : -1;
+          if (ativa && focar) b.focus();
+        });
+        try { localStorage.setItem("mestre_v10_aba", aba); } catch {}
+        if (location.hash !== "#aba=" + aba) history.replaceState(null, "", "#aba=" + aba);
+        atualizarAbaVazia();
+      }
+      function entrarNaBusca() { document.body.dataset.abaAtiva = "busca"; atualizarAbaVazia(); }
+      function sairDaBusca() { if (document.body.dataset.abaAtiva === "busca") document.body.dataset.abaAtiva = abaAtual; atualizarAbaVazia(); }
+      function atualizarAbaVazia() {
+        const aviso = document.getElementById("abaVazia");
+        if (!aviso) return;
+        const aba = document.body.dataset.abaAtiva;
+        const temCategoria = aba === "busca" || aba === "inicio" || !!document.querySelector(`#categories .category[data-aba~="${aba}"]`);
+        aviso.style.display = temCategoria ? "none" : "block";
+      }
+      document.getElementById("abas").addEventListener("click", (e) => {
+        const b = e.target.closest(".aba");
+        if (b) mudarAba(b.dataset.abaAlvo);
+      });
+      document.getElementById("abas").addEventListener("keydown", (e) => {
+        if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+        const i = ABAS.indexOf(abaAtual);
+        const prox = ABAS[(i + (e.key === "ArrowRight" ? 1 : ABAS.length - 1)) % ABAS.length];
+        mudarAba(prox, { focar: true });
+        e.preventDefault();
+      });
+      mudarAba(lerAbaSalva());
+      function recolherMenuLateral() {
+        document.body.classList.add("sidebar-collapsed");
+      }
+      function expandirMenuLateral() {
+        document.body.classList.remove("sidebar-collapsed");
+      }
+      function renderNav() {
+        nav.replaceChildren();
+        homeCategories.forEach((c, index) => {
+          const a = document.createElement("button");
+          a.type = "button";
+          a.className = "nav-item";
+          a.textContent = c.label;
+          a.dataset.index = String(index + 1);
+          a.dataset.cat = c.id;
+          a.dataset.abaCat = abaDaCategoria(c);
+          a.title = c.label;
+          a.onclick = () => { mudarAba(abaDaCategoria(c)); activateCategory(c.id, { scroll: true, collapseSidebar: true }); };
+          nav.appendChild(a);
+        });
+      }
+      // ===== NOVO V10: Estado persistente (favoritos, histórico, tema) =====
+      let favorites = JSON.parse(localStorage.getItem("mestre_v10_favs") || "[]");
+      let cmdHistory = JSON.parse(localStorage.getItem("mestre_v10_history") || "[]");
+      let queue = JSON.parse(localStorage.getItem("mestre_v10_queue") || "[]");
+
+      // ===== Persistência da fila de comandos =====
+      function saveQueue() {
+        try { localStorage.setItem("mestre_v10_queue", JSON.stringify(queue)); }
+        catch (e) { console.warn("Falha ao salvar fila:", e); }
+      }
+      const DANGER_PATTERNS = [
+        /cipher\s+\/w:/i,
+        /format\s+[a-z]:/i,
+        /diskpart/i,
+        /DISM[\s\S]*\/ResetBase/i,
+        /netsh\s+.*\sreset/i,
+        /bootrec\s+\/(fixmbr|fixboot|rebuildbcd)/i,
+        /powercfg\s+-h\s+off/i,
+        /Set-Service[\s\S]*-StartupType\s+Disabled/i,
+        /Stop-Service[\s\S]*-Force/i,
+        /bcdedit/i,
+        /Clear-RecycleBin[\s\S]*-Force/i,
+        /Remove-AppxPackage/i,
+        /Remove-Item[\s\S]*-Recurse[\s\S]*-Force/i,
+        /\b(?:Stop-Computer|Restart-Computer|logoff)\b/i,
+        /SetSuspendState/i,
+        /shutdown\s+\/[rshl]/i,
+        /git\s+(push|stash\s+pop)/i,
+        /fechar-abas-descartaveis/i,
+      ];
+      function isDangerous(cmd) { return DANGER_PATTERNS.some((re) => re.test(cmd)); }
+
+      // ===== Modal de confirmação (substitui window.confirm) =====
+      let cmdConfirmResolver = null;
+      function resolveCmdConfirm(ok) {
+        document.getElementById("cmdConfirmOverlay").classList.remove("open");
+        const resolve = cmdConfirmResolver;
+        cmdConfirmResolver = null;
+        if (resolve) resolve(ok);
+      }
+      function askCommandConfirmation({ code, reason, meta = "", safe = false, okLabel = "Executar como Administrador" }) {
+        document.getElementById("cmdConfirmReason").textContent = reason;
+        document.getElementById("cmdConfirmCode").textContent = code;
+        document.getElementById("cmdConfirmMeta").textContent = meta;
+        const modal = document.getElementById("cmdConfirmModal");
+        const okBtn = document.getElementById("cmdConfirmOk");
+        modal.classList.toggle("safe", safe);
+        okBtn.classList.toggle("safe", safe);
+        okBtn.textContent = okLabel;
+        document.getElementById("cmdConfirmOverlay").classList.add("open");
+        return new Promise((resolve) => { cmdConfirmResolver = resolve; });
+      }
+
+      async function confirmBeforeExecution(code, source = "catalog", options = {}) {
+        const fromAI = source === "ai";
+        const op = options.id ? opsById.get(options.id) : null;
+        if (!fromAI && !(op && op.destructive) && !isDangerous(code)) return true;
+        const reason = fromAI
+          ? "A IA sugeriu este comando. Revise-o antes de autorizar."
+          : "Este comando pode alterar ou remover dados/configurações.";
+        return askCommandConfirmation({ code, reason });
+      }
+
+      // Consulta a whitelist do launcher sem executar nada.
+      async function classifyCommand(cmd) {
+        try {
+          const res = await fetch(`${API}/classify`, {
+            method: "POST",
+            headers: PRIVILEGED_HEADERS,
+            body: JSON.stringify({ cmd }),
+          });
+          if (!res.ok && res.status !== 200) {
+            return { allowed: false, destructive: false, reason: `Launcher recusou a classificação (HTTP ${res.status}).` };
+          }
+          return await res.json();
+        } catch (e) {
+          return { allowed: false, destructive: false, reason: "Não foi possível falar com o launcher: " + e.message };
+        }
+      }
+      const container = document.getElementById("categories");
+      function renderCards(list, prefix, isNew = false) {
+        let cards = "";
+        (list || []).forEach((cmd, i) => {
+          const opId = cmd[2] || "";
+          const uid = opId ? "op-" + String(opId).replace(/[^A-Za-z0-9_-]/g, "_") : prefix + "_" + i;
+          const esc = escapeHtml(cmd[1]);
+          const title = escapeHtml(cmd[0]);
+          const isFav = favorites.includes(uid) ? "active" : "";
+          const star = isFav ? "⭐" : "☆";
+          const op = opId ? opsById.get(opId) : null;
+          const danger = (op && op.destructive) || isDangerous(cmd[1]);
+          const off = !!(op && op.enabled === false);
+          const dangerBadge = danger ? `<span class="danger-badge" title="Comando destrutivo — use com cuidado">⚠️ destrutivo</span>` : "";
+          const offBadge = off ? `<span class="danger-badge" title="Desativado na whitelist">⏸ desativado</span>` : "";
+          const newClass = isNew ? "cmd-card-new" : "";
+          const opAttr = opId ? ` data-op-id="${escapeHtml(opId)}"` : "";
+          const dis = off ? " disabled" : "";
+
+          // Prompts e repositórios são só para copiar: sem Executar, Fila ou favorito (o chip roda runCmd).
+          const meta = cmd[3];
+          if (meta && meta.kind === "prompt") {
+            cards += `<div class="cmd-card cmd-card-web cmd-card-prompt">
+      <h4>${title}</h4>
+      <code id="${uid}" class="prompt-text">${esc}</code>
+      <div class="btn-row">
+        <button class="btn btn-copy" onclick="copyById('${uid}')">📋 Copiar prompt</button>
+      </div>
+    </div>`;
+            return;
+          }
+          if (meta && meta.kind === "repo") {
+            const url = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+$/.test(meta.url || "") ? meta.url : "";
+            cards += `<div class="cmd-card cmd-card-web cmd-card-repo">
+      <h4>${title}</h4>
+      <p class="web-card-desc">${escapeHtml(meta.desc || "")}</p>
+      <code id="${uid}">${esc}</code>
+      <div class="btn-row">
+        <button class="btn btn-copy" onclick="copyById('${uid}')">📋 Copiar instalação</button>
+        ${url ? `<a class="btn btn-run" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">🔗 Abrir repositório</a>` : ""}
+      </div>
+    </div>`;
+            return;
+          }
+          if (cmd[1] === "__WEB_SEARCH__") {
+            cards += `<div class="cmd-card ${newClass} cmd-card-web">
+      <span class="fav-star ${isFav}" onclick="toggleFavorite('${uid}', this)">${star}</span>
+      <h4>${title}</h4>
+      <code id="${uid}" style="display:none">${esc}</code>
+      <p class="web-card-desc">Busca na web usando Ollama Cloud (se OLLAMA_API_KEY configurada) ou DuckDuckGo.</p>
+      <div class="btn-row">
+        <button class="btn btn-run" onclick="runWebSearch('${uid}')">🔍 Buscar</button>
+      </div>
+    </div>`;
+            return;
+          }
+          if (cmd[1] === "__WEB_FETCH__") {
+            cards += `<div class="cmd-card ${newClass} cmd-card-web">
+      <span class="fav-star ${isFav}" onclick="toggleFavorite('${uid}', this)">${star}</span>
+      <h4>${title}</h4>
+      <code id="${uid}" style="display:none">${esc}</code>
+      <p class="web-card-desc">Busca na web e extrai/resume o conteúdo da primeira página encontrada.</p>
+      <div class="btn-row">
+        <button class="btn btn-run" onclick="runWebFetch('${uid}')">📖 Buscar e Ler</button>
+      </div>
+    </div>`;
+            return;
+          }
+          if (cmd[1] === "__WEB_GOV__") {
+            cards += `<div class="cmd-card ${newClass} cmd-card-web">
+      <span class="fav-star ${isFav}" onclick="toggleFavorite('${uid}', this)">${star}</span>
+      <h4>${title}</h4>
+      <code id="${uid}" style="display:none">${esc}</code>
+      <p class="web-card-desc">Consulta apenas domínios oficiais brasileiros (.gov.br, ibge.gov.br, embrapa.br, usp.br, etc.).</p>
+      <div class="btn-row">
+        <button class="btn btn-run" onclick="runWebGov('${uid}')">🏛️ Consultar</button>
+      </div>
+    </div>`;
+            return;
+          }
+
+          cards += `<div class="cmd-card ${danger ? "danger" : ""} ${newClass}">
+      <span class="fav-star ${isFav}" onclick="toggleFavorite('${uid}', this)">${star}</span>
+      ${dangerBadge}${offBadge}
+      <h4>${title}</h4>
+      <code id="${uid}"${opAttr}>${esc}</code>
+      <div class="btn-row">
+        <button class="btn btn-copy" onclick="copyById('${uid}')">📋 Copiar</button>
+        <button class="btn btn-run" onclick="runCmd('${uid}')"${dis}>🚀 Executar</button>
+        <button class="btn btn-queue-add" onclick="addToQueue('${uid}')"${dis}>📋 Fila</button>
+        <button class="btn btn-live" onclick="executeCmdLive('${uid}')"${dis}>📺 Ao Vivo</button>
+      </div>
+    </div>`;
+        });
+        return cards;
+      }
+      function renderHome() {
+        container.replaceChildren();
+        homeCategories.forEach((c) => {
+          const div = document.createElement("div");
+          div.className = "category";
+          div.id = c.id;
+          div.dataset.aba = abaDaCategoria(c);
+          const total = (c.cmds || []).length;
+          div.innerHTML = `<div class="category-header" onclick="toggleCat(this)">${escapeHtml(c.label)} <span class="badge">${total} cmds</span> <span class="chevron">▼</span></div><div class="category-content">${renderCards(c.cmds, c.id, false)}</div>`;
+          container.appendChild(div);
+        });
+        const first = container.querySelector(".category");
+        if (first) first.classList.add("active");
+        bindCategoryObserver();
+        renderFavorites();
+        atualizarAbaVazia();
+      }
+      function activateCategory(id, options = {}) {
+        const { scroll = true, collapseSidebar = false } = options;
+        const target = document.getElementById(id);
+        if (!target) return;
+        document.querySelectorAll(".category").forEach((el) => {
+          el.classList.toggle("active", el.id === id);
+        });
+        if (typeof nav !== "undefined") {
+          nav.querySelectorAll(".nav-item").forEach((n) => n.classList.toggle("active", n.dataset.cat === id));
+        }
+        if (collapseSidebar) recolherMenuLateral();
+        if (scroll) {
+          const delay = collapseSidebar ? 260 : 10;
+          setTimeout(() => {
+            target.scrollIntoView({ behavior: "smooth", block: "start" });
+          }, delay);
+        }
+      }
+      function toggleCat(header) {
+        const cat = header.closest ? header.closest(".category") : header.parentElement;
+        if (!cat) return;
+        const isActive = cat.classList.contains("active");
+        if (isActive) {
+          cat.classList.remove("active");
+          if (typeof nav !== "undefined") nav.querySelectorAll(".nav-item").forEach((n) => n.classList.remove("active"));
+        } else {
+          activateCategory(cat.id, { scroll: false, collapseSidebar: false });
+        }
+      }
+      function openCategory(id, behavior = "smooth") {
+        activateCategory(id, { scroll: true, collapseSidebar: true });
+      }
+      const API = window.location.protocol.startsWith("http")
+        ? window.location.origin
+        : "http://127.0.0.1:7777";
+      const PRIVILEGED_HEADERS = {
+        "Content-Type": "application/json",
+        "X-Mestre-Client": "v10-web",
+      };
+      let serverOnline = false;
+      function catDomId(name) {
+        const slug = String(name || "outros")
+          .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+          .toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+        return "cat-" + (slug || "outros");
+      }
+      async function loadHomeCatalog() {
+        try {
+          const r = await fetch(API + "/operations", { headers: PRIVILEGED_HEADERS });
+          const d = await r.json();
+          if (!r.ok || !d.success) throw new Error(d.error || ("HTTP " + r.status));
+          const grouped = new Map();
+          opsById.clear();
+          for (const op of d.operations || []) {
+            const name = op.category || "Outros";
+            if (!grouped.has(name)) grouped.set(name, []);
+            grouped.get(name).push(op);
+            opsById.set(op.id, op);
+          }
+          const names = [];
+          for (const name of d.categorias || []) if (grouped.has(name)) names.push(name);
+          for (const name of grouped.keys()) if (!names.includes(name)) names.push(name);
+          const used = new Set();
+          homeCategories = names.map((name) => {
+            let id = catDomId(name);
+            while (used.has(id)) id += "-2";
+            used.add(id);
+            return {
+              id,
+              label: name,
+              cmds: grouped.get(name).map((op) => [op.title || op.id, op.command || op.pattern || "", op.id]),
+            };
+          });
+          for (const extra of UI_ONLY) homeCategories.push(extra);
+          renderNav();
+          renderHome();
+        } catch (e) {
+          homeCategories = UI_ONLY.slice();
+          renderNav();
+          renderHome();
+          showToast("Não foi possível carregar a whitelist: " + e.message, "#f85149");
+        }
+      }
+      // ===== NOVO V10: voltarInicio() — clica na logo para voltar ao topo =====
+      function voltarInicio() {
+        mudarAba("inicio");
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        nav.querySelectorAll(".nav-item").forEach((n) => n.classList.remove("active"));
+        document.querySelectorAll(".category").forEach((el) => el.classList.remove("active"));
+        expandirMenuLateral();
+        showToast("🔝 Voltou ao início");
+      }
+      // ===== NOVO V10: toggleTheme() =====
+      function toggleTheme() {
+        document.body.classList.toggle("light");
+        const isLight = document.body.classList.contains("light");
+        document.getElementById("themeToggle").textContent = isLight ? "☀️" : "🌙";
+        localStorage.setItem("mestre_v10_theme", isLight ? "light" : "dark");
+      }
+      if (localStorage.getItem("mestre_v10_theme") === "light") toggleTheme();
+      // ===== NOVO V10: toggleFavorite(uid, el) =====
+      function toggleFavorite(uid, el) {
+        const idx = favorites.indexOf(uid);
+        if (idx >= 0) { favorites.splice(idx, 1); el.classList.remove("active"); el.textContent = "☆"; showToast("⭐ Removido dos favoritos"); }
+        else { favorites.push(uid); el.classList.add("active"); el.textContent = "⭐"; showToast("⭐ Adicionado aos favoritos", "var(--warning)"); }
+        localStorage.setItem("mestre_v10_favs", JSON.stringify(favorites));
+        renderFavorites();
+      }
+      // ===== NOVO V10: renderFavorites() =====
+      function renderFavorites() {
+        const bar = document.getElementById("favBar");
+        const list = document.getElementById("favList");
+        if (favorites.length === 0) { bar.classList.remove("show"); return; }
+        bar.classList.add("show");
+        list.innerHTML = "";
+        favorites.forEach(uid => {
+          const codeEl = document.getElementById(uid);
+          if (!codeEl) return;
+          const title = codeEl.parentElement.querySelector("h4").textContent;
+          const chip = document.createElement("span");
+          chip.className = "fav-chip";
+          chip.innerHTML = `${title} <span class="x" onclick="event.stopPropagation();removeFav('${uid}')">×</span>`;
+          chip.onclick = () => runCmd(uid);
+          list.appendChild(chip);
+        });
+      }
+      function removeFav(uid) {
+        favorites = favorites.filter(f => f !== uid);
+        localStorage.setItem("mestre_v10_favs", JSON.stringify(favorites));
+        document.querySelectorAll(".fav-star").forEach(s => { if (s.onclick && s.getAttribute("onclick").includes(uid)) { s.classList.remove("active"); s.textContent = "☆"; } });
+        renderFavorites();
+      }
+      // ===== NOVO V10: addToQueue(uid) =====
+      function addToQueue(uid) {
+        const codeEl = document.getElementById(uid);
+        if (!codeEl) return;
+        const code = codeEl.innerText.trim();
+        if (code.startsWith("__CU_") || code.startsWith("__WEB_")) { showToast("Essa ação não entra na fila", "#f0a800"); return; }
+        const op = opsById.get(codeEl.dataset.opId || "");
+        if (op && op.enabled === false) { showToast("⏸ Comando desativado", "#f0a800"); return; }
+        if (op && op.type === "template") { showToast("⚠️ Template pede parâmetro — use Executar", "#f0a800"); return; }
+        const title = codeEl.parentElement.querySelector("h4").textContent;
+        queue.push({ uid, title, cmd: code, id: codeEl.dataset.opId || "" });
+        saveQueue();
+        renderQueue();
+        showToast("📋 Adicionado à fila");
+      }
+      // ===== NOVO V10: renderQueue() =====
+      function renderQueue() {
+        const panel = document.getElementById("queuePanel");
+        const list = document.getElementById("queueList");
+        document.getElementById("queueCount").textContent = queue.length;
+        if (queue.length === 0) { panel.classList.remove("show"); return; }
+        panel.classList.add("show");
+        list.innerHTML = "";
+        queue.forEach((item, i) => {
+          const div = document.createElement("div");
+          div.className = "queue-item";
+          div.innerHTML = `<span>${i + 1}. ${item.title}</span><span class="x" onclick="removeFromQueue(${i})">×</span>`;
+          list.appendChild(div);
+        });
+      }
+      function removeFromQueue(i) { queue.splice(i, 1); saveQueue(); renderQueue(); }
+      // ===== NOVO V10: clearQueue() =====
+      function clearQueue() { queue = []; saveQueue(); renderQueue(); showToast("📋 Fila limpa"); }
+      // ===== NOVO V10: runQueue() — executa comandos em sequência =====
+      async function runQueue() {
+        if (queue.length === 0) { showToast("⚠️ Fila vazia"); return; }
+        if (!serverOnline) { showToast("❌ Launcher offline", "#f85149"); return; }
+        showToast(`▶ Executando ${queue.length} comando(s)...`, "#a200ff");
+        for (let i = 0; i < queue.length; i++) {
+          const item = queue[i];
+          showToast(`📋 [${i + 1}/${queue.length}] ${item.title}`, "#a200ff");
+          try {
+            if (!await confirmBeforeExecution(item.cmd, "queue", item.id ? { id: item.id } : {})) continue;
+            const data = await dispatchCommand(item.cmd, item.id ? { id: item.id } : {});
+            addOutputEntry(item.cmd, data.output || "", data.success === true && data.state === "completed", statusDoJob(data));
+            cmdHistory.push({ title: item.title, cmd: item.cmd, output: data.output || "", success: data.success, date: new Date().toISOString() });
+            localStorage.setItem("mestre_v10_history", JSON.stringify(cmdHistory.slice(-200)));
+          } catch (e) { showToast(`❌ Erro: ${item.title}`, "#f85149"); }
+        }
+        clearQueue();
+        showToast("✅ Fila concluída! Histórico atualizado.", "var(--accent2)");
+      }
+      // ===== NOVO V10: exportHistory() =====
+      function exportHistory() {
+        if (cmdHistory.length === 0) { showToast("⚠️ Histórico vazio"); return; }
+        const blob = new Blob([JSON.stringify(cmdHistory, null, 2)], { type: "application/json" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = `mestre-v10-historico-${new Date().toISOString().slice(0, 19).replace(/:/g, "-")}.json`;
+        a.click();
+        showToast("📤 Histórico exportado!");
+      }
+      // ===== NOVO V10: Terminal modal com output ao vivo =====
+      function openTerminalModal(title) {
+        document.getElementById("termTitle").textContent = title || "TERMINAL AO VIVO";
+        document.getElementById("termBody").textContent = "[aguardando output...]";
+        document.getElementById("termOverlay").classList.add("open");
+      }
+      function closeTerminalModal() { document.getElementById("termOverlay").classList.remove("open"); }
+      function setTerminalLive(text, busy) {
+        const body = document.getElementById("termBody");
+        body.textContent = text || "(sem output)";
+        body.classList.toggle("term-busy", !!busy);
+        body.scrollTop = body.scrollHeight;
+      }
+      // ===== NOVO V10: livePollJob(jobId, callback) — output ao vivo (inspirado V9) =====
+      async function livePollJob(jobId, onProgress) {
+        const deadline = Date.now() + 15 * 60 * 1000;
+        while (Date.now() < deadline) {
+          let d;
+          try { d = await (await fetch(API + "/run-status?id=" + encodeURIComponent(jobId), { headers: PRIVILEGED_HEADERS, signal: AbortSignal.timeout(5000) })).json(); }
+          catch { await sleep(1500); continue; }
+          if (typeof onProgress === "function") onProgress(d);
+          if (d.state === "running") { await sleep(1200); continue; }
+          return d;
+        }
+        throw new Error("Timeout aguardando o comando.");
+      }
+      // ===== NOVO V10: executeCmdLive(uid) — executa com output ao vivo no terminal modal =====
+      async function executeCmdLive(uid) {
+        const codeEl = document.getElementById(uid);
+        if (!codeEl) return;
+        const code = codeEl.innerText.trim();
+        if (code.startsWith("__CU_") || code.startsWith("__WEB_")) { showToast("Use o botão da própria ação", "#f0a800"); return; }
+        const opId = codeEl.dataset.opId || "";
+        const op = opsById.get(opId);
+        if (op && op.enabled === false) { showToast("⏸ Comando desativado", "#f0a800"); return; }
+        if (op && op.type === "template") { showToast("⚠️ Template pede parâmetro — use Executar", "#f0a800"); return; }
+        if (!serverOnline) { showToast("❌ Launcher offline. Execute o Launcher primeiro.", "#f85149"); return; }
+        if (!await confirmBeforeExecution(code, "live", opId ? { id: opId } : {})) return;
+        const title = codeEl.parentElement.querySelector("h4").textContent;
+        openTerminalModal(title);
+        setTerminalLive("[enviando comando para o launcher...]\n", true);
+        try {
+          const liveBody = opId ? { id: opId, confirmado: true } : { cmd: code, confirmado: true };
+          const submitRes = await fetch(API + "/run", { method: "POST", headers: PRIVILEGED_HEADERS, body: JSON.stringify(liveBody), signal: AbortSignal.timeout(10000) });
+          const submitData = await submitRes.json();
+          if (!submitRes.ok || submitData.success !== true || submitData.jobId == null) { setTerminalLive("❌ " + (submitData.output || "Falha ao enviar o comando."), false); return; }
+          const data = await livePollJob(submitData.jobId, (s) => setTerminalLive(s.output || "[executando...]", true));
+          const ok = data.success === true && data.state === "completed";
+          lastTerminalOutput = data.output || "";
+          setTerminalLive((data.output || "(sem output)") + `\n\n[exit ${data.exitCode ?? data.code}] [${data.state}]`, false);
+          addOutputEntry(code, data.output || "", ok, statusDoJob(data));
+          cmdHistory.push({ title, cmd: code, output: data.output || "", success: data.success, date: new Date().toISOString() });
+          localStorage.setItem("mestre_v10_history", JSON.stringify(cmdHistory.slice(-200)));
+          showToast(...toastDoStatus(statusDoJob(data)));
+        } catch (e) { setTerminalLive("❌ Erro: " + e.message, false); showToast("❌ Falha na conexão", "#f85149"); }
+      }
+      function paintMetric(cardId, barId, meterId, hintId, pct, known, hint) {
+        const card = document.getElementById(cardId);
+        const bar = document.getElementById(barId);
+        const meter = document.getElementById(meterId);
+        const hintEl = document.getElementById(hintId);
+        const clamped = Math.max(0, Math.min(100, Number(pct) || 0));
+        const tone = !known ? "neutral" : clamped >= 85 ? "danger" : clamped >= 65 ? "warn" : "ok";
+        if (card) card.dataset.tone = tone;
+        if (bar) bar.style.width = (known ? clamped : 0) + "%";
+        if (meter) {
+          meter.setAttribute("aria-valuenow", known ? String(Math.round(clamped)) : "0");
+          if (hint) meter.setAttribute("aria-valuetext", hint);
+        }
+        if (hintEl && hint) hintEl.textContent = hint;
+      }
+      // ===== NOVO V10: loadDashboard() — métricas em tempo real (inspirado V8/V9) =====
+      async function loadDashboard() {
+        try {
+          const r = await fetch(API + "/status", { signal: AbortSignal.timeout(8000) });
+          if (!r.ok) return;
+          const d = await r.json();
+          const cpuKnown = d.cpu != null;
+          const ramKnown = d.ramTotal > 0 && d.ramFree != null;
+          const diskTotal = Number(d.diskUsed || 0) + Number(d.diskFree || 0);
+          const diskKnown = diskTotal > 0 && d.diskUsed != null && d.diskFree != null;
+          const cpuPct = cpuKnown ? Math.min(100, d.cpu) : 0;
+          const ramPct = ramKnown ? Math.max(0, Math.min(100, 100 - (d.ramFree / d.ramTotal * 100))) : 0;
+          const diskPct = diskKnown ? (d.diskUsed / diskTotal * 100) : 0;
+          document.getElementById("mCpu").textContent = cpuKnown ? d.cpu.toFixed(0) + "%" : "--";
+          document.getElementById("mRam").textContent = d.ramFree != null ? d.ramFree.toFixed(1) : "--";
+          document.getElementById("mDisk").textContent = d.diskFree != null ? d.diskFree.toFixed(0) : "--";
+          document.getElementById("mUp").textContent = d.uptimeSec != null ? fmtUptime(d.uptimeSec) : (d.uptime != null ? fmtUptime(d.uptime) : "--");
+          paintMetric("cardCpu", "mCpuBar", "mCpuMeter", "mCpuHint", cpuPct, cpuKnown, cpuKnown ? Math.round(cpuPct) + "% em uso" : "uso do processador");
+          paintMetric("cardRam", "mRamBar", "mRamMeter", "mRamHint", ramPct, ramKnown, ramKnown ? Math.round(ramPct) + "% em uso" : "memória disponível");
+          paintMetric("cardDisk", "mDiskBar", "mDiskMeter", "mDiskHint", diskPct, diskKnown, diskKnown ? Math.round(diskPct) + "% em uso" : "espaço disponível");
+        } catch {}
+      }
+      // ===== NOVO V10: fmtUptime(sec) =====
+      function fmtUptime(sec) {
+        sec = Number(sec) || 0;
+        const d = Math.floor(sec / 86400), h = Math.floor((sec % 86400) / 3600), m = Math.floor((sec % 3600) / 60);
+        if (d > 0) return d + "d" + h + "h";
+        if (h > 0) return h + "h" + m + "m";
+        return m + "m";
+      }
+      // ===== Padrões que precisam de parâmetro (padrão V7) =====
+      // Registro de tokens §TOKEN§ usados nos botões que pedem parâmetro.
+      // Cada botão pode conter 1+ tokens; um campo de input é criado por token encontrado.
+      const TOKEN_DEFS = {
+        NOME_PROCESSO: { title: "⚡ Nome do Processo", desc: "Informe o nome exato do processo (sem .exe):", placeholder: "ex: notepad, chrome, msedge", validate: /^[a-zA-Z0-9_. -]{1,128}$/ },
+        NOME_SERVICO: { title: "🔧 Nome do Serviço", desc: "Informe o nome do serviço:", placeholder: "ex: wuauserv, SysMain, Spooler", validate: /^[a-zA-Z0-9_. -]{1,128}$/ },
+        NUMERO_KB: { title: "📦 Número do KB", desc: "Informe o número do KB (sem o prefixo KB):", placeholder: "ex: 5005565", validate: /^\d{4,10}$/ },
+        CODIGO_KB: { title: "🛡️ Código do KB", desc: "Informe o KB com o prefixo (para busca de CVEs):", placeholder: "ex: KB5034441", validate: /^KB[0-9]{6,8}$/i },
+        CAMINHO_INF: { title: "🔌 Driver INF", desc: "Informe o caminho completo do arquivo .inf:", placeholder: "ex: C:\\Drivers\\driver.inf", validate: /^[a-zA-Z]:[a-zA-Z0-9\\._\- ]{1,255}\.inf$/i },
+        IP_BLOQUEIO: { title: "🚫 IP para Bloquear", desc: "Informe o IP a bloquear no firewall:", placeholder: "ex: 203.0.113.5", validate: /^(\d{1,3}\.){3}\d{1,3}$/ },
+        IP_DESBLOQUEIO: { title: "✅ IP para Desbloquear", desc: "Informe o IP a desbloquear:", placeholder: "ex: 203.0.113.5", validate: /^(\d{1,3}\.){3}\d{1,3}$/ },
+        IP_ALVO: { title: "🌐 Endereço IP", desc: "Informe o endereço IP:", placeholder: "ex: 8.8.8.8", validate: /^(\d{1,3}\.){3}\d{1,3}$/ },
+        CAMINHO_ARQUIVO: { title: "📁 Caminho do Arquivo", desc: "Informe o caminho completo do arquivo:", placeholder: "ex: C:\\Users\\voce\\arquivo.txt", validate: /^[a-zA-Z0-9\\._:\- /]{1,260}$/ },
+        DIRETORIO_ALVO: { title: "📂 Diretório", desc: "Informe o caminho da pasta:", placeholder: "ex: C:\\Users\\voce\\Documentos", validate: /^[a-zA-Z0-9\\._:\- /]{1,260}$/ },
+        NOME_DONO: { title: "👤 Novo Dono", desc: "Informe o novo dono do arquivo:", placeholder: "ex: Jeanc", validate: /^[a-zA-Z0-9._-]{1,64}$/ },
+        NOME_GRUPO: { title: "👥 Grupo", desc: "Informe o grupo:", placeholder: "ex: Administradores", validate: /^[a-zA-Z0-9._-]{1,64}$/ },
+        NOME_USUARIO: { title: "👤 Usuário", desc: "Informe o nome do usuário:", placeholder: "ex: Jeanc", validate: /^[a-zA-Z0-9._-]{1,64}$/ },
+        NIVEL_PERMISSAO: { title: "🔑 Permissão", desc: "F=Total, R=Leitura, W=Escrita, X=Execução:", placeholder: "ex: F", validate: /^[FRWMX]$/i },
+        URL_TESTE: { title: "🔗 URL", desc: "Informe a URL completa (com https://):", placeholder: "ex: https://google.com", validate: /^https:\/\/[a-zA-Z0-9.-]{1,253}(?::\d{1,5})?(?:[/?#][a-zA-Z0-9\-._~:/?#[\]@!&'()*+,;=%]{0,500})?$/ },
+      };
+      // Encontra, em ordem de aparição, todos os tokens §TOKEN§ presentes no comando.
+      function findTokens(code) {
+        const found = [];
+        const re = /§([A-Z_]+)§/g;
+        let m;
+        while ((m = re.exec(code)) !== null) {
+          if (TOKEN_DEFS[m[1]] && !found.includes(m[1])) found.push(m[1]);
+        }
+        return found;
+      }
+      let _pendingCmd = null;
+      let _pendingOp = null;
+      function cancelParam() {
+        document.getElementById("paramOverlay").style.display = "none";
+        _pendingCmd = null;
+        _pendingOp = null;
+      }
+      function renderTemplateFields(op) {
+        const keys = Object.keys(op.params || {});
+        document.getElementById("paramTitle").textContent = op.title || "Parâmetros";
+        const fields = document.getElementById("paramFields");
+        fields.replaceChildren();
+        keys.forEach((key, i) => {
+          const wrap = document.createElement("div");
+          wrap.className = "param-field";
+          wrap.style.marginBottom = "14px";
+          const desc = document.createElement("p");
+          desc.className = "param-desc";
+          desc.textContent = op.description ? op.description + " (" + key + ")" : key;
+          const input = document.createElement("input");
+          input.type = "text";
+          input.className = "param-input";
+          input.placeholder = key;
+          input.dataset.param = key;
+          input.id = "paramField_" + i;
+          if (i === 0) input.onkeydown = (e) => { if (e.key === "Enter") confirmParam(); };
+          wrap.appendChild(desc);
+          wrap.appendChild(input);
+          fields.appendChild(wrap);
+        });
+      }
+      function renderParamFields(tokens) {
+        document.getElementById("paramTitle").textContent = tokens.length === 1 ? TOKEN_DEFS[tokens[0]].title : "Parâmetros necessários";
+        const container = document.getElementById("paramFields");
+        container.innerHTML = "";
+        tokens.forEach((token, i) => {
+          const def = TOKEN_DEFS[token];
+          const wrap = document.createElement("div");
+          wrap.className = "param-field";
+          wrap.style.marginBottom = "14px";
+          const desc = document.createElement("p");
+          desc.className = "param-desc";
+          desc.textContent = def.desc;
+          const input = document.createElement("input");
+          input.type = "text";
+          input.className = "param-input";
+          input.placeholder = def.placeholder;
+          input.dataset.token = token;
+          input.id = "paramField_" + i;
+          if (i === 0) input.onkeydown = (e) => { if (e.key === "Enter") confirmParam(); };
+          wrap.appendChild(desc);
+          wrap.appendChild(input);
+          container.appendChild(wrap);
+        });
+      }
+      async function confirmParam() {
+        if (_pendingOp) {
+          const op = _pendingOp;
+          const params = {};
+          const inputs = [...document.querySelectorAll("#paramFields input")];
+          for (const input of inputs) {
+            const key = input.dataset.param;
+            const val = input.value.trim();
+            let re;
+            try { re = new RegExp(op.params[key]); }
+            catch { re = /^[a-zA-Z0-9_. -]{1,128}$/; }
+            if (!key || !val || !re.test(val)) {
+              alert("Valor inválido para " + (key || "parâmetro") + ".");
+              input.focus();
+              return;
+            }
+            params[key] = val;
+          }
+          document.getElementById("paramOverlay").style.display = "none";
+          const code = _pendingCmd;
+          const id = op.id;
+          _pendingOp = null;
+          _pendingCmd = null;
+          await executeCmd(code, { id, params });
+          return;
+        }
+        const inputs = [...document.querySelectorAll("#paramFields input")];
+        const replacements = [];
+        for (const input of inputs) {
+          const token = input.dataset.token;
+          const def = TOKEN_DEFS[token];
+          const val = input.value.trim();
+          if (!val || !def.validate.test(val)) {
+            alert(`Valor inválido — ${def.desc}`);
+            input.focus();
+            return;
+          }
+          replacements.push([token, val]);
+        }
+        document.getElementById("paramOverlay").style.display = "none";
+        let finalCmd = _pendingCmd;
+        for (const [token, val] of replacements) {
+          finalCmd = finalCmd.split(`§${token}§`).join(val);
+        }
+        _pendingCmd = null;
+        await executeCmd(finalCmd);
+      }
+      function showToast(msg, color) {
+        const t = document.getElementById("toast");
+        t.textContent = msg;
+        t.style.background = color || "var(--accent2)";
+        t.style.color = color === "#f85149" ? "#fff" : "#000";
+        t.style.display = "flex";
+        t.style.animation = "none";
+        t.offsetHeight; // força reflow para reiniciar a animação
+        t.style.animation = "fadeInScale 0.3s ease-out";
+        clearTimeout(t._tid);
+        t._tid = setTimeout(() => {
+          t.style.animation = "fadeInScale 0.3s ease-out reverse";
+          setTimeout(() => { t.style.display = "none"; }, 300);
+        }, 2500);
+      }
+      // ===== checkServer() (padrão V7) + dashboard + MCP + Ollama =====
+      async function checkServer() {
+        try {
+          const r = await fetch(API + "/ping", { signal: AbortSignal.timeout(1500) });
+          const d = await r.json();
+          if (r.ok === false || d.status !== "ok") throw new Error("Launcher sem resposta válida.");
+          serverOnline = true;
+          const statusCard = document.getElementById("serverStatus");
+          const statusText = document.getElementById("statusText");
+          document.getElementById("launcherStatusIcon").textContent = d.state === "busy" ? "🟡" : "🟢";
+          const activeJobs = Number(d.activeJobs || 0);
+          if (d.state === "busy") { statusCard.style.background = "rgba(240,168,0,0.12)"; statusText.innerHTML = `🟡 Launcher ocupado — <strong>${activeJobs} comando(s) em execução</strong>`; }
+          else { statusCard.style.background = "rgba(0,255,136,0.08)"; statusText.innerHTML = "🟢 Launcher ativo — <strong>Execução direta habilitada.</strong>"; }
+          atualizarBotoesAgentes();
+        } catch {
+          serverOnline = false;
+          document.getElementById("serverStatus").style.background = "rgba(248,81,73,0.08)";
+          document.getElementById("launcherStatusIcon").textContent = "🔴";
+          document.getElementById("statusText").innerHTML = "Launcher offline — <strong>Execute o atalho Mestre do PC</strong>";
+        }
+        atualizarBotaoPower();
+        if (serverOnline) {
+          try {
+            const r = await fetch(API + "/mcp-status", { signal: AbortSignal.timeout(3000) });
+            const d = await r.json();
+            const el = document.getElementById("mcpStatusText");
+            const mcpOnline = d.status === "online" || d.status === "degraded";
+            el.textContent = d.status === "online" ? "Online" : (d.status === "degraded" ? "Degradado" : "Desconectado");
+            el.style.color = mcpOnline ? "var(--accent2)" : "var(--danger)";
+            document.getElementById("mcpStatusIcon").textContent = d.status === "online" ? "🟢" : (d.status === "degraded" ? "🟡" : "🔴");
+            const profileText = d.modelProfile ? `${d.modelProfile} (${d.model || ""})` : (d.model || "-");
+            document.getElementById("modelProfileText").textContent = profileText;
+            document.getElementById("modelProfileText").title = `Perfil ativo: ${d.modelProfile || "balanced"}\nModelo: ${d.model || ""}`;
+          } catch { document.getElementById("mcpStatusText").textContent = "Erro"; document.getElementById("mcpStatusIcon").textContent = "🔴"; document.getElementById("modelProfileText").textContent = "-"; }
+        } else { document.getElementById("mcpStatusText").textContent = "Indisponível"; document.getElementById("mcpStatusIcon").textContent = "⚪"; document.getElementById("modelProfileText").textContent = "-"; }
+        try {
+          const ro = await fetch(API + "/ollama/tags", { signal: AbortSignal.timeout(3000) });
+          const do_ = await ro.json();
+          const models = (do_.models || []).map((m) => m.name || m.model);
+          const ollamaEl = document.getElementById("ollamaStatusText");
+          if (models.length > 0) { ollamaEl.textContent = "Online (" + (models.find((m) => m.includes("qwen")) || models[0]) + ")"; ollamaEl.style.color = "var(--accent2)"; document.getElementById("ollamaStatusIcon").textContent = "🟢"; }
+          else { ollamaEl.textContent = "Sem modelos"; ollamaEl.style.color = "#f0ad4e"; document.getElementById("ollamaStatusIcon").textContent = "🟡"; }
+        } catch { document.getElementById("ollamaStatusText").textContent = "Offline"; document.getElementById("ollamaStatusText").style.color = "var(--danger)"; document.getElementById("ollamaStatusIcon").textContent = "🔴"; }
+      }
+      async function atualizarModoLivre() {
+        const btn = document.getElementById("modoLivreBtn");
+        if (!btn) return;
+        try {
+          const data = await (await fetch(API + "/modo-livre", { headers: PRIVILEGED_HEADERS, signal: AbortSignal.timeout(4000) })).json();
+          const ligado = !!data.enabled;
+          btn.textContent = ligado ? "🔓 Modo Livre" : "🔒 Modo Livre";
+          btn.style.color = ligado ? "var(--danger)" : "";
+        } catch { /* launcher ainda autenticando a sessão */ }
+      }
+      async function toggleModoLivre() {
+        let ligado = false;
+        try {
+          const atual = await (await fetch(API + "/modo-livre", { headers: PRIVILEGED_HEADERS })).json();
+          ligado = !!atual.enabled;
+        } catch { showToast("Não foi possível ler o Modo Livre", "#f85149"); return; }
+        const next = !ligado;
+        if (next) {
+          const ok = await askCommandConfirmation({
+            code: "Modo Livre",
+            reason: "Ligar o Modo Livre executa PowerShell fora da whitelist, sem confirmação por comando. A lista de bloqueio é só uma ajuda.",
+            okLabel: "Ligar Modo Livre",
+          });
+          if (!ok) return;
+        }
+        try {
+          const res = await fetch(API + "/modo-livre", {
+            method: "POST",
+            headers: PRIVILEGED_HEADERS,
+            body: JSON.stringify({ enabled: next, confirmacaoHumana: next === true }),
+          });
+          const data = await res.json();
+          if (!res.ok || data.success !== true) throw new Error(data.reason || "Falha ao alterar o Modo Livre.");
+          showToast(data.enabled ? "Modo Livre ligado" : "Modo Livre desligado", data.enabled ? "#f0a800" : "var(--accent2)");
+        } catch (e) { showToast(e.message, "#f85149"); }
+        atualizarModoLivre();
+      }
+      async function refreshAll() { await checkServer(); await loadDashboard(); await atualizarModoLivre(); }
+      function sleep(ms) { return new Promise((resolve) => setTimeout(resolve, ms)); }
+      // ===== dispatchCommand() (padrão V7) =====
+      async function dispatchCommand(code, options = {}) {
+        const body = options.id ? { id: options.id, ...(options.params ? { params: options.params } : {}), confirmado: true } : { cmd: code, confirmado: true };
+        const submitRes = await fetch(API + "/run", { method: "POST", headers: PRIVILEGED_HEADERS, body: JSON.stringify(body), signal: AbortSignal.timeout(options.submitTimeoutMs || 10000) });
+        const submitData = await submitRes.json();
+        if (submitRes.ok === false || submitData.success !== true || submitData.accepted !== true || submitData.jobId == null) throw new Error(submitData.output || "Falha ao enviar o comando.");
+        const timeoutMs = options.timeoutMs || 900000;
+        const pollIntervalMs = options.pollIntervalMs || 1200;
+        const deadline = Date.now() + timeoutMs;
+        while (Date.now() < deadline) {
+          const statusRes = await fetch(API + "/run-status?id=" + encodeURIComponent(submitData.jobId), { headers: PRIVILEGED_HEADERS, signal: AbortSignal.timeout(5000) });
+          const statusData = await statusRes.json();
+          if (statusRes.ok === false) throw new Error(statusData.output || "Falha ao consultar o status do comando.");
+          if (typeof options.onProgress === "function") options.onProgress(statusData);
+          if (statusData.state === "running") { await sleep(pollIntervalMs); continue; }
+          return statusData;
+        }
+        throw new Error("Timeout aguardando a conclusão do comando.");
+      }
+      function copyById(uid) { const text = document.getElementById(uid).innerText.trim(); navigator.clipboard.writeText(text).then(() => showToast("📋 Copiado!")); }
+      // ===== runCmd() (padrão V7) =====
+      async function runCmd(uid) {
+        const codeEl = document.getElementById(uid);
+        if (!codeEl) return;
+        const code = codeEl.innerText.trim();
+
+        if (code.startsWith("__CU_")) {
+          await handleCUCommand(code);
+          return;
+        }
+
+        const opId = codeEl.dataset.opId || "";
+        const op = opId ? opsById.get(opId) : null;
+        if (op && op.enabled === false) { showToast("⏸ Comando desativado", "#f0a800"); return; }
+        if (op && op.type === "template" && op.params && Object.keys(op.params).length) {
+          _pendingOp = op;
+          _pendingCmd = code;
+          renderTemplateFields(op);
+          document.getElementById("paramOverlay").style.display = "flex";
+          setTimeout(() => document.getElementById("paramField_0")?.focus(), 80);
+          return;
+        }
+        const tokens = findTokens(code);
+        if (tokens.length > 0) {
+          _pendingOp = null;
+          _pendingCmd = code;
+          renderParamFields(tokens);
+          document.getElementById("paramOverlay").style.display = "flex";
+          setTimeout(() => document.getElementById("paramField_0")?.focus(), 80);
+          return;
+        }
+        try { await navigator.clipboard.writeText(code); } catch {}
+        if (!serverOnline) { showToast("⚠️ Servidor offline. Comando copiado — cole no PowerShell Admin.", "#f0a800"); return; }
+        await executeCmd(code, opId ? { id: opId } : {});
+      }
+      // ===== executeCmd() (padrão V7) + histórico =====
+      async function executeCmd(code, options = {}) {
+        if (serverOnline === false) { try { await navigator.clipboard.writeText(code); } catch {} showToast("⚠️ Servidor offline. Comando copiado.", "#f0a800"); return; }
+        if (!await confirmBeforeExecution(code, "catalog", options)) return;
+        const panel = document.getElementById("outputPanel");
+        const content = document.getElementById("outputContent");
+        panel.style.display = "block";
+        content.textContent = "⏳ Executando...";
+        content.style.color = "#e6edf3";
+        panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        showToast("🚀 Enviando para o PowerShell Admin...", "#00d4ff");
+        try {
+          const data = await dispatchCommand(code, { ...options, onProgress(status) { content.textContent = "⏳ Comando em execução..." + (status.activeJobs > 1 ? " | Fila: " + status.activeJobs : ""); } });
+          const ok = data.success === true && data.state === "completed";
+          content.textContent = data.output || (ok ? "(sem output)" : "Comando finalizado sem saída.");
+          content.style.color = ok ? "#e6edf3" : (statusDoJob(data) === "erro" ? "#f85149" : "#f0a800");
+          addOutputEntry(code, data.output || "", ok, statusDoJob(data));
+          cmdHistory.push({ title: (options.id || code).slice(0, 60), cmd: code, output: data.output || "", success: data.success, date: new Date().toISOString() });
+          localStorage.setItem("mestre_v10_history", JSON.stringify(cmdHistory.slice(-200)));
+          showToast(...toastDoStatus(statusDoJob(data)));
+          checkServer();
+        } catch (err) {
+          content.textContent = "Erro de conexão: " + err.message;
+          content.style.color = "#f85149";
+          addOutputEntry(code, "Erro de conexão: " + err.message, false);
+          showToast("❌ Falha na conexão", "#f85149");
+          serverOnline = false; checkServer();
+        }
+      }
+      // ===== Web / IA cards na UI principal =====
+      let _webModalMode = null;
+      function closeWebModal() { document.getElementById("webOverlay").style.display = "none"; _webModalMode = null; }
+      function openWebModal(mode) {
+        _webModalMode = mode;
+        const title = document.getElementById("webModalTitle");
+        const desc = document.getElementById("webModalDesc");
+        const extra = document.getElementById("webModalExtra");
+        const ok = document.getElementById("webModalOk");
+        document.getElementById("webModalInput").value = "";
+        extra.value = "";
+        if (mode === "search") {
+          title.textContent = "Buscar na Web";
+          desc.textContent = "Informe o termo de busca:";
+          extra.style.display = "none";
+          ok.textContent = "🔍 Buscar";
+        } else if (mode === "fetch") {
+          title.textContent = "Buscar e Resumir Página";
+          desc.textContent = "Informe o termo de busca (a primeira página será resumida):";
+          extra.style.display = "block";
+          extra.placeholder = "Pergunta sobre o conteúdo da página (opcional)";
+          ok.textContent = "📖 Buscar e Ler";
+        } else if (mode === "gov") {
+          title.textContent = "Consultar Fonte Oficial .gov.br";
+          desc.textContent = "Informe a URL completa de uma fonte oficial brasileira:";
+          extra.style.display = "block";
+          extra.placeholder = "Termo de busca dentro da página (opcional)";
+          ok.textContent = "🏛️ Consultar";
+        }
+        document.getElementById("webOverlay").style.display = "flex";
+        setTimeout(() => document.getElementById("webModalInput").focus(), 80);
+      }
+      function runWebSearch() { openWebModal("search"); }
+      function runWebFetch() { openWebModal("fetch"); }
+      function runWebGov() { openWebModal("gov"); }
+      async function confirmWebModal() {
+        const input = document.getElementById("webModalInput").value.trim();
+        const extra = document.getElementById("webModalExtra").value.trim();
+        if (!input) { showToast("⚠️ Informe um valor", "#f0a800"); return; }
+        document.getElementById("webOverlay").style.display = "none";
+        const panel = document.getElementById("outputPanel");
+        const content = document.getElementById("outputContent");
+        panel.style.display = "block";
+        content.textContent = "⏳ Consultando...";
+        content.style.color = "#e6edf3";
+        panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        try {
+          let out = "";
+          if (_webModalMode === "search") {
+            const res = await fetch(`${API}/api/web-search?q=${encodeURIComponent(input)}&max_results=5`, { headers: PRIVILEGED_HEADERS, signal: AbortSignal.timeout(25000) });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || "Falha na busca");
+            out = data.results.map((r, i) => `${i + 1}. ${r.title}\n   ${r.url}\n   ${r.snippet}`).join("\n\n");
+            if (!out) out = "Nenhum resultado encontrado.";
+          } else if (_webModalMode === "fetch") {
+            const res = await fetch(`${API}/api/tools/buscar_e_resumir_pagina`, {
+              method: "POST",
+              headers: PRIVILEGED_HEADERS,
+              body: JSON.stringify({ query: input, pergunta: extra, max_results: 3 }),
+              signal: AbortSignal.timeout(120000),
+            });
+            const data = await res.json();
+            if (!res.ok || !data.success) throw new Error(data.error || "Falha ao buscar/resumir");
+            const r = data.result;
+            out = `Busca: ${input}\n\nPágina: ${r.pagina?.titulo || ""}\n${r.pagina?.url || ""}\n\nResumo:\n${r.pagina?.resumo || ""}`;
+            if (r.resposta) out += `\n\nResposta da IA:\n${r.resposta}`;
+          } else if (_webModalMode === "gov") {
+            const res = await fetch(`${API}/api/tools/consultar_fonte_oficial_gov`, {
+              method: "POST",
+              headers: PRIVILEGED_HEADERS,
+              body: JSON.stringify({ url: input, termo: extra }),
+              signal: AbortSignal.timeout(30000),
+            });
+            const data = await res.json();
+            if (!res.ok || !data.success) throw new Error(data.error || "Falha ao consultar");
+            out = `URL: ${input}\n\nConteúdo:\n${data.result?.conteudo || ""}`;
+          }
+          content.textContent = out;
+          content.style.color = "#e6edf3";
+          addOutputEntry(`[WEB] ${_webModalMode}: ${input}`, out, true);
+          showToast("✅ Concluído", "var(--accent2)");
+        } catch (err) {
+          content.textContent = "Erro: " + err.message;
+          content.style.color = "#f85149";
+          addOutputEntry(`[WEB] ${_webModalMode}: ${input}`, "Erro: " + err.message, false);
+          showToast("❌ Falha na consulta web", "#f85149");
+        } finally {
+          _webModalMode = null;
+        }
+      }
+
+      // ===== COMPUTER USE FUNCTIONS =====
+      const CU_API = `${API}/computer-use`;
+      let cuCurrentPid = null;
+      let cuCurrentWindowId = null;
+      let cuCurrentElementToken = null;
+
+      // Overlay de observação de janela
+      function showObserveModal() {
+        const overlay = document.getElementById("cuObserveOverlay");
+        if (!overlay) return;
+        overlay.style.display = "flex";
+        document.getElementById("cuObserveTree").textContent = "[aguardando observação...]";
+      }
+
+      function closeObserveModal() {
+        document.getElementById("cuObserveOverlay").style.display = "none";
+      }
+
+      function renderElementTree(elements, pid, windowId) {
+        const container = document.getElementById("cuObserveTree");
+        container.replaceChildren();
+        if (!Array.isArray(elements) || elements.length === 0) {
+          const empty = document.createElement("p");
+          empty.style.color = "#8b949e";
+          empty.textContent = "Nenhum elemento encontrado";
+          container.append(empty);
+          return;
+        }
+
+        const buttons = elements.filter(e => e.role === "button" || e.role === "splitbutton").length;
+        const inputs = elements.filter(e => ["edit", "combobox", "textbox"].includes(e.role)).length;
+        const menus = elements.filter(e => ["menu", "menuitem", "menubar"].includes(e.role)).length;
+        const sidebar = document.createElement("div");
+        sidebar.style.cssText = "position:absolute;top:0;left:0;width:180px;height:100%;background:rgba(0,0,0,0.4);border-right:1px solid var(--border);padding:12px;overflow-y:auto;font-size:0.75rem";
+        const summary = [
+          "📊 Resumo",
+          `🔘 Botões: ${buttons}`,
+          `📝 Inputs: ${inputs}`,
+          `🎯 Menus: ${menus}`,
+          `📦 Outros: ${elements.length - buttons - inputs - menus}`,
+          `Total: ${elements.length}`,
+          "💡 Dica: Passe o mouse sobre os elementos para ver detalhes",
+        ];
+        summary.forEach((text, index) => {
+          const line = document.createElement(index === 0 ? "strong" : "div");
+          line.style.cssText = "display:block;margin-bottom:8px";
+          line.textContent = text;
+          sidebar.append(line);
+        });
+
+        const elementList = document.createElement("div");
+        elementList.style.cssText = "margin-left:180px;padding:12px;max-height:calc(70vh - 60px);overflow-y:auto";
+        elements.forEach((el, idx) => {
+          const rawToken = typeof el.element_token === "string" ? el.element_token : "";
+          const token = rawToken || `element_${idx}`;
+          const role = String(el.role || "unknown");
+          const label = String(el.label || "");
+          const value = el.value == null ? "" : String(el.value);
+          const actions = Array.isArray(el.actions) ? el.actions.map(String) : [];
+          const card = document.createElement("div");
+          card.style.cssText = "padding:10px;margin:6px 0;background:rgba(255,255,255,0.03);border:1px solid rgba(0,212,255,0.15);border-radius:8px;transition:0.2s";
+          card.addEventListener("mouseenter", () => { card.style.borderColor = "var(--accent)"; });
+          card.addEventListener("mouseleave", () => { card.style.borderColor = "rgba(0,212,255,0.15)"; });
+
+          const heading = document.createElement("strong");
+          heading.style.color = "var(--accent)";
+          heading.textContent = `[${role.toUpperCase()}] ${token}`;
+          card.append(heading);
+          if (label) {
+            const labelNode = document.createElement("div");
+            labelNode.textContent = `📌 ${label}`;
+            card.append(labelNode);
+          }
+          if (value) {
+            const valueNode = document.createElement("div");
+            valueNode.style.color = "var(--accent2)";
+            valueNode.textContent = `💬 Value: ${value.slice(0, 100)}${value.length > 100 ? "..." : ""}`;
+            card.append(valueNode);
+          }
+
+          if (rawToken) {
+            const controls = document.createElement("div");
+            controls.style.cssText = "display:flex;gap:6px;flex-wrap:wrap;margin-top:8px";
+            const addActionButton = (text, handler) => {
+              const button = document.createElement("button");
+              button.className = "btn";
+              button.type = "button";
+              button.textContent = text;
+              button.addEventListener("click", handler);
+              controls.append(button);
+            };
+            addActionButton("🖱️ Click", () => cuClickByToken(pid, windowId, rawToken));
+            addActionButton("⌨️ Type", () => cuTypeByToken(pid, windowId, rawToken));
+            actions.forEach(action => addActionButton(action, () => cuSecondaryAction(pid, windowId, rawToken, action)));
+            card.append(controls);
+          }
+          elementList.append(card);
+        });
+
+        container.replaceChildren(sidebar, elementList);
+      }
+
+      async function runCUListApps() {
+        const panel = document.getElementById("outputPanel");
+        const content = document.getElementById("outputContent");
+        panel.style.display = "block";
+        content.textContent = "⏳ Listando aplicativos...";
+
+        try {
+          const res = await fetch(`${CU_API}/apps?refresh=true`, { headers: PRIVILEGED_HEADERS });
+          const apps = await res.json();
+
+          if (!res.ok) throw new Error(apps.error || "Falha ao listar apps");
+
+          let out = `📋 APLICATIVOS DISPONÍVEIS (${apps.length})\n\n`;
+          apps.forEach((app, i) => {
+            out += `${i + 1}. ${app.name || "Sem nome"} (PID: ${app.pid})\n`;
+            out += `   Bundle: ${app.bundle_id || "N/A"}\n`;
+            out += `   Running: ${app.running ? "✅ Sim" : "❌ Não"}\n`;
+            if (app.launch_path) out += `   Path: ${app.launch_path}\n`;
+            out += `\n`;
+          });
+
+          content.textContent = out;
+          addOutputEntry("[CU] List Apps", out, true);
+          showToast("✅ Apps listados", "var(--accent2)");
+        } catch (err) {
+          content.textContent = "Erro: " + err.message;
+          addOutputEntry("[CU] List Apps", "Erro: " + err.message, false);
+          showToast("❌ Falha ao listar apps", "#f85149");
+        }
+      }
+
+      async function runCUListWindows() {
+        const pid = prompt("Informe o PID do aplicativo:");
+        if (!pid) return;
+
+        const panel = document.getElementById("outputPanel");
+        const content = document.getElementById("outputContent");
+        panel.style.display = "block";
+        content.textContent = "⏳ Listando janelas...";
+
+        try {
+          const res = await fetch(`${CU_API}/windows`, {
+            method: "POST",
+            headers: PRIVILEGED_HEADERS,
+            body: JSON.stringify({ pid: parseInt(pid) })
+          });
+          const windows = await res.json();
+
+          if (!res.ok) throw new Error(windows.error || "Falha ao listar janelas");
+
+          let out = `🪟 JANELAS (PID: ${pid})\n\n`;
+          windows.forEach((win, i) => {
+            out += `${i + 1}. Window ID: ${win.window_id}\n`;
+            out += `   Título: ${win.title || "Sem título"}\n`;
+            out += `   Na tela: ${win.is_on_screen ? "✅ Sim" : "❌ Não"}\n`;
+            out += `   Espaço atual: ${win.on_current_space ? "✅ Sim" : "❌ Não"}\n\n`;
+          });
+
+          cuCurrentPid = parseInt(pid);
+          if (windows.length > 0) {
+            cuCurrentWindowId = windows[0].window_id;
+            out += `\n💡 Dica: Use "Observar Janela" para ver elementos interativos`;
+          }
+
+          content.textContent = out;
+          addOutputEntry(`[CU] List Windows (PID: ${pid})`, out, true);
+          showToast("✅ Janelas listadas", "var(--accent2)");
+        } catch (err) {
+          content.textContent = "Erro: " + err.message;
+          addOutputEntry(`[CU] List Windows (PID: ${pid})`, "Erro: " + err.message, false);
+          showToast("❌ Falha ao listar janelas", "#f85149");
+        }
+      }
+
+      async function runCUObserve() {
+        const pid = prompt("Informe o PID do aplicativo:");
+        if (!pid) return;
+
+        const windowId = prompt("Informe o Window ID:");
+        if (!windowId) return;
+
+        showObserveModal();
+
+        try {
+          const res = await fetch(`${CU_API}/observe`, {
+            method: "POST",
+            headers: PRIVILEGED_HEADERS,
+            body: JSON.stringify({
+              pid: parseInt(pid),
+              windowId: parseInt(windowId),
+              includeScreenshot: false,
+              disableDiff: true
+            })
+          });
+          const state = await res.json();
+
+          if (!res.ok) throw new Error(state.error || "Falha ao observar janela");
+
+          cuCurrentPid = parseInt(pid);
+          cuCurrentWindowId = state.windowId;
+
+          document.getElementById("cuObserveTitle").textContent = `👁️ ${state.text?.substring(0, 100) || "Janela observada"}...`;
+          renderElementTree(state.elements, cuCurrentPid, cuCurrentWindowId);
+
+          showToast("✅ Janela observada", "var(--accent2)");
+        } catch (err) {
+          const tree = document.getElementById("cuObserveTree");
+          tree.style.color = "var(--danger)";
+          tree.textContent = `Erro: ${err.message}`;
+          showToast("❌ Falha ao observar", "#f85149");
+        }
+      }
+
+      async function cuClickByToken(pid, windowId, elementToken) {
+        try {
+          const res = await fetch(`${CU_API}/click`, {
+            method: "POST",
+            headers: PRIVILEGED_HEADERS,
+            body: JSON.stringify({ pid: parseInt(pid), windowId: parseInt(windowId), elementToken })
+          });
+          const result = await res.json();
+
+          if (!res.ok) throw new Error(result.error || "Falha ao clicar");
+
+          showToast("✅ Clique executado", "var(--accent2)");
+          closeObserveModal();
+        } catch (err) {
+          showToast("❌ Falha no clique: " + err.message, "#f85149");
+        }
+      }
+
+      async function cuTypeByToken(pid, windowId, elementToken) {
+        const text = prompt("Digite o texto a ser inserido:");
+        if (!text) return;
+
+        try {
+          const res = await fetch(`${CU_API}/type`, {
+            method: "POST",
+            headers: PRIVILEGED_HEADERS,
+            body: JSON.stringify({ pid: parseInt(pid), windowId: parseInt(windowId), elementToken, text })
+          });
+          const result = await res.json();
+
+          if (!res.ok) throw new Error(result.error || "Falha ao digitar");
+
+          showToast("✅ Texto digitado", "var(--accent2)");
+          closeObserveModal();
+        } catch (err) {
+          showToast("❌ Falha ao digitar: " + err.message, "#f85149");
+        }
+      }
+
+      async function cuSecondaryAction(pid, windowId, elementToken, action) {
+        try {
+          const res = await fetch(`${CU_API}/secondary-action`, {
+            method: "POST",
+            headers: PRIVILEGED_HEADERS,
+            body: JSON.stringify({ pid: parseInt(pid), windowId: parseInt(windowId), elementToken, action })
+          });
+          const result = await res.json();
+
+          if (!res.ok) throw new Error(result.error || "Falha na ação secundária");
+
+          showToast(`✅ Ação "${action}" executada`, "var(--accent2)");
+          closeObserveModal();
+        } catch (err) {
+          showToast("❌ Falha na ação: " + err.message, "#f85149");
+        }
+      }
+
+      async function requestComputerUse(path, options = {}) {
+        const res = await fetch(`${CU_API}${path}`, { headers: PRIVILEGED_HEADERS, ...options });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Falha no Computer Use");
+        return data;
+      }
+
+      // Handler unificado para comandos Computer Use
+      async function handleCUCommand(cmd) {
+        try {
+          switch(cmd) {
+            case "__CU_LIST_APPS__": return await runCUListApps();
+            case "__CU_LIST_WINDOWS__": return await runCUListWindows();
+            case "__CU_OBSERVE__": return await runCUObserve();
+            case "__CU_CLICK__": {
+              const pid = prompt("PID:");
+              const windowId = prompt("Window ID:");
+              const x = prompt("X:");
+              const y = prompt("Y:");
+              if (pid && windowId && x !== null && y !== null) {
+                await requestComputerUse("/click", {
+                  method: "POST",
+                  body: JSON.stringify({ pid: parseInt(pid), windowId: parseInt(windowId), x: Number(x), y: Number(y) })
+                });
+              }
+              break;
+            }
+            case "__CU_TYPE__": {
+              const pid = prompt("PID:");
+              const windowId = prompt("Window ID:");
+              const text = prompt("Texto:");
+              if (pid && windowId && text !== null) {
+                await requestComputerUse("/type", { method: "POST", body: JSON.stringify({ pid: parseInt(pid), windowId: parseInt(windowId), text }) });
+              }
+              break;
+            }
+            case "__CU_PRESS_KEY__": {
+              const pid = prompt("PID:");
+              const windowId = prompt("Window ID:");
+              const key = prompt("Tecla (ex: Enter, Tab, Escape):");
+              if (pid && windowId && key) {
+                await requestComputerUse("/press-key", { method: "POST", body: JSON.stringify({ pid: parseInt(pid), windowId: parseInt(windowId), key }) });
+              }
+              break;
+            }
+            case "__CU_SCROLL__": {
+              const pid = prompt("PID:");
+              const elementToken = prompt("Element Token:");
+              const direction = prompt("Direção (up/down/left/right):");
+              if (pid && elementToken && direction) {
+                await requestComputerUse("/scroll", { method: "POST", body: JSON.stringify({ pid: parseInt(pid), elementToken, direction }) });
+              }
+              break;
+            }
+            case "__CU_SET_VALUE__": {
+              const pid = prompt("PID:");
+              const elementToken = prompt("Element Token:");
+              const value = prompt("Valor:");
+              if (pid && elementToken && value !== null) {
+                await requestComputerUse("/set-value", { method: "POST", body: JSON.stringify({ pid: parseInt(pid), elementToken, value }) });
+              }
+              break;
+            }
+            case "__CU_SECONDARY_ACTION__": {
+              const pid = prompt("PID:");
+              const elementToken = prompt("Element Token:");
+              const action = prompt("Ação (ex: Show Menu, Expand):");
+              if (pid && elementToken && action) {
+                await requestComputerUse("/secondary-action", { method: "POST", body: JSON.stringify({ pid: parseInt(pid), elementToken, action }) });
+              }
+              break;
+            }
+            case "__CU_HOTKEY__": {
+              const pid = prompt("PID:");
+              const windowId = prompt("Window ID:");
+              const keys = prompt("Teclas (separadas por vírgula, ex: Ctrl,C):");
+              if (pid && windowId && keys) {
+                await requestComputerUse("/hotkey", {
+                  method: "POST",
+                  body: JSON.stringify({ pid: parseInt(pid), windowId: parseInt(windowId), keys: keys.split(",").map(key => key.trim()).filter(Boolean) })
+                });
+              }
+              break;
+            }
+            case "__CU_CLOSE__":
+              await requestComputerUse("/close", { method: "POST" });
+              showToast("🔒 Computer Use fechado", "#00d4ff");
+              break;
+            case "__CU_STATUS__": {
+              const status = await requestComputerUse("/status");
+              let out = `📊 STATUS DO COMPUTER USE\n\n`;
+              out += `Conectado: ${status.connected ? "✅ Sim" : "❌ Não"}\n`;
+              out += `Apps em cache: ${status.appsCount || 0}\n`;
+              out += `Último erro: ${status.error || "Nenhum"}\n`;
+              document.getElementById("outputContent").textContent = out;
+              document.getElementById("outputPanel").style.display = "block";
+              break;
+            }
+            default:
+              console.warn("Comando Computer Use desconhecido:", cmd);
+          }
+        } catch (err) {
+          showToast("❌ Falha no Computer Use: " + err.message, "#f85149");
+        }
+      }
+
+      async function atualizarBotoesAgentes() {
+        try {
+          const res = await fetch(API + "/cli-agents", { headers: PRIVILEGED_HEADERS, signal: AbortSignal.timeout(8000) });
+          if (!res.ok) return;
+          const data = await res.json();
+          const byId = new Map((data.agents || []).map((item) => [item.id, item]));
+          document.querySelectorAll("button[data-agent]").forEach((btn) => {
+            const info = byId.get(btn.dataset.agent);
+            if (!info || info.instalado) return;
+            btn.dataset.ausente = "1";
+            btn.dataset.hint = info.instalar || "";
+            btn.textContent = (info.nome || btn.dataset.agent) + " — não instalado";
+            btn.title = info.instalar ? "Não instalado. Instale em " + info.instalar : "Não instalado neste PC.";
+          });
+        } catch { /* sem pwsh o menu continua abrindo pelo botão Agentes CLI */ }
+      }
+      async function openPS() {
+        await openAgent("pwsh");
+      }
+      async function openAgent(agent) {
+        if (serverOnline === false) { showToast("ℹ️ Execute o Launcher como Administrador primeiro.", "#00d4ff"); checkServer(); return; }
+        const btn = document.querySelector('button[data-agent="' + agent + '"]');
+        if (btn && btn.dataset.ausente === "1") {
+          const dica = btn.dataset.hint ? " Instale em " + btn.dataset.hint : "";
+          showToast(btn.textContent + "." + dica, "#f0a800");
+          return;
+        }
+        const label = agent === "pwsh" ? "PowerShell" : agent;
+        showToast("⚡ Abrindo " + label + "...", "#00d4ff");
+        try {
+          const res = await fetch(API + "/open-terminal", {
+            method: "POST",
+            headers: { ...PRIVILEGED_HEADERS, "Content-Type": "application/json" },
+            body: JSON.stringify({ agent }),
+            signal: AbortSignal.timeout(10000),
+          });
+          const data = await res.json();
+          if (res.ok === false || data.success !== true) throw new Error(data.output || "Falha ao abrir o terminal.");
+          showToast("✅ Terminal " + label + " aberto.", "var(--accent2)");
+        } catch (err) { showToast("❌ " + err.message, "#f85149"); }
+      }
+      // ===== MENU DE AGENTES CLI =====
+      // Lista vem de GET /cli-agents (scripts/cli-agents.ps1 -Action status-json).
+      // Instalado: botão Abrir. Ausente: link oficial de instalação (o Mestre nunca instala sozinho).
+      async function openCliAgentsMenu(refresh) {
+        if (serverOnline === false) { showToast("ℹ️ Inicie o Launcher primeiro.", "#00d4ff"); checkServer(); return; }
+        let box = document.getElementById("cliAgentsModal");
+        if (!box) {
+          box = document.createElement("div");
+          box.id = "cliAgentsModal";
+          box.setAttribute("role", "dialog");
+          box.setAttribute("aria-label", "Agentes CLI");
+          box.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:9999;display:flex;align-items:center;justify-content:center";
+          box.addEventListener("click", (e) => { if (e.target === box) box.remove(); });
+          document.body.appendChild(box);
+        }
+        box.innerHTML = '<div style="background:var(--card,#161b22);color:var(--text,#e6edf3);border:1px solid #30363d;border-radius:12px;padding:18px;width:min(760px,94vw);max-height:84vh;overflow:auto"><h2 style="margin:0 0 10px">🧰 Agentes CLI</h2><p>Consultando o PC…</p></div>';
+        try {
+          const res = await fetch(API + "/cli-agents" + (refresh ? "?refresh=1" : ""), { headers: PRIVILEGED_HEADERS, signal: AbortSignal.timeout(40000) });
+          const data = await res.json();
+          if (!res.ok || !data.success) throw new Error(data.output || "Falha ao listar os agentes CLI.");
+          const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+          const linhas = data.agents.map((a) => {
+            const acao = a.instalado
+              ? '<button class="btn-open-ps" data-agent="' + esc(a.id) + '">Abrir</button>'
+              : (a.instalar ? '<a href="' + esc(a.instalar) + '" target="_blank" rel="noopener noreferrer">Como instalar ↗</a>' : "—");
+            return '<tr><td style="padding:6px 8px"><b>' + esc(a.nome) + '</b></td><td style="padding:6px 8px">' +
+              (a.instalado ? "✅ " + esc(a.versao || "instalado") : "⚪ não instalado") +
+              '</td><td style="padding:6px 8px"><code>' + esc(a.comando) + '</code></td><td style="padding:6px 8px">' + acao + "</td></tr>";
+          }).join("");
+          const instalados = data.agents.filter((a) => a.instalado).length;
+          box.firstChild.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2 style="margin:0">🧰 Agentes CLI</h2><span>' + instalados + " de " + data.agents.length + ' instalados</span><span><button class="btn-open-ps" id="cliAgentsRefresh">↻ Atualizar</button> <button class="btn-open-ps" id="cliAgentsClose">✕</button></span></div>' +
+            '<p style="opacity:.8;margin:8px 0">Abrir usa o terminal na pasta do projeto. Nada é instalado automaticamente.</p>' +
+            '<table style="width:100%;border-collapse:collapse"><thead><tr><th align="left">Agente</th><th align="left">Status</th><th align="left">Comando</th><th align="left"></th></tr></thead><tbody>' + linhas + "</tbody></table>";
+          box.querySelectorAll("button[data-agent]").forEach((b) => b.addEventListener("click", () => openAgent(b.dataset.agent)));
+          box.querySelector("#cliAgentsRefresh").addEventListener("click", () => openCliAgentsMenu(true));
+          box.querySelector("#cliAgentsClose").addEventListener("click", () => box.remove());
+        } catch (err) {
+          box.remove();
+          showToast("❌ " + err.message, "#f85149");
+        }
+      }
+      // ===== LIGA/DESLIGA DO LAUNCHER =====
+      // Um botão só, que troca de papel conforme o estado do servidor.
+      let aguardandoLauncher = false;
+
+      function atualizarBotaoPower() {
+        const b = document.getElementById("btnPower");
+        if (!b || aguardandoLauncher) return;
+        if (serverOnline) {
+          b.textContent = "⏻ Parar";
+          b.className = "btn-open-ps btn-stop";
+          b.title = "Parar o launcher (encerra o servidor local)";
+        } else {
+          b.textContent = "▶ Ativar";
+          b.className = "btn-open-ps btn-start";
+          b.title = "Ativar o launcher";
+        }
+      }
+
+      function togglePower() { return serverOnline ? stopLauncher() : ativarLauncher(); }
+
+      // Uma página web não consegue iniciar um processo local sozinha — sem launcher
+      // no ar não há nada que aceite o pedido. Então "Ativar" entrega o comando pronto
+      // e fica vigiando a porta: assim que o launcher sobe, a interface se recupera
+      // sozinha, sem o usuário precisar recarregar na mão.
+      const COMANDO_ATIVAR = "powershell -ExecutionPolicy Bypass -File .\\start-mestre-v10.ps1";
+
+      async function ativarLauncher() {
+        const b = document.getElementById("btnPower");
+        // Pode ter voltado por fora (atalho, terminal) desde a última verificação.
+        await checkServer();
+        if (serverOnline) { showToast("✅ Launcher já está ativo.", "var(--accent2)"); atualizarBotaoPower(); return; }
+
+        try { await navigator.clipboard.writeText(COMANDO_ATIVAR); } catch { /* sem clipboard, o texto do toast basta */ }
+        showToast("📋 Comando copiado — cole no PowerShell ou use o atalho Mestre do PC.", "#00d4ff");
+
+        aguardandoLauncher = true;
+        if (b) { b.textContent = "⏳ Aguardando..."; b.className = "btn-open-ps btn-start aguardando"; b.title = COMANDO_ATIVAR; }
+
+        // Vigia por 2 minutos; passou disso, devolve o botão ao estado normal.
+        const limite = Date.now() + 120000;
+        const timer = setInterval(async () => {
+          let vivo = false;
+          try {
+            const r = await fetch(API + "/ping", { signal: AbortSignal.timeout(1200), cache: "no-store" });
+            vivo = r.ok;
+          } catch { /* ainda subindo */ }
+
+          if (vivo) {
+            clearInterval(timer);
+            aguardandoLauncher = false;
+            serverOnline = true;
+            // Devolve o botão ao estado real ANTES de tentar recarregar: se o reload
+            // não acontecer, o botão nao pode continuar preso em "Aguardando".
+            atualizarBotaoPower();
+            showToast("✅ Launcher ativo! Recarregando...", "var(--accent2)");
+            setTimeout(() => location.reload(), 700);
+          } else if (Date.now() > limite) {
+            clearInterval(timer);
+            aguardandoLauncher = false;
+            atualizarBotaoPower();
+            showToast("⏱️ Launcher não subiu. Rode o atalho Mestre do PC.", "#f0a800");
+          }
+        }, 2000);
+      }
+
+      // Encerra o launcher (POST /shutdown). Operação destrutiva: exige confirmação
+      // explícita e avisa quantos comandos serão interrompidos.
+      async function stopLauncher() {
+        if (serverOnline === false) { showToast("ℹ️ O launcher já está parado.", "#00d4ff"); return; }
+        let aviso = "Parar o Mestre do PC?\n\nA interface deixa de funcionar até você iniciar o launcher de novo.";
+        try {
+          const ping = await fetch(API + "/ping", { signal: AbortSignal.timeout(3000) });
+          const info = await ping.json();
+          if (info.activeJobs > 0) {
+            aviso += `\n\n⚠️ ${info.activeJobs} comando(s) em execução serão interrompidos.`;
+          }
+        } catch { /* segue com o aviso padrão */ }
+        if (!confirm(aviso)) return;
+        showToast("⏻ Encerrando launcher...", "#f85149");
+        try {
+          const res = await fetch(API + "/shutdown", {
+            method: "POST",
+            headers: {
+              "X-Mestre-Client": "v10-web",
+              "Origin": API
+            },
+            signal: AbortSignal.timeout(10000)
+          });
+          const data = await res.json();
+          if (res.ok === false || data.success !== true) throw new Error(data.output || "Falha ao encerrar.");
+          serverOnline = false;
+          atualizarBotaoPower();
+          showToast("✅ " + data.output, "var(--accent2)");
+        } catch (err) {
+          // O processo pode morrer antes de a resposta chegar — confirma pelo /ping.
+          try {
+            await fetch(API + "/ping", { signal: AbortSignal.timeout(2000) });
+            showToast("❌ " + err.message, "#f85149");
+          } catch {
+            serverOnline = false;
+            showToast("✅ Launcher encerrado.", "var(--accent2)");
+          }
+        }
+        if (typeof checkServer === "function") checkServer();
+      }
+
+      function showOutput(text) {
+        const panel = document.getElementById("outputPanel");
+        const content = document.getElementById("outputContent");
+        content.textContent = text || "(sem output)";
+        content.style.color = "#e6edf3";
+        panel.style.display = "block";
+        panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+      // ===== NOVO V11.1: Histórico de Outputs com persistência =====
+      let outputHistory = JSON.parse(localStorage.getItem("mestre_v10_output_history") || "[]");
+      function saveOutputHistory() {
+        try { localStorage.setItem("mestre_v10_output_history", JSON.stringify(outputHistory.slice(-100))); }
+        catch (e) { console.warn("Falha ao salvar histórico de outputs:", e); }
+      }
+      // Resultado real do job (launcher >= 11.2.2): "ok", "com_erros", "aberto_como_admin" ou falha.
+      // Antes só havia success, e um comando que falhava no meio aparecia com ✅.
+      function statusDoJob(data) {
+        if (data && data.resultado === "com_erros") return "aviso";
+        if (data && data.resultado === "aberto_como_admin") return "admin";
+        return data && data.success === true && data.state === "completed" ? "ok" : "erro";
+      }
+      const STATUS_INFO = {
+        ok: { icon: "✅", texto: "Sucesso", cls: "ok" },
+        aviso: { icon: "⚠️", texto: "Concluído com erros", cls: "warn" },
+        admin: { icon: "🛡️", texto: "Aberto na janela de administrador", cls: "admin" },
+        erro: { icon: "❌", texto: "Falha", cls: "err" },
+      };
+      function infoStatus(e) {
+        return STATUS_INFO[e && e.status] || (e && e.success ? STATUS_INFO.ok : STATUS_INFO.erro);
+      }
+      function toastDoStatus(status) {
+        if (status === "ok") return ["✅ Comando concluído", "var(--accent2)"];
+        if (status === "aviso") return ["⚠️ Concluído com erros: veja a saída", "#f0a800"];
+        if (status === "admin") return ["🛡️ Aberto na janela de administrador", "#58a6ff"];
+        return ["❌ Comando falhou", "#f85149"];
+      }
+      function addOutputEntry(cmd, output, success, status) {
+        const entry = { id: Date.now() + Math.floor(Math.random() * 1000), cmd: cmd || "", output: output || "", success: success === true, status: status || (success === true ? "ok" : "erro"), date: new Date().toISOString() };
+        outputHistory.push(entry);
+        saveOutputHistory();
+        renderOutputHistory();
+        return entry;
+      }
+      function renderOutputStats() {
+        const bar = document.getElementById("outputStats");
+        if (!bar) return;
+        if (!outputHistory.length) { bar.innerHTML = ""; return; }
+        const okCount = outputHistory.filter(e => infoStatus(e).cls === "ok").length;
+        const warnCount = outputHistory.filter(e => infoStatus(e).cls === "warn").length;
+        const errCount = outputHistory.filter(e => infoStatus(e).cls === "err").length;
+        bar.innerHTML = `
+          <span class="output-stat-pill total">📋 ${outputHistory.length} comando${outputHistory.length === 1 ? "" : "s"}</span>
+          <span class="output-stat-pill ok">✅ ${okCount} sucesso${okCount === 1 ? "" : "s"}</span>
+          ${warnCount ? `<span class="output-stat-pill warn">⚠️ ${warnCount} com erros</span>` : ""}
+          <span class="output-stat-pill err">❌ ${errCount} falha${errCount === 1 ? "" : "s"}</span>
+        `;
+      }
+      function renderOutputHistory() {
+        const container = document.getElementById("outputHistory");
+        if (!container) return;
+        renderOutputStats();
+        if (!outputHistory.length) { container.innerHTML = `<div class="output-empty">Nenhum comando executado ainda.</div>`; return; }
+        container.innerHTML = outputHistory.slice().reverse().map(e => {
+          const st = infoStatus(e);
+          const icon = st.icon;
+          const dateStr = new Date(e.date).toLocaleString("pt-BR");
+          const shortCmd = e.cmd.length > 90 ? e.cmd.slice(0, 90) + "…" : e.cmd;
+          return `<div class="output-entry ${st.cls}" title="${st.texto}">
+            <div class="output-entry-head">
+              <span class="output-entry-title">${icon} ${escapeHtml(shortCmd)}</span>
+              <span class="output-entry-date">${dateStr}</span>
+            </div>
+            <pre class="output-entry-body">${escapeHtml(e.output) || "(sem output)"}</pre>
+            <div class="output-entry-actions">
+              <button onclick="copyOutputEntry(${e.id})" title="Copiar output">📋 Copiar</button>
+              <button class="btn-ia" onclick="sendOutputToIA(${e.id})" title="Anexar output ao chat da IA">🤖 Enviar p/ IA</button>
+              <button class="btn-mem" onclick="saveOutputAsMemory(${e.id})" title="Salvar output como memória permanente da IA">🧠 Memória</button>
+            </div>
+          </div>`;
+        }).join("");
+      }
+      function copyOutputEntry(id) {
+        const entry = outputHistory.find(e => e.id === id);
+        if (!entry) return;
+        navigator.clipboard.writeText(entry.output || "").then(() => showToast("📋 Output copiado!"));
+      }
+      function clearOutputHistory() {
+        if (!outputHistory.length) { showToast("⚠️ Histórico de outputs já está vazio", "#f0a800"); return; }
+        if (!confirm("Limpar todo o histórico de outputs?")) return;
+        outputHistory = [];
+        saveOutputHistory();
+        renderOutputHistory();
+        showToast("🗑️ Histórico de outputs limpo");
+      }
+      // ===== NOVO V11.1: Integração Output ↔ Chat IA =====
+      function sendOutputToIA(id) {
+        const entry = outputHistory.find(e => e.id === id);
+        if (!entry) return;
+        const text = `Output do comando executado em ${new Date(entry.date).toLocaleString("pt-BR")}:\n\n${entry.cmd}\n\nResultado (${infoStatus(entry).texto}):\n${entry.output || "(sem output)"}`;
+        mestreChat.lastTerminalOutput = text;
+        mestreChat.attachContext("terminal");
+        mestreChat.open();
+        showToast("🤖 Output anexado ao chat IA", "#00d4ff");
+      }
+      async function saveOutputAsMemory(id) {
+        const entry = outputHistory.find(e => e.id === id);
+        if (!entry) return;
+        const title = `Output: ${entry.cmd.slice(0, 50)}`;
+        const content = `Comando executado em ${new Date(entry.date).toLocaleString("pt-BR")}:\n\n${entry.cmd}\n\nResultado (${infoStatus(entry).texto}):\n${entry.output || "(sem output)"}`;
+        await mestreChat.addMemory(title, content);
+        showToast("🧠 Output salvo como memória da IA", "#a200ff");
+      }
+      // ===== NOVO V11.1: Download de relatório do Output =====
+      // ===== Exportação de relatório em múltiplos formatos =====
+      function toggleExportMenu(ev) {
+        ev?.stopPropagation();
+        const menu = document.getElementById("outputExportMenu");
+        if (!menu) return;
+        if (!outputHistory.length) { showToast("⚠️ Nenhum output para exportar", "#f0a800"); return; }
+        menu.classList.toggle("open");
+      }
+      document.addEventListener("click", (ev) => {
+        const menu = document.getElementById("outputExportMenu");
+        if (menu && menu.classList.contains("open") && !ev.target.closest(".output-export-wrap")) {
+          menu.classList.remove("open");
+        }
+      });
+      function _reportTimestamp() {
+        const d = new Date();
+        const pad = (n) => String(n).padStart(2, "0");
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}-${pad(d.getHours())}-${pad(d.getMinutes())}`;
+      }
+      function _downloadBlob(content, mimeType, filename) {
+        const blob = new Blob([content], { type: mimeType });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = filename;
+        a.click();
+        URL.revokeObjectURL(a.href);
+      }
+      function exportOutputReport(format) {
+        document.getElementById("outputExportMenu")?.classList.remove("open");
+        if (!outputHistory.length) { showToast("⚠️ Nenhum output para exportar", "#f0a800"); return; }
+        const stamp = _reportTimestamp();
+        const okCount = outputHistory.filter(e => e.success).length;
+        const meta = {
+          data: new Date().toLocaleString("pt-BR"),
+          computador: location.hostname || "local",
+          total: outputHistory.length,
+          sucessos: okCount,
+          falhas: outputHistory.length - okCount,
+        };
+        if (format === "md") {
+          let md = `# 📋 Relatório de Comandos — Mestre do PC V11\n\n`;
+          md += `**Data:** ${meta.data}\n**Computador:** ${meta.computador}\n`;
+          md += `**Total de comandos:** ${meta.total}\n**Sucessos:** ${meta.sucessos} | **Falhas:** ${meta.falhas}\n\n---\n\n`;
+          outputHistory.forEach((e, i) => {
+            md += `## ${i + 1}. ${infoStatus(e).icon} Comando\n\n**Data:** ${new Date(e.date).toLocaleString("pt-BR")}\n\n`;
+            md += `\`\`\`powershell\n${e.cmd}\n\`\`\`\n\n**Output:**\n\n\`\`\`\n${e.output || "(sem output)"}\n\`\`\`\n\n---\n\n`;
+          });
+          _downloadBlob(md, "text/markdown", `mestre-output-${stamp}.md`);
+        } else if (format === "txt") {
+          let txt = `RELATÓRIO DE COMANDOS — MESTRE DO PC V11\n${"=".repeat(48)}\n`;
+          txt += `Data: ${meta.data}\nComputador: ${meta.computador}\n`;
+          txt += `Total: ${meta.total} | Sucessos: ${meta.sucessos} | Falhas: ${meta.falhas}\n${"=".repeat(48)}\n\n`;
+          outputHistory.forEach((e, i) => {
+            txt += `[${i + 1}] ${infoStatus(e).texto.toUpperCase()} — ${new Date(e.date).toLocaleString("pt-BR")}\n`;
+            txt += `Comando: ${e.cmd}\n\nOutput:\n${e.output || "(sem output)"}\n\n${"-".repeat(48)}\n\n`;
+          });
+          _downloadBlob(txt, "text/plain;charset=utf-8", `mestre-output-${stamp}.txt`);
+        } else if (format === "csv") {
+          const escCsv = (v) => `"${String(v ?? "").replace(/"/g, '""').replace(/\r?\n/g, " ")}"`;
+          let csv = "Numero;Status;Data;Comando;Output\n";
+          outputHistory.forEach((e, i) => {
+            csv += [i + 1, infoStatus(e).texto, new Date(e.date).toLocaleString("pt-BR"), escCsv(e.cmd), escCsv(e.output)].join(";") + "\n";
+          });
+          _downloadBlob("﻿" + csv, "text/csv;charset=utf-8", `mestre-output-${stamp}.csv`);
+        } else if (format === "excel") {
+          // Excel abre XML SpreadsheetML normalmente com extensão .xls, sem precisar de biblioteca.
+          const escXml = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+          let rows = `<Row ss:StyleID="header"><Cell><Data ss:Type="String">#</Data></Cell><Cell><Data ss:Type="String">Status</Data></Cell><Cell><Data ss:Type="String">Data</Data></Cell><Cell><Data ss:Type="String">Comando</Data></Cell><Cell><Data ss:Type="String">Output</Data></Cell></Row>`;
+          outputHistory.forEach((e, i) => {
+            rows += `<Row><Cell><Data ss:Type="Number">${i + 1}</Data></Cell><Cell><Data ss:Type="String">${infoStatus(e).texto}</Data></Cell><Cell><Data ss:Type="String">${escXml(new Date(e.date).toLocaleString("pt-BR"))}</Data></Cell><Cell><Data ss:Type="String">${escXml(e.cmd)}</Data></Cell><Cell><Data ss:Type="String">${escXml(e.output).slice(0, 32000)}</Data></Cell></Row>`;
+          });
+          const xml = `<?xml version="1.0" encoding="UTF-8"?><?mso-application progid="Excel.Sheet"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"><Styles><Style ss:ID="header"><Font ss:Bold="1" ss:Color="#FFFFFF"/><Interior ss:Color="#4472C4" ss:Pattern="Solid"/></Style></Styles><Worksheet ss:Name="Output Mestre do PC"><Table><Column ss:Width="30"/><Column ss:Width="70"/><Column ss:Width="120"/><Column ss:Width="260"/><Column ss:Width="400"/>${rows}</Table></Worksheet></Workbook>`;
+          _downloadBlob(xml, "application/vnd.ms-excel", `mestre-output-${stamp}.xls`);
+        } else if (format === "word") {
+          // Truque compatível: Word abre HTML normalmente quando salvo com extensão .doc.
+          const escHtml = (v) => escapeHtml(v ?? "");
+          let body = `<h1 style="color:#00758f">Relatório de Comandos — Mestre do PC V11</h1>`;
+          body += `<p><b>Data:</b> ${meta.data}<br/><b>Computador:</b> ${meta.computador}<br/><b>Total:</b> ${meta.total} | <b>Sucessos:</b> ${meta.sucessos} | <b>Falhas:</b> ${meta.falhas}</p><hr/>`;
+          outputHistory.forEach((e, i) => {
+            body += `<h3>${i + 1}. ${infoStatus(e).icon} Comando — ${new Date(e.date).toLocaleString("pt-BR")}</h3>`;
+            body += `<pre style="background:#f4f4f4;padding:8px;border-radius:4px;font-family:Consolas,monospace">${escHtml(e.cmd)}</pre>`;
+            body += `<p><b>Output:</b></p><pre style="background:#f9f9f9;padding:8px;border-radius:4px;font-family:Consolas,monospace;white-space:pre-wrap">${escHtml(e.output) || "(sem output)"}</pre><hr/>`;
+          });
+          const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>Relatório Mestre do PC</title></head><body style="font-family:Calibri,Arial,sans-serif">${body}</body></html>`;
+          _downloadBlob(html, "application/msword", `mestre-output-${stamp}.doc`);
+        } else if (format === "pdf") {
+          // Sem biblioteca de geração de PDF no bundle: abre uma janela de impressão
+          // já formatada — o usuário escolhe "Salvar como PDF" no diálogo do navegador.
+          const escHtml = (v) => escapeHtml(v ?? "");
+          let body = `<h1>📋 Relatório de Comandos — Mestre do PC V11</h1>`;
+          body += `<p><b>Data:</b> ${meta.data} &nbsp; <b>Computador:</b> ${meta.computador}</p>`;
+          body += `<p><b>Total:</b> ${meta.total} &nbsp; <b>Sucessos:</b> ${meta.sucessos} &nbsp; <b>Falhas:</b> ${meta.falhas}</p><hr/>`;
+          outputHistory.forEach((e, i) => {
+            body += `<div style="page-break-inside:avoid;margin-bottom:14px">`;
+            body += `<h3>${i + 1}. ${infoStatus(e).icon} — ${new Date(e.date).toLocaleString("pt-BR")}</h3>`;
+            body += `<pre style="background:#f4f4f4;padding:8px;border-radius:4px;font-family:Consolas,monospace;white-space:pre-wrap">${escHtml(e.cmd)}</pre>`;
+            body += `<pre style="background:#f9f9f9;padding:8px;border-radius:4px;font-family:Consolas,monospace;white-space:pre-wrap">${escHtml(e.output) || "(sem output)"}</pre></div>`;
+          });
+          const win = window.open("", "_blank", "width=900,height=700");
+          if (!win) { showToast("⚠️ O navegador bloqueou a janela de impressão. Permita pop-ups.", "#f0a800"); return; }
+          win.document.write(`<html><head><meta charset="utf-8"><title>Relatório Mestre do PC</title><style>body{font-family:Arial,sans-serif;color:#111;padding:20px}h1{color:#0077aa}/* ── Menu compacto + abertura responsiva (v11.1) ── */
+.category { margin-bottom: 10px; contain: layout paint; }
+.category-header { padding-top: 10px !important; padding-bottom: 10px !important; }
+.category-content { padding: 10px; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
+.category:not(.active) .category-content { content-visibility: hidden; }
+.category.active .category-content { animation: catOpen .14s ease-out; }
+@keyframes catOpen { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+.cmd-card { padding: 10px 12px; transition: border-color .15s, box-shadow .15s; }
+.cmd-card:hover { transform: none; }
+.cmd-card h4 { font-size: .86rem; margin-bottom: 5px; line-height: 1.25; }
+.cmd-card code { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: .72rem; padding: 6px 8px; margin-bottom: 6px; word-break: break-all; }
+.cmd-card:hover code, .cmd-card:focus-within code { -webkit-line-clamp: 6; }
+.cmd-card .btn-row { gap: 4px; flex-wrap: wrap; }
+.cmd-card .btn-row .btn { padding: 4px 8px; font-size: .72rem; }
+.subcategory-header { grid-column: 1 / -1; margin: 4px 0 0; padding: 4px 2px; font-size: .78rem; }
+@media (max-width: 640px) { .category-content { grid-template-columns: 1fr; padding: 8px; } .cmd-card .btn-row .btn { flex: 1 1 45%; } }
+@media (prefers-reduced-motion: reduce) { .category.active .category-content { animation: none; } }
+</style></head><body>${body}</body></html>`);
+          win.document.close();
+          win.focus();
+          setTimeout(() => win.print(), 300);
+        }
+        showToast("📥 Relatório exportado", "var(--accent2)");
+      }
+      function escapeHtml(str) {
+        if (str == null) return "";
+        return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+      }
+      // ===== Busca em tempo real (padrão V7) =====
+      document.getElementById("searchInput").addEventListener("input", function () {
+        const term = this.value.toLowerCase();
+        // Busca procura em todas as abas; ao limpar, volta para a aba de antes.
+        if (term) entrarNaBusca(); else sairDaBusca();
+        document.querySelectorAll(".cmd-card").forEach((card) => { card.style.display = card.textContent.toLowerCase().includes(term) ? "" : "none"; });
+        document.querySelectorAll(".category").forEach((cat) => {
+          const visible = [...cat.querySelectorAll(".cmd-card")].some((c) => c.style.display !== "none");
+          cat.style.display = visible ? "" : "none";
+          if (term && visible) cat.classList.add("active");
+        });
+      });
+      // ===== Highlight de navegação por scroll (padrão V7) =====
+      let categoryObserver = null;
+      function bindCategoryObserver() {
+        if (!categoryObserver) {
+          categoryObserver = new IntersectionObserver((entries) => {
+            entries.forEach((e) => {
+              if (!e.isIntersecting) return;
+              const id = e.target.id;
+              nav.querySelectorAll(".nav-item").forEach((n) => n.classList.toggle("active", n.dataset.cat === id));
+            });
+          }, { threshold: 0.3 });
+        }
+        document.querySelectorAll(".category").forEach((el) => categoryObserver.observe(el));
+      }
+      // ===== NOVO V10: Atalhos de teclado =====
+      document.addEventListener("keydown", (e) => {
+        if ((e.ctrlKey || e.metaKey) && (e.key === "k" || e.key === "K")) {
+          const alvo = e.target;
+          const editando = alvo && (alvo.tagName === "TEXTAREA" || (alvo.tagName === "INPUT" && alvo.id !== "searchInput"));
+          if (!editando) {
+            e.preventDefault();
+            const busca = document.getElementById("searchInput");
+            busca.focus();
+            busca.select();
+          }
+        }
+        if (e.ctrlKey && e.key === "/") { e.preventDefault(); mestreChat.open(); }
+        if (e.key === "Escape") { mestreChat.close(); closeTerminalModal(); cancelParam(); closeWebModal(); }
+      });
+      // ===== BOOT com polling otimizado =====
+      renderFavorites();
+      renderQueue();
+      renderOutputHistory();
+      refreshAll();
+      loadHomeCatalog();
+
+      // Polling otimizado: ciclo único sequencial, sem sobreposição,
+      // pausa quando a aba está oculta e sobe o intervalo em erro.
+      const POLL_INTERVAL_VISIBLE = 10000;
+      const POLL_INTERVAL_HIDDEN = 30000;
+      const DASH_INTERVAL_VISIBLE = 5000;
+      const DASH_INTERVAL_HIDDEN = 15000;
+      let pollTimer = null;
+      let dashboardTimer = null;
+      let isPolling = false;
+      let isDashboardPolling = false;
+
+      function getPollInterval() {
+        return document.hidden ? POLL_INTERVAL_HIDDEN : POLL_INTERVAL_VISIBLE;
+      }
+
+      function getDashboardInterval() {
+        return document.hidden ? DASH_INTERVAL_HIDDEN : DASH_INTERVAL_VISIBLE;
+      }
+
+      async function runServerPollCycle() {
+        if (isPolling) return;
+        isPolling = true;
+        try { await checkServer(); }
+        catch (e) { console.error("Server poll error:", e); }
+        finally {
+          isPolling = false;
+          pollTimer = setTimeout(runServerPollCycle, getPollInterval());
+        }
+      }
+
+      async function runDashboardCycle() {
+        if (isDashboardPolling) {
+          dashboardTimer = setTimeout(runDashboardCycle, 1000);
+          return;
+        }
+        if (!serverOnline) {
+          dashboardTimer = setTimeout(runDashboardCycle, getDashboardInterval());
+          return;
+        }
+        isDashboardPolling = true;
+        try { await loadDashboard(); }
+        catch (e) { console.error("Dashboard poll error:", e); }
+        finally {
+          isDashboardPolling = false;
+          dashboardTimer = setTimeout(runDashboardCycle, getDashboardInterval());
+        }
+      }
+
+      function resetPollTimer() {
+        if (pollTimer) { clearTimeout(pollTimer); }
+        pollTimer = setTimeout(runServerPollCycle, getPollInterval());
+      }
+
+      function resetDashboardTimer() {
+        if (dashboardTimer) { clearTimeout(dashboardTimer); }
+        dashboardTimer = setTimeout(runDashboardCycle, getDashboardInterval());
+      }
+
+      // Iniciar polling com delay inicial para não bloquear carregamento
+      setTimeout(runServerPollCycle, 3000);
+      setTimeout(runDashboardCycle, 2000);
+
+      // Pausar/reagendar polling conforme visibilidade da aba
+      document.addEventListener("visibilitychange", () => {
+        resetPollTimer();
+        resetDashboardTimer();
+      });
+
+      // ===== ANIMAÇÕES: Partículas decorativas =====
+      function createParticles() {
+        const container = document.body;
+        for (let i = 0; i < 15; i++) {
+          const particle = document.createElement('div');
+          particle.className = 'particle';
+          particle.style.left = Math.random() * 100 + '%';
+          particle.style.top = Math.random() * 100 + '%';
+          particle.style.animationDelay = Math.random() * 4 + 's';
+          particle.style.animationDuration = (3 + Math.random() * 4) + 's';
+          particle.style.opacity = 0.2 + Math.random() * 0.3;
+          particle.style.width = (2 + Math.random() * 4) + 'px';
+          particle.style.height = particle.style.width;
+          if (Math.random() > 0.5) particle.style.background = 'var(--accent2)';
+          container.appendChild(particle);
+        }
+      }
+      createParticles();
+
+      // ===== ANIMAÇÕES: Scroll Reveal =====
+      const revealObserver = new IntersectionObserver((entries) => {
+        entries.forEach(entry => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('visible');
+          }
+        });
+      }, { threshold: 0.1, rootMargin: '0px 0px -50px 0px' });
+
+      // Observar métricas e categorias
+      document.querySelectorAll('.metric-card, .category, .info-bar, .favorites-bar, .queue-panel').forEach(el => {
+        el.classList.add('reveal');
+        revealObserver.observe(el);
+      });
+
+      // ===== ANIMAÇÕES: Entrada staggered dos cards =====
+      // O stagger é por categoria e com teto: o índice global chegava a 331 cards,
+      // gerando delays de até ~9,9s — a categoria abria e os últimos comandos só
+      // apareciam segundos depois.
+      const STAGGER_STEP = 0.03;
+      const STAGGER_MAX = 0.3;
+      function animateCardsStagger() {
+        document.querySelectorAll('.category-content').forEach((grupo) => {
+          grupo.querySelectorAll('.cmd-card').forEach((card, index) => {
+            card.style.animationDelay = Math.min(index * STAGGER_STEP, STAGGER_MAX) + 's';
+          });
+        });
+      }
+      animateCardsStagger();
+
+      // ===== ANIMAÇÕES: Botões com ripple enhanced =====
+      document.querySelectorAll('.btn').forEach(btn => {
+        btn.addEventListener('mouseenter', () => {
+          btn.style.transform = 'scale(1.05)';
+        });
+        btn.addEventListener('mouseleave', () => {
+          btn.style.transform = 'scale(1)';
+        });
+      });
+
+      // ===== ANIMAÇÕES: Status icons com pulse =====
+      const statusIcons = document.querySelectorAll('#launcherStatusIcon, #mcpStatusIcon, #ollamaStatusIcon');
+      statusIcons.forEach(icon => {
+        icon.classList.add('animate-pulse');
+      });
+
+      // ===== ANIMAÇÕES: Logo hover com glow =====
+      const logo = document.querySelector('.logo-img');
+      if (logo) {
+        logo.addEventListener('mouseenter', () => {
+          logo.style.filter = 'drop-shadow(0 0 20px rgba(0,212,255,0.8))';
+        });
+        logo.addEventListener('mouseleave', () => {
+          logo.style.filter = '';
+        });
+      }
+
+      // ===== ANIMAÇÕES: Search input glow on focus =====
+      const searchInput = document.getElementById('searchInput');
+      if (searchInput) {
+        searchInput.addEventListener('focus', () => {
+          searchInput.style.boxShadow = '0 0 15px rgba(0,212,255,0.3)';
+          searchInput.style.borderColor = 'var(--accent)';
+        });
+        searchInput.addEventListener('blur', () => {
+          searchInput.style.boxShadow = '';
+          searchInput.style.borderColor = '';
+        });
+      }
+
+      // ===== ANIMAÇÕES: Progress bars animadas ao carregar =====
+      function animateProgressBars() {
+        const bars = document.querySelectorAll('.progress-fill');
+        bars.forEach(bar => {
+          bar.classList.add('animate-progress');
+        });
+      }
+      animateProgressBars();
+
+      // ===== ANIMAÇÕES: Dashboard cards com hover effect =====
+      document.querySelectorAll('.metric-card').forEach(card => {
+        card.classList.add('hover-lift');
+      });
+
+      // ===== ANIMAÇÕES: Fav chips com hover =====
+      document.querySelectorAll('.fav-chip').forEach(chip => {
+        chip.classList.add('hover-scale');
+      });
+
+      // ===== ANIMAÇÕES: Nav items com stagger =====
+      document.querySelectorAll('.nav-item').forEach((item, index) => {
+        item.style.opacity = '0';
+        item.style.animation = 'slideInLeft 0.4s ease-out forwards';
+        item.style.animationDelay = (index * 0.05) + 's';
+      });
+
+      // ===== ANIMAÇÕES: Category expand/collapse smooth =====
+      document.querySelectorAll('.category-header').forEach(header => {
+        header.style.transition = 'all 0.3s ease';
+      });
+
+      // ===== ANIMAÇÕES: Metric values com countUp effect =====
+      const metricObserver = new MutationObserver((mutations) => {
+        mutations.forEach(mutation => {
+          if (mutation.type === 'characterData' || mutation.type === 'childList') {
+            const target = mutation.target.parentElement || mutation.target;
+            if (target.classList && target.classList.contains('metric-value')) {
+              target.style.animation = 'none';
+              target.offsetHeight;
+              target.style.animation = 'countUp 0.3s ease-out';
+            }
+          }
+        });
+      });
+
+      document.querySelectorAll('.metric-value').forEach(el => {
+        metricObserver.observe(el, { childList: true, characterData: true, subtree: true });
+      });
+
+      console.log('🎬 Mestre do PC V10 - Animações carregadas!');
+    </script>
+    <!-- Chat IA integrado -->
+    <script>
+      window.mestreChat = {
+        open: () => { window.location.href = "/chat-integrado/chat-integrado.html"; },
+        close: () => {},
+        attachContext: () => {},
+        addMemory: async () => {},
+      };
+    </script>
+    <!-- Módulo de Diagnóstico de Rede (Casa5G Dashboard integrado) -->
+    <script src="rede-dashboard.js" defer></script>
+    <script>
+      // ===== PWA Service Worker + Botão de Instalação Android =====
+      let deferredPwaPrompt = null;
+      const pwaInstallBtn = document.getElementById("pwaInstallBtn");
+
+      window.addEventListener("beforeinstallprompt", (e) => {
+        e.preventDefault();
+        deferredPwaPrompt = e;
+        if (pwaInstallBtn) pwaInstallBtn.style.display = "inline-flex";
+      });
+
+      window.addEventListener("appinstalled", () => {
+        deferredPwaPrompt = null;
+        if (pwaInstallBtn) pwaInstallBtn.style.display = "none";
+        if (typeof showToast === "function") showToast("📲 Mestre do PC V11 instalado com sucesso!");
+      });
+
+      async function installPwaApp() {
+        if (deferredPwaPrompt) {
+          deferredPwaPrompt.prompt();
+          await deferredPwaPrompt.userChoice;
+          deferredPwaPrompt = null;
+          if (pwaInstallBtn) pwaInstallBtn.style.display = "none";
+        } else if (typeof showToast === "function") {
+          showToast("📲 No Android Chrome: toque em ⋮ e escolha 'Instalar aplicativo' ou 'Adicionar à tela inicial'");
+        }
+      }
+
+      if ("serviceWorker" in navigator && window.location.protocol.startsWith("http")) {
+        window.addEventListener("load", () => {
+          navigator.serviceWorker.register("/sw.js").catch((err) => {
+            console.warn("SW registro falhou:", err);
+          });
+        });
+      }
+
+      // Fecha drawer mobile ao selecionar categoria
+      document.addEventListener("click", (e) => {
+        if (e.target.closest(".nav-item") && window.innerWidth <= 768) {
+          document.body.classList.remove("mobile-nav-open");
+        }
+      });
+    </script>
+    <script src="/aprovacoes-ui.js"></script>
+  </body>
+</html>

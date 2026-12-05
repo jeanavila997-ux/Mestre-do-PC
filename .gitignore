@@ -1,0 +1,136 @@
+node_modules/
+!package-lock.json
+# Lockfile do mcp-server é rastreado de propósito: o CI usa `npm ci` e faz
+# cache a partir dele (.github/workflows/ci.yml). npm é o gerenciador oficial
+# do projeto — não commitar pnpm-lock.yaml nem yarn.lock.
+!mcp-server/package-lock.json
+npm-debug.log*
+yarn.lock
+pnpm-lock.yaml
+
+.env
+.env.*
+.env.local
+.env.development
+.env.production
+!.env.example
+.keys/
+
+# Chave privada de assinatura e pacote CRX da extensão (nunca comitar)
+browser-extension.pem
+browser-extension.crx
+
+logs/
+*.log
+*.pid
+*.tmp
+*.bak
+data/
+temp/
+tmp/
+cache/
+.cache/
+*.sqlite
+*.db
+*.sqlite3
+
+.DS_Store
+Thumbs.db
+desktop.ini
+
+.vscode/
+.idea/
+.claude/*
+!.claude/commands/
+.codex/
+.cursor/
+.kimi/
+.kimi-code/
+.kimi-work/
+.continue/
+.cline/
+.console-ninja/
+.playwright-cli/
+.codesight/default.json
+.testsprite/
+.pytest_cache/
+.coverage/
+__pycache__/
+*.pyc
+
+.venv/
+venv/
+ENV/
+env/
+
+.next/
+.nuxt/
+.output/
+out/
+dist/*
+!dist/site/
+dist/site/*.png
+dist/site/*.ico
+!dist/site/*.html
+dist/site/index-antigo-backup.html
+build/
+release/
+src-dist/
+storybook-static/
+
+*.exe
+*.msi
+*.zip
+*.tar.gz
+*.rar
+*.7z
+
+*.iml
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+
+*.njsproj
+*.ntvs*
+*.sw?
+
+.cargo/
+target/
+bin/
+obj/
+
+.husky/_
+.eslintcache
+.prettiercache
+.stylelintcache
+
+# Pastas/artefatos locais pesados de pesquisa e backups
+archive/
+backups/*.zip
+backups/*.tar.gz
+
+# Binário de browser empacotado (Playwright/Puppeteer) usado pelo chat-agent
+# do Notepad++. Baixado localmente por ferramenta, não é código-fonte e
+# excede o limite de tamanho de arquivo do GitHub.
+v10/notepad-plus-plus/chat-agent/profiles/chrome-win/
+
+# Diretório aninhado de trabalho
+Mestre-do-PC-V10/
+# Clone aninhado acidental (idêntico a origin/main; nunca versionar)
+Mestre-do-PC/
+
+# Credenciais e estado local do gateway Android
+mobile/gateway/data/
+
+# Backups locais com data
+*.bak-*
+
+# Configurações locais geradas pelo instalador MCP
+.mcp.local.json
+mcp-clientes.local.json
+docs/mcp-clientes/*.local.json
+
+# sessao local do visual companion
+.superpowers/
+

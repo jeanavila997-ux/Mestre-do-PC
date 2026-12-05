@@ -1,0 +1,46 @@
+{
+    "name": "mcp-server",
+    "version": "11.2.1",
+    "type": "module",
+    "description": "Servidor MCP do Mestre do PC V11 para diagnóstico, manutenção e Ollama local.",
+    "main": "index.js",
+    "homepage": "https://github.com/jeanavila997-ux/Mestre-do-PC-V10#readme",
+    "repository": {
+        "type": "git",
+        "url": "https://github.com/jeanavila997-ux/Mestre-do-PC-V10.git"
+    },
+    "bugs": {
+        "url": "https://github.com/jeanavila997-ux/Mestre-do-PC-V10/issues"
+    },
+    "scripts": {
+        "start": "node index.js",
+        "test": "node --test --test-concurrency=1",
+        "validate": "node validate-mcp.js"
+    },
+    "keywords": [
+        "mcp",
+        "mestre-do-pc",
+        "system-tools",
+        "windows-diagnostics",
+        "ollama"
+    ],
+    "author": "Jean Carlos de Avila",
+    "license": "ISC",
+    "engines": {
+        "node": ">=22.13.0"
+    },
+    "dependencies": {
+        "@modelcontextprotocol/sdk": "^1.30.0",
+        "chrome-devtools-mcp": "^1.12.0",
+        "mysql2": "^3.11.0"
+    },
+    "overrides": {
+        "@hono/node-server": "2.1.6",
+        "body-parser": "2.4.0",
+        "fast-uri": "3.1.9",
+        "hono": "4.13.16",
+        "ip-address": "10.7.6",
+        "path-to-regexp": "8.4.2",
+        "qs": "6.17.1"
+    }
+}

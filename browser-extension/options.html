@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Opções - Mestre do PC</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      background: #0d1117;
+      color: #e6edf3;
+      padding: 24px;
+    }
+    h1 { font-size: 20px; margin-bottom: 8px; }
+    p { color: #8b949e; margin-top: 0; }
+    .form-group { margin-bottom: 18px; }
+    label { display: block; margin-bottom: 6px; font-size: 14px; }
+    input[type="text"], input[type="url"], input[type="password"] {
+      width: 100%;
+      max-width: 420px;
+      padding: 10px 12px;
+      border: 1px solid #30363d;
+      border-radius: 6px;
+      background: #161b22;
+      color: #e6edf3;
+    }
+    input[type="checkbox"] { margin-right: 8px; }
+    .hint { font-size: 12px; color: #8b949e; margin-top: 6px; }
+    button {
+      padding: 10px 20px;
+      border: none;
+      border-radius: 6px;
+      background: linear-gradient(135deg, #a200ff, #00d4ff);
+      color: #fff;
+      cursor: pointer;
+      font-size: 14px;
+    }
+    button:hover { opacity: 0.9; }
+    #status { margin-top: 12px; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <h1>Opções da extensão Mestre do PC</h1>
+  <p>Configure a comunicação segura com o app local.</p>
+
+  <div class="form-group">
+    <label for="launcherUrl">URL do Launcher do Mestre do PC</label>
+    <input type="url" id="launcherUrl" value="http://127.0.0.1:7777" />
+    <div class="hint">Padrão: http://127.0.0.1:7777</div>
+  </div>
+
+  <div class="form-group">
+    <label for="extensionToken">Token de extensão</label>
+    <input type="password" id="extensionToken" autocomplete="off" placeholder="cole o token do painel do launcher" />
+    <div class="hint">O token é gerado automaticamente pelo launcher e pode ser visto/copiado em
+      <b>Painel → Sistema → 🔑 Configurar API</b> (card “Extensão do Navegador”). Também pode ser fixado na variável de ambiente MESTRE_EXTENSION_TOKEN.</div>
+  </div>
+
+  <div class="form-group">
+    <label for="analysisModel">Modelo de IA para análise (Ollama)</label>
+    <div style="display:flex; gap:8px; max-width:420px;">
+      <input type="text" id="analysisModel" list="listaModelos" style="flex:1" placeholder="ex.: qwen2.5-coder:3b-instruct" />
+      <button type="button" id="btnCarregarModelos">🔄 Carregar lista</button>
+    </div>
+    <datalist id="listaModelos"></datalist>
+    <div class="hint">Modelo usado em “Enviar para IA” e “Analisar com IA”. “Carregar lista” pede os modelos do launcher (/ollama/tags) — salve a URL e o token primeiro.</div>
+  </div>
+
+  <div class="form-group">
+    <label><input type="checkbox" id="allowPageAnalysis" aria-describedby="privacyNotice" /> Autorizar envio para IA</label>
+    <p id="privacyNotice">Ao clicar em enviar ou analisar, título, URL e texto selecionado serão enviados ao Mestre do PC neste computador. O app encaminha os dados ao Ollama e, conforme sua configuração, pode usar serviços de IA em nuvem. Não envie senhas ou dados sigilosos. Desmarque para impedir novos envios.</p>
+    <p>Token e configurações ficam neste perfil do navegador, sem sincronização. Armazenamento local não é um cofre criptografado. Para apagar o token, esvazie o campo e salve.</p>
+  </div>
+  <hr style="border-color:#30363d; margin:28px 0" />
+  <h2 style="font-size:16px; margin:0 0 4px">🤖 APIs de IA (LLMs)</h2>
+  <p style="margin-top:0">Adicione APIs compatíveis com OpenAI (OpenAI, Groq, OpenRouter, LM Studio, llama.cpp…).
+    A API selecionada é usada em “Enviar para IA” e “Analisar com IA” da extensão. Para gerenciar as chaves
+    do chat do PC, abra <a id="linkChavesApi" href="#" style="color:#00d4ff">🔑 Configurar API do Mestre</a>.</p>
+  <div class="form-group">
+    <label for="providerAtivo">API usada pela extensão</label>
+    <select id="providerAtivo" style="max-width:420px; padding:10px 12px; border:1px solid #30363d; border-radius:6px; background:#161b22; color:#e6edf3">
+      <option value="">Ollama do launcher local (padrão)</option>
+    </select>
+    <div class="hint">Escolha qual API as funções de IA vão usar. As demais opções ficam salvas.</div>
+  </div>
+  <div id="listaProviders" style="max-width:640px"></div>
+  <div class="form-group" style="border:1px solid #30363d; border-radius:8px; padding:14px; max-width:640px; margin-top:10px">
+    <label for="provNome">Nome da API</label>
+    <input type="text" id="provNome" placeholder="ex.: Groq, OpenRouter, LM Studio local" style="max-width:420px" />
+    <label for="provTipo" style="margin-top:10px">Tipo</label>
+    <select id="provTipo" style="max-width:420px; padding:10px 12px; border:1px solid #30363d; border-radius:6px; background:#161b22; color:#e6edf3">
+      <option value="openai">OpenAI compatível (chat/completions)</option>
+      <option value="ollama">Ollama do launcher local</option>
+    </select>
+    <label for="provBaseUrl" style="margin-top:10px">Base URL</label>
+    <input type="text" id="provBaseUrl" placeholder="ex.: https://api.groq.com/openai/v1" style="max-width:420px" />
+    <label for="provModel" style="margin-top:10px">Modelo</label>
+    <input type="text" id="provModel" placeholder="ex.: llama-3.1-8b-instant" style="max-width:420px" />
+    <label for="provKey" style="margin-top:10px">Chave de API (opcional para APIs locais)</label>
+    <input type="password" id="provKey" autocomplete="off" placeholder="cole a chave de API" style="max-width:420px" />
+    <div class="hint">A chave fica neste perfil do navegador, sem sincronização, e é enviada apenas para a Base URL informada.
+      A permissão do site da API é pedida uma única vez ao testar/usar.</div>
+    <div style="display:flex; gap:8px; margin-top:12px">
+      <button type="button" id="btnSalvarProvider" hidden>💾 Salvar API</button>
+      <button type="button" id="btnAddProvider">➕ Adicionar API</button>
+      <button type="button" id="btnTestarProvider" hidden>🧪 Testar</button>
+      <button type="button" id="btnCancelarProvider" hidden>✕ Cancelar</button>
+    </div>
+    <div id="provStatus" class="hint" style="min-height:18px"></div>
+  </div>
+
+  <button id="save">Salvar</button>
+  <div id="status" role="status" aria-live="polite" tabindex="-1"></div>
+
+  <script type="module" src="options.js"></script>
+</body>
+</html>

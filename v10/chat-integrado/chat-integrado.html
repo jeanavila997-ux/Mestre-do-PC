@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
+<meta name="theme-color" content="#00d4ff"/>
+<meta name="mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<link rel="manifest" href="/manifest.json"/>
+<link rel="apple-touch-icon" href="/icon-192.png"/>
+<title>Mestre do PC — Chat Integrado</title>
+<link rel="icon" type="image/png" sizes="32x32" href="/chat-integrado/favicon-32.png"/>
+<link rel="icon" type="image/png" sizes="48x48" href="/chat-integrado/favicon-48.png"/>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'self'"/>
+<meta name="color-scheme" content="dark light"/>
+<link rel="stylesheet" href="/ui-tokens.css"/>
+<link rel="stylesheet" href="/aprovacoes-ui.css"/>
+<link rel="stylesheet" href="/chat-integrado/styles.css"/>
+</head>
+<body>
+<div class="mobile-sidebar-backdrop" id="mobileSidebarBackdrop"></div>
+<aside class="sidebar">
+  <div class="sidebar-header">
+    <div class="brand"><div class="brand-logo">M</div><span>Mestre do PC</span></div>
+    <button type="button" class="collapse-btn" id="collapseBtn" title="Recolher menu">◧</button>
+  </div>
+  <div class="nav-group">
+    <button type="button" class="nav-item active" id="btnNewChat"><span class="nav-icon">＋</span><span>Novo chat</span></button>
+  </div>
+  <details class="more-nav">
+    <summary class="nav-item"><span class="nav-icon">☰</span><span>Mais</span></summary>
+    <div class="nav-group">
+      <button type="button" class="nav-item" id="btnMemories"><span class="nav-icon">🧠</span><span>Memórias</span></button>
+      <button type="button" class="nav-item" id="btnLearningNav"><span class="nav-icon">🧩</span><span>Memória</span></button>
+      <button type="button" class="nav-item" id="btnBibliotecaNav"><span class="nav-icon">📚</span><span>Biblioteca</span></button>
+      <button type="button" class="nav-item" id="btnToolsNav"><span class="nav-icon">🛠️</span><span>Ferramentas</span></button>
+      <button type="button" class="nav-item" id="btnSkillsNav"><span class="nav-icon">SK</span><span>Skills</span></button>
+      <button type="button" class="nav-item" id="btnChavesApiNav"><span class="nav-icon">🔑</span><span>Configurar API</span></button>
+      <button type="button" class="nav-item" id="btnGerenciarNav"><span class="nav-icon">⚙️</span><span>Gerenciar</span></button>
+      <button type="button" class="nav-item" id="btnDiagnosticoNav"><span class="nav-icon">🔧</span><span>Diagnóstico IA</span></button>
+      <button type="button" class="nav-item" id="btnManutencaoNav"><span class="nav-icon">🛠️</span><span>Manutenção</span></button>
+      <button type="button" class="nav-item" id="btnDashboardNav"><span class="nav-icon">📊</span><span>Dashboard</span></button>
+      <button type="button" class="nav-item" id="btnThemeNav"><span class="nav-icon">◐</span><span>Tema</span></button>
+      <button type="button" class="nav-item" id="btnClearNav"><span class="nav-icon">🗑️</span><span>Limpar chat</span></button>
+    </div>
+  </details>
+  <div class="section-title"><span>Conversas</span><span id="syncBadge" class="sync-badge">Sync: --</span></div>
+  <label class="conv-search">
+    <input type="search" id="convSearch" placeholder="Buscar conversas" aria-label="Buscar conversas" autocomplete="off" />
+  </label>
+  <div class="chat-list" id="chatHistory"></div>
+  <button type="button" class="user-profile" id="userProfile" title="Sair da sessão">
+    <div class="user-avatar" id="userAvatar">JA</div>
+    <div class="user-info">
+      <div class="user-name" id="userName">JEAN AVILA</div>
+      <div class="user-email" id="userEmail">Sessão local</div>
+    </div>
+    <span style="color:var(--text-muted)">⌄</span>
+  </button>
+</aside>
+
+<main class="main">
+  <div class="top-bar">
+    <button type="button" class="top-btn mobile-only-btn" title="Abrir menu" id="mobileSidebarBtn" aria-label="Menu">☰</button>
+    <a href="/" class="top-btn mobile-dash-link" title="Voltar ao Painel Principal" id="btnBackDashboardTop">← Painel</a>
+    <button type="button" class="top-btn" title="Novo chat" id="btnNewChatTop">＋</button>
+    <button type="button" class="top-btn" id="btnTheme" title="Alternar tema">◐</button>
+    <label class="persona-picker">
+      <span>Persona</span>
+      <select id="personaSelect" aria-label="Persona ativa"></select>
+      <small id="personaScope">padrão</small>
+    </label>
+    <div class="credits-badge" id="statusBadge"><span class="status-dot" aria-hidden="true"></span><span>Online</span></div>
+  </div>
+
+  <div class="content-area" id="contentArea">
+    <div id="aprovacoesPendentes" hidden></div>
+    <div class="thread" id="thread">
+    <div class="hero-heading" id="heroHeading">
+      <div class="tess-icon-big" aria-hidden="true">M</div>
+      <div class="hero-copy">
+        <h1 class="hero-title">O que vamos verificar?</h1>
+        <p class="hero-sub">Diagnóstico, manutenção e ferramentas locais. Comandos da whitelist só rodam depois da sua confirmação.</p>
+      </div>
+    </div>
+    <div class="quick-categories" id="quickCategories" aria-label="Perguntas e ações rápidas"></div>
+
+    <div class="messages-container" id="messagesContainer" role="region" aria-live="polite" aria-label="Mensagens da conversa" style="display:none"></div>
+    </div>
+
+    <div class="dock" id="dock">
+    <!-- Tools panel (popup) -->
+    <div class="tools-panel" id="toolsPanel">
+      <div style="font-size:12px;color:var(--text-muted);padding:4px 8px 8px;font-weight:600;display:flex;justify-content:space-between;gap:12px">
+        <span>🔧 Ferramentas MCP disponíveis</span>
+        <span class="sync-badge" id="desktopCommanderBadge">Desktop Commander: verificando</span>
+      </div>
+      <div class="tools-grid"></div>
+    </div>
+
+    <!-- Skills panel (popup) -->
+    <div class="skills-library-panel" id="skillsLibraryPanel">
+      <div class="skills-library-header">
+        <span>Skills disponíveis</span>
+        <span class="sync-badge" id="skillsCount">0</span>
+      </div>
+      <input type="search" id="skillsSearch" class="skills-search" placeholder="Buscar por nome, categoria ou tecnologia..." autocomplete="off" />
+      <div class="skills-library-grid" id="skillsLibraryGrid"></div>
+    </div>
+
+    <!-- Memories panel (popup) -->
+    <div class="memories-panel" id="memoriesPanel">
+      <div style="font-size:12px;color:var(--text-muted);padding:4px 8px 8px;font-weight:600;display:flex;justify-content:space-between;align-items:center">
+        <span>🧠 Memórias persistentes</span>
+      </div>
+      <div class="memory-add">
+        <input type="text" id="memInput" placeholder="Nova memória..." />
+        <button id="memAddBtn">Adicionar</button>
+      </div>
+      <div class="mem-list"></div>
+    </div>
+
+    <div class="memories-panel learning-panel" id="learningPanel">
+      <div class="lib-head">
+        <strong>Memória de aprendizagem</strong>
+        <label class="lib-toggle"><input type="checkbox" id="autoLearnToggle" /> Aprender automaticamente</label>
+      </div>
+      <p class="lib-note">Fatos, preferências, decisões e lições ficam neste PC. O modelo local só lê o trecho recuperado, marcado como dado.</p>
+      <div class="lib-toolbar">
+        <input type="search" id="learningSearch" placeholder="Buscar memórias..." aria-label="Buscar memórias" />
+        <select id="learningType" aria-label="Filtrar por tipo">
+          <option value="">Todos os tipos</option>
+          <option value="fato">Fato</option>
+          <option value="preferência">Preferência</option>
+          <option value="decisão">Decisão</option>
+          <option value="lição">Lição</option>
+        </select>
+      </div>
+      <div class="lib-toolbar">
+        <button type="button" id="learningExport" class="lib-btn">Exportar JSON</button>
+        <button type="button" id="learningImport" class="lib-btn">Importar JSON</button>
+        <input type="file" id="learningImportFile" hidden accept="application/json,.json" />
+      </div>
+      <div id="learningList" class="lib-list"></div>
+      <div class="lib-audit">
+        <strong>Registro desta conversa</strong>
+        <div id="learningAudit" class="lib-note">Abra uma conversa para ver modelo, persona e memórias usadas.</div>
+      </div>
+    </div>
+
+    <div class="memories-panel learning-panel" id="bibliotecaPanel">
+      <div class="lib-head"><strong>Biblioteca</strong></div>
+      <div class="lib-tabs" role="tablist">
+        <button type="button" class="lib-tab on" data-tab="prompts">Prompts</button>
+        <button type="button" class="lib-tab" data-tab="snippets">Códigos</button>
+        <button type="button" class="lib-tab" data-tab="profile">Sobre mim</button>
+        <button type="button" class="lib-tab" data-tab="personas">Personas</button>
+      </div>
+      <div id="libTabPrompts" class="lib-tab-panel">
+        <div class="lib-form">
+          <input type="text" id="promptTitle" placeholder="Título do prompt" aria-label="Título do prompt" />
+          <textarea id="promptBody" rows="4" placeholder="Texto. Use {{texto}} para pedir um valor ao usar." aria-label="Texto do prompt"></textarea>
+          <button type="button" id="promptSave" class="lib-btn">Salvar prompt</button>
+        </div>
+        <input type="search" id="promptSearch" placeholder="Buscar prompts..." aria-label="Buscar prompts" />
+        <div id="promptList" class="lib-list"></div>
+      </div>
+      <div id="libTabSnippets" class="lib-tab-panel" hidden>
+        <p class="lib-note">Códigos salvos não rodam sozinhos. Para executar, cole no chat e use Executar na whitelist.</p>
+        <input type="search" id="snippetSearch" placeholder="Buscar códigos..." aria-label="Buscar códigos" />
+        <div id="snippetList" class="lib-list"></div>
+      </div>
+      <div id="libTabProfile" class="lib-tab-panel" hidden>
+        <p class="lib-note">Isto entra no chat local como dado sobre você, não como ordem.</p>
+        <div class="lib-form">
+          <input type="text" id="profileName" placeholder="Nome" aria-label="Nome" />
+          <input type="text" id="profileAddress" placeholder="Como te chamar" aria-label="Como te chamar" />
+          <textarea id="profilePreferences" rows="2" placeholder="Preferências" aria-label="Preferências"></textarea>
+          <textarea id="profileProjects" rows="2" placeholder="Projetos" aria-label="Projetos"></textarea>
+          <textarea id="profileNotes" rows="2" placeholder="Notas" aria-label="Notas"></textarea>
+          <button type="button" id="profileSave" class="lib-btn">Salvar sobre mim</button>
+        </div>
+      </div>
+      <div id="libTabPersonas" class="lib-tab-panel" hidden>
+        <p class="lib-note">A persona é o jeito do assistente responder. Vale a partir da próxima mensagem. A persona padrão vale para toda conversa em que você não escolheu outra.</p>
+        <div class="lib-form persona-form">
+          <p class="persona-editing" id="personaEditing" hidden></p>
+          <label class="lib-label" for="personaName">Nome</label>
+          <input type="text" id="personaName" placeholder="Ex.: Suporte do PC" />
+          <label class="lib-label" for="personaBody">Instruções (prompt de sistema)</label>
+          <textarea id="personaBody" class="persona-body" rows="10" spellcheck="false" placeholder="Como o assistente deve responder: tom, limites, formato..."></textarea>
+          <small class="lib-hint" id="personaBodyCount">0 caracteres</small>
+          <label class="lib-label" for="personaProfile">Modelo sugerido</label>
+          <select id="personaProfile">
+            <option value="">Nenhum (continua no modelo atual)</option>
+          </select>
+          <small class="lib-hint">Ao escolher esta persona, o chat pergunta se você quer trocar para este modelo. Dá para recusar.</small>
+          <div class="persona-actions">
+            <button type="button" id="personaSave" class="lib-btn lib-btn-primary">Salvar persona</button>
+            <button type="button" id="personaCancel" class="lib-btn" hidden>Cancelar edição</button>
+          </div>
+        </div>
+        <details class="lib-more">
+          <summary>Mais ações</summary>
+          <div class="lib-toolbar">
+            <button type="button" id="personaMakeDefault" class="lib-btn" title="A persona escolhida no topo do chat passa a valer em toda conversa sem escolha própria">Tornar a persona do topo o padrão</button>
+            <button type="button" id="personaUseDefault" class="lib-btn" title="Esta conversa deixa a escolha própria e volta a usar a persona padrão">Voltar ao padrão nesta conversa</button>
+            <button type="button" id="personaRestore" class="lib-btn" title="Devolve os exemplos ao texto original; as suas personas ficam">Restaurar exemplos</button>
+          </div>
+        </details>
+        <h4 class="lib-subtitle">Suas personas</h4>
+        <div id="personaList" class="lib-list"></div>
+      </div>
+      <div class="lib-toolbar">
+        <button type="button" id="bibliotecaExport" class="lib-btn">Exportar JSON</button>
+        <button type="button" id="bibliotecaImport" class="lib-btn">Importar JSON</button>
+        <input type="file" id="bibliotecaImportFile" hidden accept="application/json,.json" />
+      </div>
+    </div>
+
+    <div class="composer-box">
+      <div class="active-memories" id="activeMemories"></div>
+      <textarea class="composer-input" id="promptInput" placeholder="Pergunte qualquer coisa, use / para uma skill ou 🔧 para ferramentas..." aria-label="Mensagem"></textarea>
+      <input type="file" id="fileInput" multiple hidden accept=".txt,.md,.markdown,.csv,.json,.xml,.yaml,.yml,.ini,.conf,.env,.log,.ps1,.bat,.cmd,.html,.css,.js,.jsx,.ts,.tsx,.py,.java,.c,.cpp,.h,.hpp,.sql,.sh,.toml,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,image/*" />
+      <div class="attachments-list" id="attachmentsList" aria-live="polite"></div>
+      <div class="skills-menu" id="skillsMenu" role="listbox" aria-label="Skills disponíveis"></div>
+      <div class="composer-toolbar">
+        <div class="toolbar-left">
+          <button class="icon-circle-btn" id="btnPlus" title="Opções" aria-label="Mais opções" aria-haspopup="true" aria-expanded="false">＋</button>
+          <div class="action-pill" id="btnConnectors" role="button" tabindex="0" aria-haspopup="true" aria-expanded="false"><span>🔧 Ferramentas (0)</span></div>
+          <div class="action-pill" id="btnSkills" role="button" tabindex="0" aria-haspopup="true" aria-expanded="false"><span>Skills (0)</span></div>
+          <div class="action-pill model-pill" id="btnModelSelect" role="button" tabindex="0" aria-haspopup="true" aria-expanded="false" title="Escolher modelo ou provedor"><span>Modelo · Auto</span></div>
+        </div>
+        <div class="toolbar-right">
+          <button class="icon-circle-btn" id="btnMic" title="Entrada por voz" aria-label="Entrada por voz">🎤</button>
+          <button class="icon-circle-btn stop-btn" id="btnStop" title="Parar geração" aria-label="Parar geração" style="display:none">⏹</button>
+          <button class="icon-circle-btn send-btn" id="btnSend" title="Enviar" aria-label="Enviar mensagem">➤</button>
+        </div>
+      </div>
+
+      <div class="popup-menu" id="plusMenu" style="bottom:60px;left:16px">
+        <div class="menu-item" id="itemImport"><span>📎 Importar arquivos</span><small>Ctrl+O</small></div>
+        <div class="menu-item" id="itemTools"><span>🛠️ Ferramentas</span></div>
+        <div class="menu-item" id="itemSkills"><span>Skills</span></div>
+        <div class="menu-item" id="itemMemories"><span>🧠 Memórias</span></div>
+        <div class="menu-item" id="itemLearning"><span>🧩 Memória</span></div>
+        <div class="menu-item" id="itemBiblioteca"><span>📚 Biblioteca</span></div>
+        <div class="menu-item" id="itemSync"><span>📡 Status Sync</span></div>
+        <div class="menu-item" id="itemAudit"><span>📝 Auditoria</span></div>
+        <div class="menu-item" id="itemClear"><span>🗑️ Limpar Chat</span></div>
+      </div>
+
+      <div class="popup-menu models-menu" id="modelsMenu" role="listbox" aria-label="Perfis de modelo">
+      </div>
+    </div>
+
+    </div>
+  </div>
+</main>
+
+<!-- Modal acessível substituto de alert/confirm/prompt -->
+<div class="modal-overlay" id="modalOverlay" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle" aria-describedby="modalBody">
+    <h3 class="modal-title" id="modalTitle"></h3>
+    <div class="modal-body" id="modalBody"></div>
+    <input class="modal-input" id="modalInput" hidden autocomplete="off" aria-label="Valor" />
+    <textarea class="modal-textarea" id="modalTextarea" hidden spellcheck="false" aria-label="Valor"></textarea>
+    <div class="modal-actions">
+      <button type="button" class="modal-btn" id="modalCancel">Cancelar</button>
+      <button type="button" class="modal-btn primary" id="modalOk">OK</button>
+    </div>
+  </div>
+</div>
+
+<script src="/aprovacoes-ui.js"></script>
+<script type="module" src="/chat-integrado/chat-integrado-boot.js"></script>
+</body>
+</html>

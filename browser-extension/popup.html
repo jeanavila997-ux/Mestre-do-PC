@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mestre do PC</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      width: 320px;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      background: #0d1117;
+      color: #e6edf3;
+      font-size: 14px;
+    }
+    .header {
+      padding: 14px 16px;
+      background: linear-gradient(135deg, #a200ff, #00d4ff);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .header img { width: 28px; height: 28px; }
+    .header h1 { margin: 0; font-size: 15px; }
+    .status-list { padding: 12px 16px; }
+    .status-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 0;
+      border-bottom: 1px solid #21262d;
+    }
+    .status-item:last-child { border-bottom: none; }
+    .status-label { display: flex; align-items: center; gap: 8px; }
+    .status-dot { width: 8px; height: 8px; border-radius: 50%; background: #8b949e; }
+    .status-dot.online { background: #00ff88; box-shadow: 0 0 6px #00ff88; }
+    .status-dot.offline { background: #f85149; }
+    .status-dot.unknown { background: #f0ad4e; }
+    .actions { padding: 0 16px 16px; display: flex; flex-direction: column; gap: 8px; }
+    button {
+      width: 100%;
+      padding: 10px 12px;
+      border: none;
+      border-radius: 8px;
+      background: #21262d;
+      color: #e6edf3;
+      cursor: pointer;
+      font-size: 13px;
+      transition: background 0.2s;
+    }
+    button:hover { background: #30363d; }
+    button.primary { background: linear-gradient(135deg, #a200ff, #00d4ff); color: #fff; }
+    button.primary:hover { opacity: 0.9; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .footer {
+      padding: 10px 16px;
+      border-top: 1px solid #21262d;
+      text-align: center;
+      font-size: 11px;
+      color: #8b949e;
+    }
+    .footer a { color: #00d4ff; text-decoration: none; }
+    .message {
+      margin: 0 16px 12px;
+      padding: 10px;
+      border-radius: 6px;
+      background: #161b22;
+      border: 1px solid #30363d;
+      font-size: 12px;
+      display: none;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .message.show { display: block; max-height: 280px; overflow: auto; }
+    .message.error { border-color: #f85149; color: #f85149; }
+    .message.success { border-color: #00ff88; color: #00ff88; }
+    details.section { margin: 0 16px 12px; border: 1px solid #21262d; border-radius: 8px; }
+    details.section summary { cursor: pointer; padding: 9px 12px; font-weight: 600; list-style: none; }
+    details.section summary::-webkit-details-marker { display: none; }
+    details.section[open] summary { border-bottom: 1px solid #21262d; }
+    .section-body { padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+    .section-body button { padding: 8px 10px; text-align: left; }
+    .section-body .tag { float: right; font-size: 10px; opacity: .75; }
+    .section-body h4 { margin: 6px 2px 0; font-size: 11px; color: #8b949e; text-transform: uppercase; letter-spacing: .04em; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <img src="icons/icon32.png" alt="Mestre do PC" />
+    <h1>Mestre do PC V10</h1>
+  </div>
+
+  <div class="status-list">
+    <div class="status-item">
+      <span class="status-label"><span class="status-dot unknown" id="launcherDot"></span> Launcher</span>
+      <span id="launcherText">Verificando...</span>
+    </div>
+    <div class="status-item">
+      <span class="status-label"><span class="status-dot unknown" id="ollamaDot"></span> Ollama</span>
+      <span id="ollamaText">Verificando...</span>
+    </div>
+  </div>
+
+  <div id="message" class="message" role="status" aria-live="polite"></div>
+
+  <div class="actions">
+    <button id="btnDiagnostico" class="primary">🖥️ Diagnóstico rápido</button>
+    <button id="btnLimpeza">🧹 Limpeza rápida</button>
+    <button id="btnEnviarPagina">📄 Enviar título, URL e seleção para IA</button>
+    <button id="btnOptions">⚙️ Configurações</button>
+  </div>
+
+  <details class="section" id="secAbas">
+    <summary>📑 Abas</summary>
+    <div class="section-body">
+      <button id="btnListarAbas">🧠 Listar / memória das abas</button>
+      <button id="btnFecharLixo">🗑️ Fechar abas descartáveis</button>
+      <button id="btnDuplicadas">📑 Fechar duplicadas</button>
+      <button id="btnDiscard">💤 Descartar abas inativas (&gt; 30 min)</button>
+      <button id="btnDiscardSite">🎯 Descartar outras abas deste site</button>
+      <button id="btnCopiarUrls">📋 Copiar URLs de todas as abas</button>
+      <button id="btnSpeedtest">⚡ Speedtest (fast.com)</button>
+    </div>
+  </details>
+
+  <details class="section" id="secInfos">
+    <summary>📊 Informações rápidas</summary>
+    <div class="section-body">
+      <button data-info="admin_relatorio_rapido">🖥️ Relatório do PC</button>
+      <button data-info="admin_temperatura_sistema">🌡️ Temperatura do sistema</button>
+      <button data-info="admin_espaco_disco">💾 Espaço em disco</button>
+      <button data-info="admin_tempo_ultimo_boot">⏱️ Uptime / último boot</button>
+    </div>
+  </details>
+
+  <details class="section" id="secFerramentas">
+    <summary>🧰 Ferramentas</summary>
+    <div class="section-body">
+      <button data-tool="extrair">📋 Extrair lista de informações</button>
+      <button data-tool="json">🧾 JSON da página / resumo em JSON</button>
+      <button data-tool="design">🎨 Mudar design da página</button>
+      <button data-tool="dev">🧪 Modo dev</button>
+      <button data-tool="apps">🗒️ Copiar página como nota</button>
+    </div>
+  </details>
+
+  <details class="section" id="secAdmin">
+    <summary>🛡️ Administração</summary>
+    <div class="section-body" id="adminButtons">
+      <button data-tool="admin">Abrir painel de administração</button>
+    </div>
+  </details>
+
+  <div class="footer">
+    <a href="#" id="linkOpenApp">Abrir app local</a> · <a href="#" id="linkRefresh">Atualizar</a>
+  </div>
+
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

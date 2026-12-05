@@ -1,0 +1,528 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mestre do PC — Análise da Extensão &amp; Sugestões</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: "Segoe UI", system-ui, sans-serif; background: #0d1117; color: #e6edf3; font-size: 14px; }
+    a { color: #00d4ff; }
+    code, .mono { font-family: Consolas, "Cascadia Mono", monospace; font-size: 12px; color: #79c0ff; }
+
+    header.header {
+      padding: 18px 24px; background: linear-gradient(135deg, #a200ff, #00d4ff);
+      display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+    }
+    header.header img { width: 40px; height: 40px; border-radius: 8px; background: rgba(255,255,255,.15); padding: 4px; }
+    header.header h1 { margin: 0; font-size: 18px; }
+    header.header .sub { flex-basis: 100%; font-size: 12px; opacity: .9; }
+
+    .layout { display: grid; grid-template-columns: 460px 1fr; gap: 16px; padding: 16px 20px 40px; align-items: start; }
+    @media (max-width: 980px) { .layout { grid-template-columns: 1fr; } }
+
+    .card { background: #161b22; border: 1px solid #21262d; border-radius: 10px; margin-bottom: 16px; }
+    .card > h2 { margin: 0; padding: 12px 16px; font-size: 14px; border-bottom: 1px solid #21262d; letter-spacing: .02em; }
+    .card .body { padding: 14px 16px; }
+
+    label { display: block; font-size: 12px; color: #8b949e; margin: 10px 0 4px; text-transform: uppercase; letter-spacing: .04em; }
+    input[type="text"], input[type="url"], textarea {
+      width: 100%; padding: 9px 11px; border: 1px solid #30363d; border-radius: 7px;
+      background: #0d1117; color: #e6edf3; font-family: inherit; font-size: 13px;
+    }
+    textarea { min-height: 90px; resize: vertical; }
+    input:focus, textarea:focus { outline: none; border-color: #a200ff; }
+    .hint { font-size: 11px; color: #8b949e; margin-top: 4px; }
+
+    /* skills chips */
+    .chips-box { display: flex; flex-wrap: wrap; gap: 6px; min-height: 34px; padding: 6px;
+      border: 1px solid #30363d; border-radius: 7px; background: #0d1117; cursor: text; }
+    .chips-box > input { border: none; background: transparent; flex: 1; min-width: 120px; color: #e6edf3; font-size: 13px; outline: none; }
+    .chip { display: inline-flex; align-items: center; gap: 6px; background: #21262d; border: 1px solid #30363d;
+      border-radius: 999px; padding: 3px 10px; font-size: 11px; }
+    .chip button { border: none; background: none; color: #8b949e; cursor: pointer; font-size: 12px; padding: 0; line-height: 1; }
+    .chip button:hover { color: #f85149; }
+
+    button.btn {
+      padding: 10px 14px; border: none; border-radius: 8px; background: #21262d; color: #e6edf3;
+      cursor: pointer; font-size: 13px; transition: background .15s, opacity .15s;
+    }
+    button.btn:hover { background: #30363d; }
+    button.btn.primary { background: linear-gradient(135deg, #a200ff, #00d4ff); color: #fff; font-weight: 600; }
+    button.btn.primary:hover { opacity: .9; }
+    button.btn.danger { background: #3d1013; color: #f85149; }
+    button.btn.danger:hover { background: #5c1a1f; }
+    button.btn:disabled { opacity: .45; cursor: not-allowed; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+
+    .toast {
+      position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%) translateY(60px);
+      background: #21262d; border: 1px solid #30363d; color: #e6edf3; padding: 10px 18px;
+      border-radius: 8px; font-size: 13px; opacity: 0; transition: all .25s; z-index: 50; max-width: 80vw;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    .toast.ok { border-color: #00ff88; color: #00ff88; }
+    .toast.err { border-color: #f85149; color: #f85149; }
+
+    /* itens do usuário */
+    .item-card { background: #0d1117; border: 1px solid #21262d; border-radius: 9px; padding: 12px 14px; margin-bottom: 10px; }
+    .item-card h3 { margin: 0 0 6px; font-size: 14px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .item-card h3 .when { font-weight: 400; font-size: 11px; color: #8b949e; }
+    .badge { font-size: 10px; padding: 2px 8px; border-radius: 999px; border: 1px solid #30363d; color: #8b949e; }
+    .badge.ok { color: #00ff88; border-color: #005c33; }
+    .skill-tag { font-size: 10px; padding: 2px 8px; border-radius: 999px; background: rgba(0,212,255,.12); border: 1px solid rgba(0,212,255,.35); color: #00d4ff; }
+    .item-card p { margin: 4px 0; font-size: 13px; line-height: 1.5; white-space: pre-wrap; word-break: break-word; }
+    .item-card .meta { font-size: 12px; color: #8b949e; margin-top: 6px; word-break: break-all; }
+    .item-card .meta a { word-break: break-all; }
+    .item-card .acts { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+    .item-card .acts button { padding: 5px 10px; font-size: 11px; border-radius: 6px; }
+    .empty { text-align: center; color: #8b949e; font-size: 12px; padding: 18px; border: 1px dashed #30363d; border-radius: 9px; }
+
+    /* sugestões: conteúdo da análise */
+    details.section { background: #161b22; border: 1px solid #21262d; border-radius: 10px; margin-bottom: 12px; }
+    details.section > summary { cursor: pointer; padding: 12px 16px; font-weight: 600; font-size: 13px; list-style: none; display: flex; gap: 8px; align-items: center; }
+    details.section > summary::-webkit-details-marker { display: none; }
+    details.section > summary::after { content: "▸"; margin-left: auto; color: #8b949e; transition: transform .15s; }
+    details.section[open] > summary::after { transform: rotate(90deg); }
+    details.section > .inner { padding: 4px 16px 14px; border-top: 1px solid #21262d; }
+    details.section h4 { margin: 12px 0 6px; font-size: 12px; color: #00d4ff; text-transform: uppercase; letter-spacing: .05em; }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin: 6px 0; }
+    th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #21262d; vertical-align: top; }
+    th { color: #8b949e; font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+    tr:last-child td { border-bottom: none; }
+    ul.tight { margin: 6px 0; padding-left: 18px; }
+    ul.tight li { margin: 4px 0; line-height: 1.45; }
+    .tagkeep, .tagrm, .tagfix {
+      font-size: 10px; font-weight: 700; padding: 1px 7px; border-radius: 999px; white-space: nowrap;
+    }
+    .tagkeep { background: rgba(0,255,136,.12); color: #00ff88; border: 1px solid rgba(0,255,136,.35); }
+    .tagrm { background: rgba(248,81,73,.12); color: #f85149; border: 1px solid rgba(248,81,73,.35); }
+    .tagfix { background: rgba(240,173,78,.12); color: #f0ad4e; border: 1px solid rgba(240,173,78,.35); }
+    .pill-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+    .pill { font-size: 12px; background: #21262d; border: 1px solid #30363d; border-radius: 8px; padding: 4px 10px; }
+    .footnote { font-size: 11px; color: #8b949e; margin-top: 10px; }
+  </style>
+</head>
+<body>
+  <header class="header">
+    <img src="https://jeancavila.github.io/mestre-do-pc/logo-mestre-transparent.png" alt="logo"
+         onerror="this.style.display='none'" />
+    <h1>🧭 Mestre do PC — Análise da Extensão</h1>
+    <div class="sub">Extensão v1.3.0 (Manifest V3) · browser-extension/ · análise de funções, bugs e comandos sugeridos · <a href="http://127.0.0.1:7777" target="_blank" rel="noopener">launcher :7777</a></div>
+  </header>
+
+  <div class="layout">
+
+    <!-- ============ COLUNA ESQUERDA: registro de itens ============ -->
+    <div>
+      <div class="card" id="formCard">
+        <h2>✍️ Adicionar item para o Mestre analisar</h2>
+        <div class="body">
+          <label for="fNome">Nome *</label>
+          <input type="text" id="fNome" placeholder="ex.: Melhorar extração de tabelas" />
+          <label for="fTexto">Texto / descrição da função para análise *</label>
+          <textarea id="fTexto" placeholder="Descreva a função, comportamento atual, o que incomoda, ideias…"></textarea>
+          <label for="fLink">Link</label>
+          <input type="url" id="fLink" placeholder="ex.: https://… ou http://127.0.0.1:7777/…" />
+          <label for="fRepo">Repositório</label>
+          <input type="text" id="fRepo" placeholder="ex.: https://github.com/… ou C:\Users\jeanc\Programas\Mestre-do-PC" />
+          <label>Skills (digite e dê Enter ou vírgula)</label>
+          <div class="chips-box" id="fSkillsBox">
+            <input type="text" id="fSkillsInput" placeholder="ex.: ollama, tabs, pdf…" />
+          </div>
+          <div class="row">
+            <button class="btn primary" id="btnAdd">➕ Adicionar</button>
+            <button class="btn" id="btnCancelEdit" hidden>Cancelar edição</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>🗂️ Meus itens <span id="countBadge" class="badge"></span>
+          <input type="text" id="fBusca" placeholder="🔍 filtrar…" style="float:right; width:170px; padding:4px 8px; text-transform:none; letter-spacing:0; color:#e6edf3; background:#0d1117; border:1px solid #30363d; border-radius:6px; font-size:12px;" />
+        </h2>
+        <div class="body" id="listaItens"></div>
+        <div class="body" style="border-top:1px solid #21262d; display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn" id="btnCopiar">📋 Copiar p/ análise (markdown)</button>
+          <button class="btn" id="btnExport">💾 Exportar JSON</button>
+          <button class="btn" id="btnImport">📂 Importar JSON</button>
+          <button class="btn danger" id="btnLimpar">🗑️ Limpar tudo</button>
+        </div>
+        <div class="body footnote" style="padding-top:0;">
+          Clique em “Copiar p/ análise” e cole o resultado no chat do Mestre — os itens vão no formato que ele entende.
+        </div>
+      </div>
+
+      <input type="file" id="fileImport" accept=".json" hidden />
+    </div>
+
+    <!-- ============ COLUNA DIREITA: conteúdo da análise ============ -->
+    <div>
+      <details class="section" open>
+        <summary>🟢 Funções — manter com melhorias</summary>
+        <div class="inner">
+          <table>
+            <tr><th>Função</th><th>Como melhorar</th></tr>
+            <tr><td>🖥️ Diagnóstico rápido (popup)</td><td>Mostrar a <b>saída real</b> com <code>waitForJob</code> (hoje só mostra “jobId”)</td></tr>
+            <tr><td>📑 Fechar duplicadas / descartáveis / memória de abas</td><td>Manter; “descartar inativas” precisa de critério (ver bugs)</td></tr>
+            <tr><td>📄 Enviar título/URL/seleção p/ IA</td><td>Modelo configurável (hoje é fixo <code>qwen2.5-coder:3b</code>)</td></tr>
+            <tr><td>📋 Extrair (tabelas, links, emails, preços → CSV/JSON)</td><td>Melhor função da extensão — sem mudanças obrigatórias</td></tr>
+            <tr><td>🧾 JSON (formatar, buscar, resumo + IA)</td><td>Manter como está</td></tr>
+            <tr><td>🎨 Design / temas / esconder anúncios</td><td>Auto-reaplicar com permissão <b>por site</b> (hoje pede <code>http(s)://*/*</code>)</td></tr>
+            <tr><td>🧪 Modo dev (frameworks, erros, timing)</td><td>Manter; remover só a parte de F12/webstore</td></tr>
+            <tr><td>🛡️ Administração (23 ops fixas)</td><td>Manter — é o diferencial; ampliar com os comandos sugeridos abaixo</td></tr>
+            <tr><td>Status Launcher / Ollama</td><td>Manter</td></tr>
+          </table>
+        </div>
+      </details>
+
+      <details class="section" open>
+        <summary>🔴 Funções que NÃO fazem sentido manter</summary>
+        <div class="inner">
+          <ul class="tight">
+            <li><span class="tagrm">remover</span> <b>Omnibox “mestre”</b> — faz o que a barra de endereço já faz (URL → abre, senão Google). Ou remove, ou vira comandos (<code>mestre diag</code>, <code>mestre limpar</code>).</li>
+            <li><span class="tagrm">remover</span> <b>Chat Hub (status)</b> — configuração + pontinho no popup, mas <b>nenhuma função usa</b> o Chat Hub.</li>
+            <li><span class="tagrm">remover</span> <b>🛠️ DevTools (F12 via launcher + 6 links de extensões)</b> — apertar F12 é mais rápido e os links são bookmarks.</li>
+            <li><span class="tagrm">remover</span> <b>📓 NotebookLM / 🗒️ OneNote (abrir)</b> — só <code>tabs.create</code>; favoritos fazem igual. Manter apenas “copiar como nota”.</li>
+            <li><span class="tagrm">remover</span> <b>⚡ Speedtest com 2 abas</b> — o launcher já tem <code>browser_speedtest_mini</code> e <code>teste_download_cloudflare</code>.</li>
+            <li><span class="tagrm">código morto</span> <b><code>openDiscardsPage()</code></b> — nunca chamada; e <code>edge://discards/</code> não existe no Chrome.</li>
+          </ul>
+        </div>
+      </details>
+
+      <details class="section">
+        <summary>⚠️ Bugs e riscos encontrados</summary>
+        <div class="inner">
+          <ul class="tight">
+            <li><span class="tagfix">P0</span> <b>“Limpeza rápida” destrutiva sem confirmação</b> — roda <code>Clear-RecycleBin -Force</code> (apaga a Lixeira!) com 1 clique. O painel admin exige “Li o que faz”; o popup não.</li>
+            <li><span class="tagfix">P0</span> <b>Diagnóstico/Limpeza sem resultado</b> — popup mostra só <code>Comando aceito: jobId</code>; nunca a saída.</li>
+            <li><span class="tagfix">P1</span> <b>Camada de API triplincada</b> — <code>/run</code> e <code>/ollama/chat</code> codados 3× cada (popup, background, mestre-api).</li>
+            <li><span class="tagfix">P1</span> <b>Modelo hardcoded 3×</b> — <code>qwen2.5-coder:3b-instruct</code> fixo; modelo de código usado p/ análise de páginas genéricas.</li>
+            <li><span class="tagfix">P1</span> <b><code>discardInactiveTabs</code> agressivo</b> — descarta 100% das abas inativas sem preview nem critério.</li>
+            <li><span class="tagfix">P2</span> <b>Permissão <code>http(s)://*/*</code> para auto-design</b> — equivale a &lt;all_urls&gt;; lojas barram. Usar origem por site.</li>
+            <li><span class="tagfix">P2</span> <b><code>manifest-firefox.json</code> defasado</b> — v1.2.0 vs v1.3.0; <code>build.js</code> deveria sincronizar a versão.</li>
+            <li><span class="tagfix">P2</span> <b>Menu de contexto gigante</b> — 12+ itens + 23 ops admin no botão direito de qualquer página.</li>
+          </ul>
+        </div>
+      </details>
+
+      <details class="section">
+        <summary>🧪 Comandos sugeridos — Grupo 1 (já existem no catálogo, só expor)</summary>
+        <div class="inner">
+          <table>
+            <tr><th>id existente</th><th>Para quê</th></tr>
+            <tr><td><code>relatorio_rapido_do_pc</code></td><td>Panorama geral em 1 clique</td></tr>
+            <tr><td><code>checkup_geral_resumo_completo</code></td><td>Checkup completo</td></tr>
+            <tr><td><code>temperatura_sistema</code></td><td>Temp. CPU/GPU/disco</td></tr>
+            <tr><td><code>espaco_disco</code></td><td>Espaço livre por disco</td></tr>
+            <tr><td><code>tempo_ultimo_boot</code> · <code>uptime_do_sistema</code></td><td>Boot/uptime</td></tr>
+            <tr><td><code>bsod_ultimos_crashes</code></td><td>Últimas telas azuis (suporte)</td></tr>
+            <tr><td><code>historico_de_erros_do_sistema</code></td><td>Erros recentes</td></tr>
+            <tr><td><code>info_bateria</code> · <code>relatorio_bateria</code></td><td>Saúde da bateria</td></tr>
+            <tr><td><code>pausar_windows_update_35_dias</code> + <code>retomar_windows_update</code></td><td>Pausar/retomar WU (reversível)</td></tr>
+            <tr><td><code>limpar_cache_do_chrome</code> / <code>limpar_cache_do_navegador_edge</code></td><td>Cache do navegador (tema da extensão!)</td></tr>
+            <tr><td><code>listar_pontos_de_restauracao</code> + <code>restaurar_do_ultimo_ponto</code></td><td>Leitura + restauração (confirmação dupla)</td></tr>
+            <tr><td><code>abrir_temp_do_usuario</code> · <code>abrir_pasta_de_logs</code></td><td>Atalhos de pastas</td></tr>
+          </table>
+          <p class="footnote">Esforço zero no backend: <code>/run</code> já aceita esses ids (allowlist <code>allowed-operations.json</code>).</p>
+        </div>
+      </details>
+
+      <details class="section">
+        <summary>🆕 Comandos sugeridos — Grupo 2 (novos no admin-tools.ps1)</summary>
+        <div class="inner">
+          <table>
+            <tr><th>Novo id</th><th>O que faz</th><th>Tipo</th></tr>
+            <tr><td><code>admin_limpar_temp_sem_lixeira</code></td><td>Só TEMP com idade &gt; 24h — <b>mata o risco do Clear-RecycleBin</b></td><td>exec/elevado</td></tr>
+            <tr><td><code>admin_reiniciar_explorer</code></td><td>Barra travada (2 linhas no script)</td><td>exec</td></tr>
+            <tr><td><code>admin_suspender_pc</code> + <code>admin_hibernar_pc</code></td><td>Faltam no grupo Energia</td><td>exec</td></tr>
+            <tr><td><code>admin_defender_verificacao_completa</code></td><td>Full scan (existe só a rápida)</td><td>exec/elevado</td></tr>
+            <tr><td><code>admin_defender_atualizar_assinaturas</code></td><td>Update-MpSignature</td><td>exec/elevado</td></tr>
+            <tr><td><code>admin_top_processos</code></td><td>Top 15 CPU/RAM — só listar, sem matar</td><td>leitura</td></tr>
+            <tr><td><code>admin_ponto_restauracao_listar</code></td><td>Lista pontos com data</td><td>leitura</td></tr>
+            <tr><td><code>admin_atualizacao_segura</code></td><td>Ponto restauração → winget --all → WindowsUpdate</td><td>exec/elevado</td></tr>
+            <tr><td><code>admin_backup_dados_navegador</code></td><td>Favoritos/autofill antes de limpar</td><td>exec</td></tr>
+            <tr><td><code>admin_desligar_monitor</code></td><td>Monitor off (par do grupo Energia)</td><td>leitura</td></tr>
+          </table>
+          <p class="footnote">Regra mantida: nada de Lixeira, arquivos pessoais, Defender-off/UAC/firewall.</p>
+        </div>
+      </details>
+
+      <details class="section">
+        <summary>🔵 Comandos sugeridos — Grupo 3 (extensão pura, sem launcher)</summary>
+        <div class="inner">
+          <div class="pill-row">
+            <span class="pill">📋 Copiar URLs de todas as abas</span>
+            <span class="pill">💾 Salvar sessão aberta (JSON/CSV)</span>
+            <span class="pill">🔇 Silenciar abas com som</span>
+            <span class="pill">💤 Descartar abas deste site (host atual)</span>
+            <span class="pill">🗂️ Agrupar abas por domínio</span>
+            <span class="pill">⌨️ omnibox: <code>mestre diag / limpar / speed</code></span>
+          </div>
+          <p class="footnote">Custo de segurança zero: só <code>chrome.tabs.*</code> + clipboard, sem tocar no launcher.</p>
+        </div>
+      </details>
+
+      <details class="section">
+        <summary>🟣 Comandos sugeridos — Grupo 4 (IA / integração)</summary>
+        <div class="inner">
+          <ul class="tight">
+            <li><b>“Perguntar ao Mestre”</b> — input livre no painel → <code>/ollama/chat</code> (hoje só página/seleção).</li>
+            <li><b>“Explicar este erro”</b> — menu de contexto em seleção que parece stack trace → prompt especializado.</li>
+            <li><b>“Resumir diagnóstico”</b> — roda diagnóstico → manda a saída p/ IA → resposta no popup (fecha o ciclo jobId‑sem‑resultado).</li>
+            <li><b>Modelo escolhível</b> — dropdown alimentado por <code>/ollama/tags</code> (corrige o hardcode).</li>
+          </ul>
+        </div>
+      </details>
+
+      <details class="section">
+        <summary>🏁 Top 8 se for implementar agora</summary>
+        <div class="inner">
+          <ol class="tight">
+            <li><code>admin_limpar_temp_sem_lixeira</code> — matar o risco do Clear-RecycleBin</li>
+            <li><code>admin_reiniciar_explorer</code> — barato e utilíssimo</li>
+            <li><code>admin_suspender_pc</code> — falta óbvia no grupo Energia</li>
+            <li>Temperaturas + espaço + uptime no popup (ids existentes)</li>
+            <li>Descartar abas deste site (extensão pura)</li>
+            <li>Copiar URLs de todas as abas (extensão pura)</li>
+            <li>Popup com saída real via <code>waitForJob</code></li>
+            <li>Modelo da IA configurável</li>
+          </ol>
+          <p class="footnote">Prioridades: <b>P0</b> correção/segurança → <b>P1</b> remoção + consolidação de API → <b>P2</b> UX/permissões.</p>
+        </div>
+      </details>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    "use strict";
+    const LS_KEY = "mestre-analise-itens-v1";
+    const $ = (id) => document.getElementById(id);
+
+    /* ---------- toast ---------- */
+    let toastT;
+    function toast(msg, type = "") {
+      const t = $("toast");
+      t.textContent = msg;
+      t.className = "toast show " + type;
+      clearTimeout(toastT);
+      toastT = setTimeout(() => (t.className = "toast"), 3200);
+    }
+
+    /* ---------- estado ---------- */
+    let items = [];
+    let editingId = null;
+    try { items = JSON.parse(localStorage.getItem(LS_KEY) || "[]"); } catch { items = []; }
+
+    function save() { localStorage.setItem(LS_KEY, JSON.stringify(items, null, 2)); }
+
+    /* ---------- chips de skills ---------- */
+    let skills = [];
+    const skillsInput = $("fSkillsInput");
+    function renderSkills() {
+      skillsInput.before(...skills.map((s, i) => {
+        const chip = document.createElement("span");
+        chip.className = "chip";
+        chip.append(s);
+        const x = document.createElement("button");
+        x.textContent = "✕"; x.title = "remover";
+        x.addEventListener("click", () => { skills.splice(i, 1); renderSkills(); });
+        chip.append(x);
+        return chip;
+      }));
+    }
+    skillsInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === ",") {
+        e.preventDefault();
+        addSkill(skillsInput.value);
+      } else if (e.key === "Backspace" && !skillsInput.value && skills.length) {
+        skills.pop(); renderSkills();
+      }
+    });
+    skillsInput.addEventListener("blur", () => addSkill(skillsInput.value));
+    function addSkill(v) {
+      const parts = String(v || "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
+      for (const p of parts) if (!skills.includes(p)) skills.push(p);
+      skillsInput.value = "";
+      renderSkills();
+      skillsInput.focus();
+    }
+    $("fSkillsBox").addEventListener("click", (e) => { if (e.target === $("fSkillsBox")) skillsInput.focus(); });
+
+    /* ---------- form ---------- */
+    function limparForm() {
+      $("fNome").value = ""; $("fTexto").value = ""; $("fLink").value = "";
+      $("fRepo").value = ""; skills = []; renderSkills();
+      editingId = null;
+      $("btnAdd").textContent = "➕ Adicionar";
+      $("btnCancelEdit").hidden = true;
+    }
+    function iniciarEdicao(item) {
+      $("fNome").value = item.nome; $("fTexto").value = item.texto;
+      $("fLink").value = item.link || ""; $("fRepo").value = item.repo || "";
+      skills = [...(item.skills || [])]; renderSkills();
+      editingId = item.id;
+      $("btnAdd").textContent = "💾 Salvar edição";
+      $("btnCancelEdit").hidden = false;
+      $("formCard").scrollIntoView({ behavior: "smooth", block: "center" });
+      $("fNome").focus();
+    }
+
+    $("btnCancelEdit").addEventListener("click", limparForm);
+
+    $("btnAdd").addEventListener("click", () => {
+      const nome = $("fNome").value.trim();
+      const texto = $("fTexto").value.trim();
+      if (!nome) return toast("Informe o nome do item.", "err");
+      if (!texto) return toast("Descreva o texto para análise.", "err");
+      const dado = {
+        id: editingId || ("it_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6)),
+        nome, texto,
+        link: $("fLink").value.trim() || "",
+        repo: $("fRepo").value.trim() || "",
+        skills: [...skills],
+        atualizadoEm: new Date().toISOString(),
+        resolvido: editingId ? (items.find((i) => i.id === editingId) || {}).resolvido : false,
+      };
+      if (editingId) {
+        const pos = items.findIndex((i) => i.id === editingId);
+        if (pos >= 0) items[pos] = dado; else items.push(dado);
+        toast("Item atualizado.", "ok");
+      } else {
+        items.unshift(dado);
+        toast("Item adicionado. Clique em “Copiar p/ análise” quando quiser me enviar.", "ok");
+      }
+      save(); limparForm(); render();
+    });
+
+    /* ---------- lista ---------- */
+    function esc(s) {
+      return String(s ?? "").replace(/[&<>"']/g, (c) =>
+        ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
+    function linkOuTexto(v) {
+      const s = String(v || "").trim();
+      if (!s) return "";
+      if (/^https?:\/\//i.test(s)) return `<a href="${esc(s)}" target="_blank" rel="noopener">${esc(s)}</a>`;
+      return `<code>${esc(s)}</code>`;
+    }
+    function quando(iso) {
+      try { return new Date(iso).toLocaleString("pt-BR"); } catch { return ""; }
+    }
+
+    function render() {
+      const filtro = $("fBusca").value.trim().toLowerCase();
+      const lista = filtro
+        ? items.filter((i) =>
+            [i.nome, i.texto, i.link, i.repo, ...(i.skills || [])].join(" ").toLowerCase().includes(filtro))
+        : items;
+      $("countBadge").textContent = items.length ? `${items.length} item(ns)` : "";
+      const box = $("listaItens");
+      box.replaceChildren();
+      if (!lista.length) {
+        const d = document.createElement("div");
+        d.className = "empty";
+        d.textContent = items.length
+          ? "Nenhum item bate com o filtro."
+          : "Nada aqui ainda. Use o formulário acima para descrever funções que quer que o Mestre analise.";
+        box.append(d);
+        return;
+      }
+      for (const it of lista) {
+        const card = document.createElement("div");
+        card.className = "item-card";
+        card.innerHTML = `
+          <h3>${it.resolvido ? '<span class="badge ok">✓ resolvido</span>' : ""}
+              ${esc(it.nome)}
+              <span class="when">${esc(quando(it.atualizadoEm))}</span></h3>
+          <p>${esc(it.texto)}</p>
+          ${it.link ? `<div class="meta">🔗 ${linkOuTexto(it.link)}</div>` : ""}
+          ${it.repo ? `<div class="meta">📦 ${linkOuTexto(it.repo)}</div>` : ""}
+          ${(it.skills || []).length
+            ? `<div class="meta">${it.skills.map((s) => `<span class="skill-tag">${esc(s)}</span>`).join(" ")}</div>`
+            : ""}`;
+        const acts = document.createElement("div");
+        acts.className = "acts";
+        const bEdit = document.createElement("button");
+        bEdit.className = "btn"; bEdit.textContent = "✏️ Editar";
+        bEdit.addEventListener("click", () => iniciarEdicao(it));
+        const bDone = document.createElement("button");
+        bDone.className = "btn"; bDone.textContent = it.resolvido ? "↩️ Reabrir" : "✓ Resolvido";
+        bDone.addEventListener("click", () => { it.resolvido = !it.resolvido; save(); render(); });
+        const bDel = document.createElement("button");
+        bDel.className = "btn danger"; bDel.textContent = "🗑️";
+        bDel.addEventListener("click", () => {
+          if (!confirm(`Excluir "${it.nome}"?`)) return;
+          items = items.filter((i) => i.id !== it.id); save(); render();
+          toast("Item excluído.");
+        });
+        acts.append(bEdit, bDone, bDel);
+        card.append(acts);
+        box.append(card);
+      }
+    }
+    $("fBusca").addEventListener("input", render);
+
+    /* ---------- exportar / copiar / importar ---------- */
+    function markdown() {
+      if (!items.length) return "";
+      const linhas = ["# Itens para o Mestre analisar", ""];
+      for (const it of items) {
+        linhas.push(`## ${it.nome}${it.resolvido ? " (resolvido)" : ""}`);
+        linhas.push(`${quando(it.atualizadoEm)}`, "", it.texto);
+        if (it.link) linhas.push("", `- Link: ${it.link}`);
+        if (it.repo) linhas.push(`- Repositório: ${it.repo}`);
+        if (it.skills?.length) linhas.push(`- Skills: ${it.skills.join(", ")}`);
+        linhas.push("", "---", "");
+      }
+      return linhas.join("\n");
+    }
+    $("btnCopiar").addEventListener("click", async () => {
+      const md = markdown();
+      if (!md) return toast("Adicione ao menos um item antes de copiar.", "err");
+      try { await navigator.clipboard.writeText(md); toast("Markdown copiado — cole no chat do Mestre.", "ok"); }
+      catch { toast("Sem permissão para clipboard. Selecione e copie manualmente.", "err"); }
+    });
+    $("btnExport").addEventListener("click", () => {
+      if (!items.length) return toast("Nada para exportar.", "err");
+      const blob = new Blob([JSON.stringify(items, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "mestre-analise-itens-" + new Date().toISOString().slice(0, 10) + ".json";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+      toast("Arquivo JSON gerado.", "ok");
+    });
+    $("btnImport").addEventListener("click", () => $("fileImport").click());
+    $("fileImport").addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        const data = JSON.parse(await file.text());
+        if (!Array.isArray(data)) throw new Error("formato esperado: array de itens");
+        const ids = new Set(items.map((i) => i.id));
+        let novos = 0;
+        for (const it of data) {
+          if (!it?.id || !it?.nome || !it?.texto) continue;
+          if (ids.has(it.id)) continue;
+          items.unshift(it); ids.add(it.id); novos++;
+        }
+        save(); render();
+        toast(`${novos} item(ns) importados.`, "ok");
+      } catch (err) {
+        toast("Falha ao importar: " + err.message, "err");
+      } finally { e.target.value = ""; }
+    });
+    $("btnLimpar").addEventListener("click", () => {
+      if (!items.length) return toast("A lista já está vazia.");
+      if (!confirm(`Excluir TODOS os ${items.length} item(ns)? Não dá para desfazer.`)) return;
+      items = []; save(); render(); toast("Lista limpa.");
+    });
+
+    render();
+    $("fNome").focus();
+  </script>
+</body>
+</html>
