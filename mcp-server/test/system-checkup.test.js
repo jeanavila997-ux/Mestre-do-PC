@@ -244,3 +244,57 @@ test("saida sem JSON vai para failures com reason de saida invalida", async () =
   assert.equal(r.summary.failures[0].commandId, "diag.disk.smart_space");
   assert.match(r.summary.failures[0].reason, /saida invalida/);
 });
+
+/* ---------- módulo threat (MOD-VT, opt-in, remoto) ---------- */
+
+test("threat NÃO entra no checkup padrão (é opt-in, consome cota)", async () => {
+  const r = await runSystemCheckup({}, { queue: fakeQueue() });
+  assert.equal(r.results.threat, undefined);
+  assert.equal(r.summary.requested, 3);
+});
+
+test("threat sem paths falha o módulo mas não derruba os demais", async () => {
+  const r = await runSystemCheckup({ modules: ["gpu", "threat"] }, { queue: fakeQueue() });
+  assert.equal(r.results.gpu.ok, true);
+  assert.equal(r.results.threat.ok, false);
+  assert.match(r.results.threat.error, /paths/);
+  assert.equal(r.summary.partialFailure, true);
+  assert.ok(r.summary.failures.some((f) => f.module === "threat"));
+});
+
+test("threat com paths chama o runner e agrega failures por arquivo", async () => {
+  const threatRunner = async () => ({
+    ok: true,
+    command: "vt.hash.checkup",
+    summary: {
+      requested: 2, succeeded: 1, failed: 1,
+      failures: [{ path: "C:/x/ruim.exe", reason: "arquivo inexistente" }],
+    },
+    results: [],
+  });
+  const r = await runSystemCheckup(
+    { modules: ["threat"], paths: ["C:/x/ok.exe", "C:/x/ruim.exe"] },
+    { queue: fakeQueue(), threatRunner },
+  );
+  assert.equal(r.results.threat.ok, true);
+  assert.equal(r.results.threat.commandId, "vt.hash.checkup");
+  assert.equal(r.summary.requested, 1);
+  assert.ok(r.summary.failures.some((f) => f.module === "threat" && /ruim.exe/.test(f.reason)));
+});
+
+test("threat que lança exceção é capturado sem derrubar o checkup", async () => {
+  const threatRunner = async () => { throw new Error("vt-cli ausente"); };
+  const r = await runSystemCheckup(
+    { modules: ["gpu", "threat"], paths: ["C:/x/ok.exe"] },
+    { queue: fakeQueue(), threatRunner },
+  );
+  assert.equal(r.results.gpu.ok, true);
+  assert.equal(r.results.threat.ok, false);
+  assert.match(r.results.threat.error, /vt-cli ausente/);
+});
+
+test("módulo desconhecido continua sendo rejeitado com threat na lista", async () => {
+  const r = await runSystemCheckup({ modules: ["cpu"] }, { queue: fakeQueue() });
+  assert.equal(r.ok, false);
+  assert.match(r.error, /threat/);
+});

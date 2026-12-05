@@ -193,3 +193,32 @@ test("vtHealth: binário presente devolve versão", async () => {
   assert.equal(r.vtFound, true);
   assert.match(r.version, /1\.3\.1/);
 });
+
+/* ---------- vtCacheStatus ---------- */
+
+test("vtCacheStatus: conta validas/expiradas/corrompidas e requestsSaved", async () => {
+  const { vtCacheStatus } = await import("../tools/vt-hash.js");
+  const dir = await mkdtemp(join(tmpdir(), "vt-status-"));
+  // 1 valida, 1 expirada, 1 corrompida, 1 arquivo que nao e cache (ignorado)
+  await writeFile(join(dir, `${HASH_A}.json`), JSON.stringify({ cachedAt: Date.now(), payload: { verdict: "clean" } }));
+  await writeFile(join(dir, `${HASH_B}.json`), JSON.stringify({ cachedAt: Date.now() - 25 * 3600000, payload: { verdict: "clean" } }));
+  await writeFile(join(dir, `${"c".repeat(64)}.json`), "{lixo");
+  await writeFile(join(dir, "notas.txt"), "ignorar");
+
+  const r = await vtCacheStatus({ dir, ttlMs: 24 * 3600000 });
+  assert.equal(r.ok, true);
+  assert.equal(r.exists, true);
+  assert.equal(r.counts.valid, 1);
+  assert.equal(r.counts.expired, 1);
+  assert.equal(r.counts.corrupt, 1);
+  assert.equal(r.counts.total, 3);
+  assert.equal(r.requestsSaved, 1, "so entradas validas economizam cota");
+});
+
+test("vtCacheStatus: cache inexistente nao lanca", async () => {
+  const { vtCacheStatus } = await import("../tools/vt-hash.js");
+  const r = await vtCacheStatus({ dir: join(tmpdir(), `nao-existe-${Date.now()}`) });
+  assert.equal(r.ok, true);
+  assert.equal(r.exists, false);
+  assert.equal(r.counts.total, 0);
+});

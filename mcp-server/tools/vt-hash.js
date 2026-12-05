@@ -20,7 +20,7 @@
 import { createHash } from "node:crypto";
 import { spawn } from "node:child_process";
 import { createReadStream } from "node:fs";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile, readdir } from "node:fs/promises";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -367,5 +367,57 @@ export async function vtHealth({ runner = runVtCli } = {}) {
     quota: { ...QUOTA },
     cacheDir: dirCachePadrao(),
     ...(saida.ok ? {} : { reason: motivoFalhaVt(saida.stderr, saida.error, saida.timedOut, saida.exitCode) }),
+  };
+}
+
+/**
+ * vt_cache_status — inspeciona o cache local (v10/data/vt-cache/) sem tocar na
+ * rede: entradas válidas/expiradas/corrompidas e quantas requisições o cache
+ * economizou (cada hit = 1 req a menos na cota de 500/dia).
+ */
+export async function vtCacheStatus({ dir = dirCachePadrao(), ttlMs = TTL_PADRAO_MS } = {}) {
+  const inicio = Date.now();
+  let arquivos;
+  try {
+    arquivos = await readdir(dir);
+  } catch {
+    return {
+      ok: true,
+      command: "vt.cache.status",
+      cacheDir: dir,
+      exists: false,
+      counts: { valid: 0, expired: 0, corrupt: 0, total: 0 },
+      requestsSaved: 0,
+      quota: { ...QUOTA },
+      totalWallTimeMs: Date.now() - inicio,
+    };
+  }
+  let valid = 0;
+  let expired = 0;
+  let corrupt = 0;
+  const agora = Date.now();
+  for (const nome of arquivos) {
+    if (!/^[a-f0-9]{64}\.json$/.test(nome)) continue;
+    try {
+      const parsed = JSON.parse(await readFile(join(dir, nome), "utf8"));
+      if (!parsed || typeof parsed.cachedAt !== "number" || !parsed.payload) { corrupt += 1; continue; }
+      if (agora - parsed.cachedAt > ttlMs) expired += 1;
+      else valid += 1;
+    } catch {
+      corrupt += 1;
+    }
+  }
+  const total = valid + expired + corrupt;
+  return {
+    ok: true,
+    command: "vt.cache.status",
+    cacheDir: dir,
+    exists: true,
+    counts: { valid, expired, corrupt, total },
+    // cada entrada válida no cache = 1 req que não precisa ir à VT nas próximas 24h
+    requestsSaved: valid,
+    quota: { ...QUOTA },
+    ttlHours: Math.round(ttlMs / 3600000),
+    totalWallTimeMs: Date.now() - inicio,
   };
 }

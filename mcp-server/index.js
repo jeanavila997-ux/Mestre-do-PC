@@ -24,7 +24,7 @@ import { createOperonMcp, operonToolSchemas } from "./operon/mcp.js";
 import { callMemoryTool, isMemoryTool, memoryToolSchemas } from "./memory-tools.js";
 import { runSystemCheckup } from "./tools/system-checkup.js";
 import { parseSwInternalsDump } from "./tools/browser-sw-parse.js";
-import { vtHashCheckup, vtHealth, QUOTA as VT_QUOTA } from "./tools/vt-hash.js";
+import { vtHashCheckup, vtHealth, vtCacheStatus, QUOTA as VT_QUOTA } from "./tools/vt-hash.js";
 import {
   inspectServiceWorkers,
   stopServiceWorker,
@@ -1352,17 +1352,23 @@ const EXTRA_TOOLS = [
   },
   {
     name: "diag_system_checkup",
-    description: "Checkup consolidado do Windows em lote: GPU/VRAM (inclui nvidia-smi quando presente), discos/volumes e S.M.A.R.T., e rede (ping ICMP + resolucao DNS). Roda no maximo 2 tarefas por vez e tolera falha parcial: se um modulo falhar ou estourar o tempo, os demais continuam no relatorio. Somente leitura — nao altera o sistema.",
+    description: "Checkup consolidado do Windows em lote: GPU/VRAM (inclui nvidia-smi quando presente), discos/volumes e S.M.A.R.T., e rede (ping ICMP + resolucao DNS). Roda no maximo 2 tarefas por vez e tolera falha parcial. Modulo opt-in 'threat' (MOD-VT): consulta hashes no VirusTotal SEM enviar arquivos — exige 'paths' e so roda quando listado em modules. Somente leitura — nao altera o sistema.",
     annotations: { readOnlyHint: true, destructiveHint: false },
     inputSchema: {
       type: "object",
       properties: {
         modules: {
           type: "array",
-          items: { type: "string", enum: ["gpu", "disk", "network"] },
+          items: { type: "string", enum: ["gpu", "disk", "network", "threat"] },
           minItems: 1,
-          maxItems: 3,
-          description: "Modulos do checkup (padrao: gpu, disk e network).",
+          maxItems: 4,
+          description: "Modulos do checkup (padrao: gpu, disk e network). 'threat' e opt-in e remoto (VirusTotal).",
+        },
+        paths: {
+          type: "array",
+          items: { type: "string" },
+          maxItems: 20,
+          description: "Caminhos locais dos arquivos para o modulo 'threat' (SHA-256 local; apenas o hash e consultado).",
         },
         pingTargets: {
           type: "array",
@@ -1417,6 +1423,12 @@ const EXTRA_TOOLS = [
       },
       required: ["paths"],
     },
+  },
+  {
+    name: "vt_cache_status",
+    description: `Inspeciona o cache local do MOD-VT (v10/data/vt-cache/) SEM tocar na rede: entradas validas/expiradas/corrompidas e quantas requisicoes o cache economizou da cota (${VT_QUOTA.perDay}/dia). Somente leitura.`,
+    annotations: { readOnlyHint: true, destructiveHint: false },
+    inputSchema: { type: "object", properties: {}, required: [] },
   },
   {
     name: "browser_sw_inspect",
@@ -1638,6 +1650,11 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       await auditLog(AuditLevel.ERROR, `${name}_failed`, { error: err?.message || String(err) });
       return { isError: true, content: [{ type: "text", text: `Falha em ${name}: ${err?.message || err}` }] };
     }
+  }
+
+  if (name === "vt_cache_status") {
+    const report = await vtCacheStatus();
+    return { isError: !report.ok, content: [{ type: "text", text: JSON.stringify(report, null, 2) }] };
   }
 
   if (name === "sync_obsidian" || name === "search_obsidian") {
