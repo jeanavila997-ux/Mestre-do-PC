@@ -21,7 +21,7 @@ import { createHash } from "node:crypto";
 import { spawn } from "node:child_process";
 import { createReadStream } from "node:fs";
 import { mkdir, readFile, writeFile, readdir, stat } from "node:fs/promises";
-import { join, dirname, basename, resolve } from "node:path";
+import { join, dirname, basename, resolve, relative, isAbsolute } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -499,5 +499,135 @@ export async function vtScanUpload(input = {}, { runner = runVtCli } = {}) {
     uploaded: true,
     preview,
     result: parsed.data || String(saida.stdout || "").trim().slice(0, 1200),
+  };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Evidência em Markdown para o Obsidian                                      */
+/* -------------------------------------------------------------------------- */
+
+const PROTECTED_VAULT_DIRS = new Set(["cofre", "cofre remoto", ".ssh", ".mcp-auth", ".obsidian"]);
+
+function safeIso(value) {
+  const d = value ? new Date(value) : new Date();
+  return Number.isFinite(d.getTime()) ? d.toISOString() : new Date().toISOString();
+}
+
+/** Escapa caracteres que quebrariam tabela/código no Markdown. */
+function mdCell(value) {
+  return String(value ?? "")
+    .replace(/\r?\n/g, " ")
+    .replace(/\|/g, "\\|")
+    .replace(/`/g, "'")
+    .slice(0, 400);
+}
+
+function resolveVaultPath(vaultPath) {
+  const home = resolve(process.env.USERPROFILE || process.env.HOME || "");
+  const vault = resolve(vaultPath || process.env.OBSIDIAN_VAULT_PATH || join(home, "Projetos"));
+  const rel = relative(home, vault);
+  if (!home || rel.startsWith("..") || isAbsolute(rel)) {
+    throw new Error("o vault deve estar dentro da pasta do usuário");
+  }
+  if (vault.split(/[\\/]/).some((part) => PROTECTED_VAULT_DIRS.has(part.toLowerCase()))) {
+    throw new Error("o vault aponta para uma pasta protegida");
+  }
+  return vault;
+}
+
+/**
+ * Converte um relatório do vt_hash_checkup (ou uma lista de resultados com a
+ * mesma forma) em uma nota Markdown de evidência, pronta para o sync_obsidian.
+ *
+ * Puro: não escreve nada em disco. A escrita é feita por writeVtEvidenceNote.
+ */
+export function buildVtEvidenceMarkdown(report = {}, { title = null } = {}) {
+  const results = Array.isArray(report) ? report : (Array.isArray(report.results) ? report.results : []);
+  const summary = (!Array.isArray(report) && report.summary) ? report.summary : {};
+  const generatedAt = safeIso(report.timestampUtc);
+  const verdicts = results.reduce((acc, r) => {
+    const v = r.ok ? (r.verdict || "unknown") : "erro";
+    acc[v] = (acc[v] || 0) + 1;
+    return acc;
+  }, {});
+  const contagem = Object.entries(verdicts).map(([k, v]) => `${k}: ${v}`).join(" · ") || "sem resultados";
+
+  const linhas = [];
+  linhas.push("---");
+  linhas.push("tipo: evidencia-threat-intel");
+  linhas.push("fonte: VirusTotal (hash-first)");
+  linhas.push(`gerado_em: ${generatedAt}`);
+  if (summary.requested != null) linhas.push(`arquivos_verificados: ${summary.requested}`);
+  linhas.push("---");
+  linhas.push("");
+  linhas.push(`# ${title || `Evidência VirusTotal — ${generatedAt.slice(0, 10)}`}`);
+  linhas.push("");
+  linhas.push("> Evidência gerada automaticamente pelo Mestre do PC. O arquivo **nunca** foi enviado:");
+  linhas.push("> apenas o SHA-256 foi consultado no VirusTotal.");
+  linhas.push("");
+  linhas.push(`Resumo: **${contagem}**`);
+  if (summary.cached != null || summary.networkCalls != null) {
+    linhas.push(`Cache: ${summary.cached ?? 0} hit(s) · rede: ${summary.networkCalls ?? 0} requisição(ões)`);
+  }
+  linhas.push("");
+  linhas.push("## Resultados");
+  linhas.push("");
+  linhas.push("| Arquivo | SHA-256 | Veredito | Maliciosos | Suspeitos | Motores |");
+  linhas.push("| :--- | :--- | :--- | ---: | ---: | ---: |");
+  for (const r of results) {
+    const nome = basename(String(r.path || "?"));
+    const hash = r.sha256 ? `\`${String(r.sha256).slice(0, 16)}…\`` : "—";
+    const veredito = r.ok ? (r.verdict || "unknown") : `erro: ${mdCell(r.reason || "falha")}`;
+    const m = r.stats?.malicious ?? "—";
+    const s = r.stats?.suspicious ?? "—";
+    const e = r.engines ?? "—";
+    linhas.push(`| ${mdCell(nome)} | ${hash} | ${mdCell(veredito)} | ${m} | ${s} | ${e} |`);
+  }
+  const falhas = summary.failures || [];
+  if (falhas.length) {
+    linhas.push("");
+    linhas.push("## Falhas");
+    linhas.push("");
+    for (const f of falhas) {
+      linhas.push(`- \`${mdCell(f.path || "?")}\`: ${mdCell(f.reason || "motivo desconhecido")}`);
+    }
+  }
+  linhas.push("");
+  linhas.push(`_Gerado em ${generatedAt} · cota gratuita: ${QUOTA.perMinute}/min, ${QUOTA.perDay}/dia._`);
+  linhas.push("");
+  return linhas.join("\n");
+}
+
+/**
+ * Grava a nota de evidência no vault (subpasta padrão `Mestre/Evidencias-VT`).
+ * Só escreve dentro do vault; nome de arquivo é gerado (sem entrada do usuário).
+ */
+export async function writeVtEvidenceNote(report = {}, {
+  vaultPath = process.env.OBSIDIAN_VAULT_PATH,
+  subdir = "Mestre/Evidencias-VT",
+  fileName = null,
+} = {}) {
+  const vault = resolveVaultPath(vaultPath);
+  const destino = join(vault, ...subdir.split("/"));
+  process.stdout.write(""); // no-op: mantém a função sem efeitos colaterais de log
+  try {
+    await mkdir(destino, { recursive: true });
+  } catch (e) {
+    if (e?.code !== "EEXIST") throw new Error(`não foi possível criar a pasta de evidências: ${e?.message || e}`);
+  }
+  const ts = safeIso(report.timestampUtc).replace(/[:.]/g, "-");
+  const nome = fileName
+    ? `${String(fileName).replace(/[^A-Za-z0-9._-]+/g, "_").slice(0, 80)}.md`
+    : `evidencia-vt-${ts}.md`;
+  const abs = join(destino, nome);
+  const conteudo = buildVtEvidenceMarkdown(report);
+  await writeFile(abs, conteudo, "utf8");
+  return {
+    ok: true,
+    command: "vt.evidence.write",
+    vaultPath: vault,
+    relativePath: relative(vault, abs).replaceAll("\\", "/"),
+    bytes: Buffer.byteLength(conteudo, "utf8"),
+    nextStep: "rode sync_obsidian para indexar a evidência e depois search_obsidian para consultá-la",
   };
 }

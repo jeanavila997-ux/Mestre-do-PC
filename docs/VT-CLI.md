@@ -69,6 +69,23 @@ URL/domínio/IP são 🟠 porque a consulta **revela à VirusTotal (Google) qual
 |---|---|
 | `vt_health` | versão + se a key está configurada + cota |
 | `vt_hash_checkup` | `[paths]` → SHA-256 local → `vt file` (com cache + rate limit) → verdict |
+| `vt_cache_status` | entradas do cache (válidas/expiradas/corrompidas) + economia de cota |
+| `vt_scan_upload` | camada 2 gated: dry-run por padrão, upload só com dupla confirmação |
+| `vt_evidence` | converte o relatório em nota Markdown de evidência (puro) |
+| `vt_evidence_write` | grava a evidência em `Mestre/Evidencias-VT/` no vault Obsidian |
+
+## Evidências no Obsidian
+
+Todo checkup pode virar evidência datada e pesquisável:
+
+```text
+vt_hash_checkup → vt_evidence_write → sync_obsidian → search_obsidian
+```
+
+A nota inclui frontmatter (`tipo: evidencia-threat-intel`, `fonte: VirusTotal (hash-first)`),
+tabela por arquivo (SHA-256 truncado, veredito, engines) e a seção de falhas. O caminho
+de gravação é fixo (`Mestre/Evidencias-VT`) e só é aceito dentro da pasta do usuário —
+pastas protegidas (`cofre`, `.ssh`, `.mcp-auth`, `.obsidian`) são recusadas.
 
 ## Não adicionar
 

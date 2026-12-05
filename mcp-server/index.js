@@ -24,7 +24,7 @@ import { createOperonMcp, operonToolSchemas } from "./operon/mcp.js";
 import { callMemoryTool, isMemoryTool, memoryToolSchemas } from "./memory-tools.js";
 import { runSystemCheckup } from "./tools/system-checkup.js";
 import { parseSwInternalsDump } from "./tools/browser-sw-parse.js";
-import { vtHashCheckup, vtHealth, vtCacheStatus, vtScanUpload, QUOTA as VT_QUOTA } from "./tools/vt-hash.js";
+import { vtHashCheckup, vtHealth, vtCacheStatus, vtScanUpload, buildVtEvidenceMarkdown, writeVtEvidenceNote, QUOTA as VT_QUOTA } from "./tools/vt-hash.js";
 import {
   inspectServiceWorkers,
   stopServiceWorker,
@@ -1448,6 +1448,33 @@ const EXTRA_TOOLS = [
     },
   },
   {
+    name: "vt_evidence",
+    description: "Converte um relatorio do vt_hash_checkup em nota Markdown de evidencia (threat intel) pronta para o Obsidian. Calculo puro: NAO grava nada — use vt_evidence_write para gravar no vault.",
+    annotations: { readOnlyHint: true, destructiveHint: false },
+    inputSchema: {
+      type: "object",
+      properties: {
+        report: { type: "object", description: "Relatorio do vt_hash_checkup (ou {results:[...]})." },
+        title: { type: "string", description: "Titulo opcional da nota." },
+      },
+      required: ["report"],
+    },
+  },
+  {
+    name: "vt_evidence_write",
+    description: "Grava a nota de evidencia do VirusTotal no vault Obsidian (subpasta Mestre/Evidencias-VT). Exige OBSIDIAN_VAULT_PATH (ou vaultPath) dentro da pasta do usuario; recusa pastas protegidas. Depois rode sync_obsidian para indexar.",
+    annotations: { readOnlyHint: false, destructiveHint: false },
+    inputSchema: {
+      type: "object",
+      properties: {
+        report: { type: "object", description: "Relatorio do vt_hash_checkup (ou {results:[...]})." },
+        vaultPath: { type: "string", description: "Vault alternativo (padrao OBSIDIAN_VAULT_PATH)." },
+        fileName: { type: "string", description: "Nome do arquivo (sem .md). Padrao: evidencia-vt-<timestamp>.md" },
+      },
+      required: ["report"],
+    },
+  },
+  {
     name: "browser_sw_inspect",
     description: "Estado VIVO dos service workers via CDP (Chrome/Edge com --remote-debugging-port=9222). Somente leitura: registros, versoes, runningStatus, clients controlados e kind (extension/page). Host travado em 127.0.0.1. Use o parser browser_sw_parse para dumps de texto offline.",
     annotations: { readOnlyHint: true, destructiveHint: false },
@@ -1700,6 +1727,28 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       ...(report.error ? { error: report.error } : {}),
     });
     return { isError: !report.ok, content: [{ type: "text", text: JSON.stringify(report, null, 2) }] };
+  }
+
+  if (name === "vt_evidence") {
+    const markdown = buildVtEvidenceMarkdown(args?.report || {}, { title: args?.title });
+    return { isError: false, content: [{ type: "text", text: markdown }] };
+  }
+
+  if (name === "vt_evidence_write") {
+    try {
+      const r = await writeVtEvidenceNote(args?.report || {}, {
+        ...(args?.vaultPath ? { vaultPath: args.vaultPath } : {}),
+        ...(args?.fileName ? { fileName: args.fileName } : {}),
+      });
+      await auditLog(AuditLevel.INFO, "vt_evidence_write", {
+        relativePath: r.relativePath,
+        bytes: r.bytes,
+      });
+      return { isError: false, content: [{ type: "text", text: JSON.stringify(r, null, 2) }] };
+    } catch (err) {
+      await auditLog(AuditLevel.WARNING, "vt_evidence_write_failed", { error: err?.message || String(err) });
+      return { isError: true, content: [{ type: "text", text: `Falha ao gravar evidencia: ${err?.message || err}` }] };
+    }
   }
 
   if (name === "scope_validate") {

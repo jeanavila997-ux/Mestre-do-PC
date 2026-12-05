@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, writeFile, readFile, readdir } from "node:fs/promises";
+import { mkdtemp, writeFile, readFile, readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
@@ -14,6 +14,7 @@ import {
   lookupFileHash,
   vtHashCheckup,
   vtHealth,
+  buildVtEvidenceMarkdown,
 } from "../tools/vt-hash.js";
 
 const HASH_A = "0".repeat(64);
@@ -263,4 +264,79 @@ test("vtScanUpload: upload real chama runner quando dupla confirmação está ok
   assert.equal(r.ok, true);
   assert.equal(r.uploaded, true);
   assert.deepEqual(argsRecebidos.slice(0, 3), ["scan", "file", p]);
+});
+
+/* ---------- evidência em Markdown para o Obsidian ---------- */
+
+function relatorioExemplo() {
+  return {
+    ok: true,
+    command: "vt.hash.checkup",
+    timestampUtc: "2026-12-05T10:00:00.000Z",
+    summary: {
+      requested: 2, succeeded: 1, failed: 1, cached: 0, networkCalls: 1,
+      failures: [{ path: "C:/x/sumiu.exe", reason: "arquivo inexistente" }],
+    },
+    results: [
+      {
+        index: 0, path: "C:/x/ok.exe", ok: true, sha256: "a".repeat(64),
+        verdict: "malicious", stats: { malicious: 3, suspicious: 1, undetected: 60 },
+        engines: 64, label: "trojan.generic",
+      },
+      { index: 1, path: "C:/x/sumiu.exe", ok: false, reason: "arquivo inexistente" },
+    ],
+  };
+}
+
+test("buildVtEvidenceMarkdown gera frontmatter, tabela e falhas", () => {
+  const md = buildVtEvidenceMarkdown(relatorioExemplo());
+  assert.match(md, /^---\ntipo: evidencia-threat-intel/);
+  assert.match(md, /fonte: VirusTotal \(hash-first\)/);
+  assert.match(md, /# Evidência VirusTotal — 2026-12-05/);
+  assert.match(md, /\*\*malicious: 1 · erro: 1\*\*/);
+  assert.match(md, /\| ok\.exe \|/);
+  assert.match(md, /trojan|malicious/);
+  assert.match(md, /## Falhas/);
+  assert.match(md, /sumiu\.exe/);
+  // o aviso de que o arquivo nunca foi enviado deve estar presente
+  assert.match(md, /nunca\*\* foi enviado|nunca/);
+});
+
+test("buildVtEvidenceMarkdown aceita lista pura e escapa pipes/newlines", () => {
+  const md = buildVtEvidenceMarkdown([
+    { path: "C:/x/a|b.exe", sha256: "b".repeat(64), ok: true, verdict: "clean", stats: { malicious: 0, suspicious: 0 }, engines: 60 },
+  ]);
+  assert.match(md, /a\\\|b\.exe/, "pipe escapado para não quebrar a tabela");
+  assert.ok(md.includes("---"));
+});
+
+test("writeVtEvidenceNote grava dentro do vault e devolve caminho relativo", async () => {
+  const { writeVtEvidenceNote } = await import("../tools/vt-hash.js");
+  const home = process.env.USERPROFILE || process.env.HOME;
+  const vault = join(home, "Projetos");
+  const r = await writeVtEvidenceNote(relatorioExemplo(), { vaultPath: vault });
+  try {
+    assert.equal(r.ok, true);
+    assert.match(r.relativePath, /^Mestre\/Evidencias-VT\/evidencia-vt-/);
+    const abs = join(vault, ...r.relativePath.split("/"));
+    const conteudo = await readFile(abs, "utf8");
+    assert.match(conteudo, /evidencia-threat-intel/);
+    assert.ok(r.bytes > 100);
+  } finally {
+    const abs = join(vault, ...r.relativePath.split("/"));
+    await rm(abs, { force: true });
+  }
+});
+
+test("writeVtEvidenceNote recusa vault protegido ou fora do home", async () => {
+  const { writeVtEvidenceNote } = await import("../tools/vt-hash.js");
+  await assert.rejects(
+    () => writeVtEvidenceNote(relatorioExemplo(), { vaultPath: "C:/cofre" }),
+    /pasta do usuário|protegida/,
+  );
+  const home = process.env.USERPROFILE || process.env.HOME;
+  await assert.rejects(
+    () => writeVtEvidenceNote(relatorioExemplo(), { vaultPath: join(home, "cofre") }),
+    /protegida/,
+  );
 });
