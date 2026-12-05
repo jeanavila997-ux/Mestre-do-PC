@@ -30,7 +30,8 @@
 - **Gate genérico `scope_validate`**: valida escopo/RoE (inline ou `scopePath` .json), janela temporal e allowlist de ações. Exemplos base: `wifi/scope/example-lab.json` e `wifi/lab-hosts.json`.
 
 ### security
-- **Dependabot**: zeradas as vulnerabilidades **críticas**. Overrides de dependência: `cross-spawn@7.1.1` (command injection no Windows), `ws@8.23.1`, `tar@8.0.2`, `node-forge@1.4.4`, `vite@6.4.6` (skill wifi). Raiz/mcp-server/browser-ext/wifi-web ficaram com **0**; v10 ficou sem críticas. Risco aceito documentado em `docs/SECURITY.md` (`zod@3` via desktop-commander).
+- **Dependabot**: `npm audit` **zerado em todos os projetos** (raiz, mcp-server, v10, browser-extension, wifi-web). O `desktop-commander` subiu para `0.3.5`, permitindo o override `zod@4.6.7` — o risco antes aceito foi eliminado. Novos overrides: `archiver@8`, `glob@14.0.7`, `readdir-glob@4`, `uuid@11.1.1`.
+- **Dependabot (histórico)**: primeira rodada zerou as vulnerabilidades **críticas**. Overrides de dependência: `cross-spawn@7.1.1` (command injection no Windows), `ws@8.23.1`, `tar@8.0.2`, `node-forge@1.4.4`, `vite@6.4.6` (skill wifi). Raiz/mcp-server/browser-ext/wifi-web ficaram com **0**; v10 ficou sem críticas. Risco aceito documentado em `docs/SECURITY.md` (`zod@3` via desktop-commander).
 
 ### fix
 - **Whitelist**: operações parametrizadas (`pattern`+`params`) movidas de `operations[]` para `templates[]` — em `operations[]` o `resolve(body.id)` não validava os params (regex nunca rodava). Agora `vt_file_lookup` rejeita hash hostil.

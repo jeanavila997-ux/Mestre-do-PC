@@ -24,14 +24,31 @@ Este software executa operações de manutenção do Windows. Faça backup e rev
 
 ## Dependências — estado do audit
 
-`npm audit` zerado na raiz, em `mcp-server/`, `browser-extension/` e na skill `analise-wifi-lan/web`. Overrides de segurança aplicados (padrão já usado em `mcp-server/package.json`):
+`npm audit` **zerado em todos os projetos**: raiz, `mcp-server/`, `v10/`,
+`browser-extension/` e a skill `analise-wifi-lan/web`.
 
-- `cross-spawn@7.1.1` — corrige **command injection no Windows** (crítica, GHSA-ghv9-86vm-4v8m). Relevante porque o launcher spawna processos.
-- `ws@8.23.1` — memory-exhaustion DoS (puppeteer/mqtt).
-- `tar@8.0.2` — symlink containment bypass; API `x`/`c` testada (round-trip OK), usada pelo `@qwen-code/cua-sdk`.
-- `node-forge@1.4.4` (sob `desktop-commander`) — ASN.1 OID truncation.
+### Overrides de segurança (padrão do `mcp-server/package.json`)
 
-### Risco aceito (documentado, não corrigido)
+| Pacote | Versão | Alerta |
+| :--- | :--- | :--- |
+| `cross-spawn` | `7.1.1` | **Command injection no Windows** (crítica) — o launcher spawna processos |
+| `tar` | `8.0.2` | Symlink containment bypass (API `x`/`c` testada em round-trip) |
+| `ws` | `8.23.1` | Memory-exhaustion DoS (puppeteer/mqtt) |
+| `node-forge` | `1.4.4` | ASN.1 OID truncation |
+| `archiver` | `8.0.0` | Cadeia do `exceljs` no `desktop-commander` |
+| `glob` | `14.0.7` | AbortSignal bypass / DoS por globparts |
+| `readdir-glob` | `4.0.0` | Cadeia do `archiver` |
+| `uuid` | `11.1.1` | Bounds check ausente em v3/v5/v6 |
+| `zod` | `4.6.7` | DoS na validação de coleções oversized |
 
-- **`zod@3` via `@wonderwhy-er/desktop-commander`** (GHSA-mrhx-c7xc-m3w5, DoS por validação de coleções oversized). O pacote declara `zod@^3.24.1`; forçar `zod@4` quebra a API (`.email()`, error maps). O vetor é validação de entrada do LLM/rede — mitigado por rodar local e pelo rate limiting do MCP. Reavaliar quando o `desktop-commander` publicar versão com `zod@4`.
-- **8 moderadas no `v10`** (glob/minimatch/archiver/uuid via `exceljs`): DoS/traversal em ferramentas de relatório, sem caminho de execução remota no launcher. Bumps são major com risco de quebra; monitorar releases do `desktop-commander`.
+O `@wonderwhy-er/desktop-commander` foi atualizado para `0.3.5`, que passou a
+aceitar `zod@4` — por isso o override de `zod` funciona sem quebrar a API.
+**Não há mais risco aceito em aberto nesta categoria.**
+
+### Regra
+
+Ao adicionar/atualizar dependência: rode `npm audit` em raiz, `mcp-server/`,
+`v10/`, `browser-extension/` e `skills-globais/03-rede/analise-wifi-lan/web`.
+Se um alerta só tiver correção com breaking change, registre aqui **com o motivo**
+e o caminho de execução (local/remoto) antes de aceitar.
+
