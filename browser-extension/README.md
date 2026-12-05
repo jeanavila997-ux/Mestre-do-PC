@@ -83,8 +83,12 @@ script `scripts/admin-tools.ps1`); a extensão nunca manda comando livre.
 
 A extensão só consegue falar com o launcher se:
 
-1. A variável `MESTRE_EXTENSION_TOKEN` estiver definida no ambiente do launcher.
-2. A origem da extensão (`chrome-extension://<id>` ou `moz-extension://<id>`) estiver na allowlist `MESTRE_EXTENSION_ORIGINS`.
+1. A variável `MESTRE_EXTENSION_TOKEN` estiver definida no ambiente do launcher
+   (ou o token gerado em `v10/data/extension-token.json` estiver configurado na extensão).
+2. A origem da extensão (`chrome-extension://<id>` ou `moz-extension://<id>`) for aceita:
+   o ID do Chrome/Edge é **fixo** (derivado de `"key"` no `manifest.json`) e já entra
+   sozinho na allowlist; IDs extras vão em `MESTRE_EXTENSION_ORIGINS` ou em
+   `v10/data/extension-origins.json` (`{"origins": ["moz-extension://<uuid>"]}`).
 3. As requisições enviarem os headers `X-Mestre-Client: browser-extension` e `X-Mestre-Extension-Token: <token>`.
 
 Nunca compartilhe o token. Ele é a única credencial da extensão.
@@ -134,7 +138,11 @@ python scripts/gerar-icones.py
 2. Ative o **Modo desenvolvedor**.
 3. Clique em **Carregar sem compactação**.
 4. Selecione a pasta `browser-extension`.
-5. Copie o ID da extensão e adicione-o em `MESTRE_EXTENSION_ORIGINS`.
+
+O ID do Chrome/Edge é fixo (`akdcecciainogmcpknhdfhnlhobbinbc`, derivado do `"key"`
+do manifest), então normalmente **não precisa** configurar origem. Só use
+`MESTRE_EXTENSION_ORIGINS` se você instalou uma versão antiga do ZIP (ID diferente)
+ou usa Firefox (`moz-extension://<uuid>`).
 
 ### 4. Configurar a extensão
 

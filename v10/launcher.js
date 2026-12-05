@@ -6,7 +6,7 @@
 
 import http from "node:http";
 import { spawn, spawnSync } from "node:child_process";
-import { randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { readFile, mkdir, writeFile } from "node:fs/promises";
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -66,10 +66,44 @@ function loadGeneratedExtensionToken() {
 }
 const EXTENSION_TOKEN_SOURCE = process.env.MESTRE_EXTENSION_TOKEN ? "env" : "gerado";
 const EXTENSION_TOKEN = process.env.MESTRE_EXTENSION_TOKEN || loadGeneratedExtensionToken();
-const EXTENSION_ORIGINS = (process.env.MESTRE_EXTENSION_ORIGINS || "")
-  .split(",")
-  .map((s) => s.trim())
-  .filter(Boolean);
+/** ID deterministico de extensao Chrome/Edge a partir da chave publica do manifest. */
+function extensionIdFromKey(base64Key) {
+  const der = Buffer.from(String(base64Key || ""), "base64");
+  if (!der.length) return "";
+  const hex = createHash("sha256").update(der).digest("hex").slice(0, 32);
+  return hex.replace(/[0-9a-f]/g, (c) => "abcdefghijklmnop"[parseInt(c, 16)]);
+}
+
+/**
+ * Origens da extensao, em uniao (nunca interseccao):
+ *  1. MESTRE_EXTENSION_ORIGINS (override manual, aceita "/*" no fim);
+ *  2. data/extension-origins.json ({"origins": [...]}) — util para o
+ *     moz-extension://<uuid> do Firefox, que muda por perfil;
+ *  3. ID fixo derivado de browser-extension/manifest.json ("key").
+ * Sem (3) o ID do Chrome muda quando a pasta/ZIP muda de lugar e o fetch da
+ * extensao passa a ser bloqueado por CORS (Access-Control-Allow-Origin cai
+ * para BASE_URL).
+ */
+function loadExtensionOrigins() {
+  const doEnv = (process.env.MESTRE_EXTENSION_ORIGINS || "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  let doArquivo = [];
+  try {
+    const lido = JSON.parse(readFileSync(join(__dirname, "data", "extension-origins.json"), "utf8"));
+    const lista = Array.isArray(lido) ? lido : (lido?.origins || []);
+    doArquivo = lista.map((s) => String(s).trim()).filter(Boolean);
+  } catch { /* arquivo opcional */ }
+  let doManifesto = [];
+  try {
+    const chave = JSON.parse(readFileSync(join(__dirname, "..", "browser-extension", "manifest.json"), "utf8"))?.key;
+    const id = extensionIdFromKey(chave);
+    if (id) doManifesto = [`chrome-extension://${id}`];
+  } catch { /* sem manifest: segue com env/arquivo */ }
+  return [...new Set([...doEnv, ...doArquivo, ...doManifesto])];
+}
+const EXTENSION_ORIGINS = loadExtensionOrigins();
 const NPP_TOKEN = process.env.MESTRE_NPP_TOKEN || "";
 const MAX_CONCURRENT_JOBS = 3;
 const JOB_TIMEOUT_MS = 15 * 60 * 1000;
