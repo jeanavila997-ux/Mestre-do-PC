@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createServer } from "node:net";
 import { readFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 
@@ -135,6 +136,29 @@ test("launcher rejeita origem de extensao nao allowlistada mesmo com token", asy
     body: JSON.stringify({ id: "ver_uso_ram" }),
   });
   assert.equal(res.status, 403);
+});
+
+test("launcher aceita o ID fixo derivado do 'key' do manifest sem configurar origem", async (t) => {
+  const manifest = JSON.parse(await readFile(join(root, "browser-extension", "manifest.json"), "utf8"));
+  assert.ok(manifest.key, "manifest deve declarar 'key' para fixar o ID da extensao");
+  const der = Buffer.from(manifest.key, "base64");
+  const hex = createHash("sha256").update(der).digest("hex").slice(0, 32);
+  const pinnedOrigin = "chrome-extension://" + hex.replace(/[0-9a-f]/g, (c) => "abcdefghijklmnop"[parseInt(c, 16)]);
+
+  const port = await reservePort();
+  const base = `http://127.0.0.1:${port}`;
+  const env = { ...process.env, MPC_PORT: String(port), MESTRE_EXTENSION_TOKEN: "test-token-123" };
+  delete env.MESTRE_EXTENSION_ORIGINS;
+  const child = spawn(process.execPath, [join(root, "v10", "launcher.js")], {
+    cwd: join(root, "v10"), env, windowsHide: true, stdio: "ignore",
+  });
+  t.after(() => child.kill());
+
+  await waitForServer(base);
+
+  const ping = await fetch(base + "/ping", { headers: { Origin: pinnedOrigin } });
+  assert.equal(ping.status, 200);
+  assert.equal(ping.headers.get("access-control-allow-origin"), pinnedOrigin);
 });
 
 test("manifest da extensao eh JSON valido e declara permissoes minimas", async () => {
