@@ -160,9 +160,36 @@
             <input id="mem-search" type="search" placeholder="Buscar memórias" />
             <button type="submit">Buscar</button>
           </form>
+          <div class="row">
+            <select id="mem-filter-scope" aria-label="Filtrar por escopo">
+              <option value="">Todos os escopos</option>
+              <option value="global">Global</option>
+              <option value="user">Usuário</option>
+              <option value="project">Projeto</option>
+              <option value="agent">Agente</option>
+              <option value="session">Sessão</option>
+            </select>
+            <select id="mem-filter-type" aria-label="Filtrar por tipo">
+              <option value="">Todos os tipos</option>
+              <option value="preference">Preferência</option>
+              <option value="decision">Decisão</option>
+              <option value="task">Tarefa</option>
+              <option value="note">Nota</option>
+              <option value="context">Contexto</option>
+              <option value="diagnostic">Diagnóstico</option>
+              <option value="command">Comando</option>
+              <option value="conversation">Conversa</option>
+              <option value="config">Configuração</option>
+            </select>
+            <button id="mem-export" type="button">Exportar</button>
+          </div>
           <form id="mem-form" class="stack">
+            <input id="mem-edit-id" type="hidden" />
             <label>Tipo
               <select id="mem-type">
+                <option value="preference">Preferência</option>
+                <option value="decision">Decisão</option>
+                <option value="task">Tarefa</option>
                 <option value="note">Nota</option>
                 <option value="context">Contexto</option>
                 <option value="diagnostic">Diagnóstico</option>
@@ -171,9 +198,20 @@
                 <option value="config">Configuração</option>
               </select>
             </label>
+            <label>Escopo
+              <select id="mem-scope">
+                <option value="user">Usuário</option>
+                <option value="project">Projeto</option>
+                <option value="global">Global</option>
+              </select>
+            </label>
+            <label id="mem-project-label" hidden>Projeto<input id="mem-project" type="text" value="mestre-do-pc" /></label>
             <label>Título<input id="mem-title" type="text" required /></label>
             <label>Conteúdo<textarea id="mem-content" rows="3" required></textarea></label>
-            <button type="submit">Salvar memória</button>
+            <div class="row">
+              <button id="mem-save" type="submit">Salvar memória</button>
+              <button id="mem-cancel-edit" type="button" hidden>Cancelar edição</button>
+            </div>
           </form>
           <div id="mem-list" class="cards"></div>
         </div>

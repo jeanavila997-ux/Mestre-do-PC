@@ -24,6 +24,7 @@ import { handleComputerUseRoutes } from "./computer-use-routes.js";
 import { handleProviderRoutes } from "./providers-routes.js";
 import { handleReaRoutes } from "./rea-routes.js";
 import { handleDshRoutes } from "./dsh-routes.js";
+import { context as buildMemoryContext } from "./memory-manager.js";
 import { handleMcpHttpEndpoint } from "./chat-integrado/grokbot-bridge.js";
 import { isAllowedWebOrigin, isNppOrigin, isTrustedClientOrigin, parseExtraOrigins } from "./security/origin-policy.js";
 import { createSessionToken, sameToken, isBrowserDocumentRequest, canBootstrapSession, injectSessionBootstrap } from "./security/session-gate.js";
@@ -557,6 +558,25 @@ async function proxyOllamaStream(path, req, res, allowOrigin = BASE_URL, maxBody
   if (guard) {
     const blocked = guard(body);
     if (blocked) return sendJson(res, 400, blocked, allowOrigin);
+  }
+  // Memória unificada (sqlite): injeta contexto recuperado no /api/chat do Ollama.
+  if (path === "/api/chat" && Array.isArray(body.messages)) {
+    const lastUser = [...body.messages].reverse().find((message) => message?.role === "user");
+    const query = typeof lastUser?.content === "string" ? lastUser.content : "";
+    if (query) {
+      const memoryContext = await buildMemoryContext({
+        query,
+        userId: body.memory?.userId || "default",
+        projectId: body.memory?.projectId,
+        agentId: body.memory?.agentId,
+        sessionId: body.memory?.sessionId,
+        maxChars: 4000,
+      });
+      if (memoryContext.text) {
+        body.messages.splice(1, 0, { role: "system", content: memoryContext.text });
+      }
+    }
+    delete body.memory;
   }
   let upstream;
   // Se o cliente desistir (Parar, troca de modelo, timeout), cancela também

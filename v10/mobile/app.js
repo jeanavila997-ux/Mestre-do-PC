@@ -870,7 +870,14 @@
           },
           body: JSON.stringify(attempt.flavor === "openai"
             ? { model: attempt.model || state.settings.model, messages, stream: true }
-            : { model: state.settings.model, messages, stream: true }),
+            : {
+                model: state.settings.model,
+                messages,
+                stream: true,
+                ...(attempt.url.endsWith("/ollama/chat")
+                  ? { memory: { userId: "default", projectId: "mestre-do-pc" } }
+                  : {}),
+              }),
         });
         if (!response.ok) {
           const text = await response.text();
@@ -905,6 +912,17 @@
       bubble.textContent = finalText;
       state.messages.push({ role: "assistant", content: finalText });
       persistMessage("assistant", finalText);
+      if (!isRouterTarget()) {
+        api("/memories/extract", {
+          method: "POST",
+          body: {
+            userText: content,
+            assistantText: finalText,
+            userId: "default",
+            projectId: "mestre-do-pc",
+          },
+        }).catch(() => {});
+      }
       if (state.settings.speak) speak(finalText);
     } catch (error) {
       const message = error.name === "AbortError" ? "Geração interrompida." : (error.message || "Falha no chat");
@@ -1326,16 +1344,36 @@
       title.textContent = memory.title || memory.type || "Memória";
       const body = document.createElement("p");
       body.textContent = memory.content || "";
-      copy.append(title, body);
-      card.append(copy);
+      const meta = document.createElement("small");
+      meta.textContent = `${memory.scope || "user"} · ${memory.type || "note"}${memory.lastUsedAt ? ` · usada ${new Date(memory.lastUsedAt).toLocaleString("pt-BR")}` : ""}`;
+      copy.append(title, body, meta);
+      const actions = document.createElement("div");
+      actions.className = "row";
+      const edit = document.createElement("button");
+      edit.type = "button";
+      edit.textContent = "Editar";
+      edit.addEventListener("click", () => startMemoryEdit(memory));
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.textContent = "Excluir";
+      remove.className = "danger";
+      remove.addEventListener("click", () => removeMemory(memory));
+      actions.append(edit, remove);
+      card.append(copy, actions);
       list.append(card);
     }
   }
 
   async function loadMemories() {
     try {
+      const scope = $("mem-filter-scope")?.value || "";
+      const type = $("mem-filter-type")?.value || "";
+      const params = new URLSearchParams({ limit: "200" });
+      if (scope) params.set("scope", scope);
+      if (type) params.set("type", type);
+      if (scope === "project") params.set("projectId", "mestre-do-pc");
       const [list, stats] = await Promise.all([
-        api("/memories/list?limit=200"),
+        api(`/memories/list?${params}`),
         api("/memories/stats"),
       ]);
       const memories = list.data.memories || [];
@@ -1350,6 +1388,64 @@
       $("mem-offline").hidden = false;
       renderMemoryStats(stats);
       renderMemories(Array.isArray(cached) ? cached : []);
+    }
+
+    function resetMemoryForm() {
+      $("mem-edit-id").value = "";
+      $("mem-title").value = "";
+      $("mem-content").value = "";
+      $("mem-save").textContent = "Salvar memória";
+      $("mem-cancel-edit").hidden = true;
+    }
+
+    function startMemoryEdit(memory) {
+      $("mem-edit-id").value = memory.id;
+      $("mem-type").value = memory.type || "note";
+      $("mem-scope").value = ["user", "project", "global"].includes(memory.scope) ? memory.scope : "user";
+      $("mem-project").value = memory.projectId || "mestre-do-pc";
+      $("mem-project-label").hidden = $("mem-scope").value !== "project";
+      $("mem-title").value = memory.title || "";
+      $("mem-content").value = memory.content || "";
+      $("mem-save").textContent = "Atualizar memória";
+      $("mem-cancel-edit").hidden = false;
+      $("mem-form").scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
+    async function removeMemory(memory) {
+      const confirmed = await openSheet({
+        title: "Excluir memória",
+        body: `Excluir “${memory.title || "Sem título"}”? Esta ação fica registrada na auditoria.`,
+        okLabel: "Excluir",
+        danger: true,
+      });
+      if (!confirmed) return;
+      try {
+        await api(`/memories/delete/${encodeURIComponent(memory.id)}`, { method: "DELETE" });
+        toast("Memória excluída");
+        await loadMemories();
+      } catch (error) {
+        toast(error.message || "Não foi possível excluir");
+      }
+    }
+
+    async function exportMemories() {
+      try {
+        const response = await fetch(`${apiBase()}/memories/export?format=json`, {
+          headers: {
+            "X-Mestre-Client": "v10-web",
+            ...(state.settings.mobileToken ? { "X-Mestre-Mobile-Token": state.settings.mobileToken } : {}),
+          },
+        });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const blob = await response.blob();
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(blob);
+        link.download = `mestre-memorias-${new Date().toISOString().slice(0, 10)}.json`;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      } catch (error) {
+        toast(`Falha ao exportar: ${error.message}`);
+      }
     }
   }
 
@@ -1627,17 +1723,20 @@
     $("mem-form").addEventListener("submit", async (event) => {
       event.preventDefault();
       try {
-        await api("/memories/create", {
-          method: "POST",
+        const id = $("mem-edit-id").value;
+        const scope = $("mem-scope").value;
+        await api(id ? `/memories/update/${encodeURIComponent(id)}` : "/memories/create", {
+          method: id ? "PUT" : "POST",
           body: {
             type: $("mem-type").value,
+            scope,
+            projectId: scope === "project" ? $("mem-project").value.trim() : undefined,
             title: $("mem-title").value.trim(),
             content: $("mem-content").value.trim(),
           },
         });
-        $("mem-title").value = "";
-        $("mem-content").value = "";
-        toast("Memória criada");
+        resetMemoryForm();
+        toast(id ? "Memória atualizada" : "Memória criada");
         await loadMemories();
       } catch (error) {
         toast(error.message || "Não foi possível salvar");
@@ -1647,6 +1746,13 @@
       event.preventDefault();
       searchMemories($("mem-search").value.trim());
     });
+    $("mem-filter-scope").addEventListener("change", loadMemories);
+    $("mem-filter-type").addEventListener("change", loadMemories);
+    $("mem-scope").addEventListener("change", () => {
+      $("mem-project-label").hidden = $("mem-scope").value !== "project";
+    });
+    $("mem-cancel-edit").addEventListener("click", resetMemoryForm);
+    $("mem-export").addEventListener("click", exportMemories);
     $("live-close").addEventListener("click", () => { $("live-log").hidden = true; });
     bindInstallDialog();
     bindPullToRefresh();
