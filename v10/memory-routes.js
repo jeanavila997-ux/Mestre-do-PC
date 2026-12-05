@@ -17,6 +17,7 @@ import {
   context,
   extractMemory,
   getMemoryStats,
+  refactorMemories,
 } from "./memory-manager.js";
 
 function readContext(url) {
@@ -169,6 +170,22 @@ export async function handleMemoryRoutes(req, res, url, { isAuthorized, allowedO
       sendJsonResponse(res, 200, { success: true, ...result }, allowedOrigin);
     } catch (error) {
       sendJsonResponse(res, 400, { error: error.message }, allowedOrigin);
+    }
+    return true;
+  }
+
+  // POST /memories/refactor - Refatora memórias com IA local (Ollama)
+  if (path === "/memories/refactor" && req.method === "POST") {
+    if (!isAuthorized(req)) {
+      sendJsonResponse(res, 403, { error: "Não autorizado." }, allowedOrigin);
+      return true;
+    }
+    try {
+      const result = await refactorMemories(await readBody(req, 64 * 1024));
+      sendJsonResponse(res, 200, { success: true, ...result }, allowedOrigin);
+    } catch (error) {
+      const offline = /ollama|abort/i.test(error.message || "");
+      sendJsonResponse(res, offline ? 503 : 400, { success: false, error: error.message }, allowedOrigin);
     }
     return true;
   }

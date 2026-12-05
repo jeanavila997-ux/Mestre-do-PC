@@ -442,6 +442,7 @@
                 <button class="btn btn-outline" onclick="exportMemories('xlsx')">📈 Excel</button>
                 <button class="btn btn-outline" onclick="exportMemories('json')">📄 JSON</button>
                 <button class="btn btn-outline" onclick="document.getElementById('importFile').click()">📥 Importar</button>
+                <button class="btn btn-outline" onclick="runRefactor()">🪄 Refatorar com IA</button>
                 <input type="file" id="importFile" accept=".json,.csv,.xml,.xlsx,.txt" style="display:none" onchange="importMemories(this)">
             </div>
         </div>
@@ -715,6 +716,39 @@
             
             navigator.clipboard.writeText(memory.content);
             showToast('Conteúdo copiado!', 'success');
+        }
+
+        // Refatora memórias com IA local (Ollama — llama3.2:3b por padrão)
+        async function runRefactor() {
+            if (!allMemories.length) {
+                showToast('Nenhuma memória para refatorar', 'error');
+                return;
+            }
+            const modelLabel = 'llama3.2:3b (local)';
+            if (!confirm(`Refatorar ${allMemories.length} memória(s) com IA local (${modelLabel})?\n\n` +
+                         '• Reescrita: textos limpos e normalizados em PT-BR\n' +
+                         '• Fusão: duplicatas/redundâncias viram uma única entrada\n\n' +
+                         'Recomendado exportar backup (📄 JSON) antes. Continuar?')) return;
+
+            showToast('Refatoração em andamento — pode levar alguns minutos...');
+            try {
+                const res = await apiFetch('/memories/refactor', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ mode: 'both', limit: 100 }),
+                });
+                const data = await res.json();
+                if (data.success) {
+                    showToast(`✅ Concluído (${data.model}): ${data.cleaned} reescrita(s), ${data.consolidated} fusão(ões)` +
+                              (data.mergedAway ? `, ${data.mergedAway} absorvida(s)` : '') +
+                              (data.errors?.length ? ` • ⚠️ ${data.errors.length} erro(s)` : ''), 'success');
+                    loadMemories();
+                } else {
+                    showToast('Erro: ' + (data.error || 'falha na refatoração'), 'error');
+                }
+            } catch (err) {
+                showToast('Erro ao refatorar: ' + err.message, 'error');
+            }
         }
 
         // Exporta memórias

@@ -617,6 +617,30 @@ const url = 'http://127.0.0.1:7777/memories/export?format=json&type=config';
 
 ---
 
+## 🪄 Refatoração de memórias com IA (V11.3+)
+
+Refatora o conteúdo armazenado com um modelo local via Ollama — reescrevendo entradas bagunçadas e fundindo duplicatas. Nada sai do PC.
+
+- **Modelo usado:** `llama3.2:3b` (padrão; escolhido pela biblioteca oficial da Ollama por ser otimizado para *summarization* e *prompt rewriting*, com português suportado oficialmente). Configure com `MESTRE_MEMORY_MODEL` (ex.: `gemma3:4b`, `qwen3:4b`).
+- **Como funciona:** saída JSON estruturada (`format: "json"`), lotes de até 8 memórias por chamada, timeout de 180s por chamada (`MESTRE_MEMORY_REFACTOR_TIMEOUT_MS`).
+- **Modos:** `clean` (reescreve cada memória), `consolidate` (funde duplicatas/redundantes) e `both` (padrão).
+- **Segurança:** o modelo só pode alterar ids presentes no lote; consolidações são exclusão suave com trilha de auditoria (`memory_audit`: `refactor`, `forget`) e metadata `mergedFrom`/`refactoredAt` registradas.
+
+**Uso via API:**
+
+```bash
+curl -X POST http://127.0.0.1:7777/memories/refactor \
+  -H "X-Mestre-Client: mcp" -H "X-Mestre-Mcp-Token: $MESTRE_LOCAL_MCP_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"mode":"both","dryRun":false,"limit":100}'
+```
+
+**Resposta:** `{ success, model, scanned, cleaned, consolidated, mergedAway, changes[], errors[] }` — com `dryRun: true` as mudanças voltam em `changes[]` sem aplicar.
+
+**Na interface:** botão **🪄 Refatorar com IA** na página de memórias (`memories.html`).
+
+---
+
 ## 📈 Roadmap
 
 - [ ] Criar MCP tools para gestão de memórias

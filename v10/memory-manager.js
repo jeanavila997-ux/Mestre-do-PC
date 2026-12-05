@@ -16,6 +16,13 @@ const MAX_TITLE = 200;
 const MAX_CONTENT = 20_000;
 const MAX_PAGE_SIZE = 200;
 
+// Refatoração de memórias com IA local (Ollama).
+// Modelo padrão: llama3.2:3b (ollama.com/library — otimizado para sumarização,
+// reescrita de prompts e multilíngue com português suportado oficialmente).
+const OLLAMA_URL = process.env.OLLAMA_URL || "http://127.0.0.1:11434";
+const REFACTOR_MODEL = process.env.MESTRE_MEMORY_MODEL || "llama3.2:3b";
+const REFACTOR_TIMEOUT_MS = Math.max(5_000, Number(process.env.MESTRE_MEMORY_REFACTOR_TIMEOUT_MS) || 180_000);
+
 export const MemoryType = Object.freeze({
   CONVERSATION: "conversation",
   COMMAND: "command",
@@ -503,6 +510,242 @@ export async function extractMemory({ userText, assistantText = "", ...scope } =
     metadata: { assistantSummary: String(assistantText || "").slice(0, 300) },
   }, { automatic: true });
   return { save: true, memory: saved, reason: "Informação estável detectada." };
+}
+
+// ── Refatoração de memórias com IA (Ollama) ────────────────────────
+
+const REFACTOR_CLEAN_PROMPT = [
+  "Você é o otimizador de memórias do assistente Mestre do PC.",
+  "Reescreva cada memória abaixo em português do Brasil, clara, factual e concisa.",
+  "Regras: nunca invente informações; nunca mude o sentido; remova redundâncias, digitações erradas e ruído;",
+  "padronize nomes próprios e caminhos; mantenha fatos técnicos exatos (portas, versões, caminhos).",
+  "Título com até 100 caracteres; conteúdo com até 2000 caracteres.",
+  "Se a memória já estiver boa, devolva-a praticamente igual (apenas polida).",
+  'Responda SOMENTE com JSON: {"memories":[{"id":"...","title":"...","content":"..."}]} usando exatamente os ids recebidos.',
+].join("\n");
+
+const REFACTOR_MERGE_PROMPT = [
+  "Você é o consolidador de memórias do assistente Mestre do PC.",
+  "Identifique memórias duplicadas, redundantes ou muito semelhantes e funda cada grupo em uma única entrada,",
+  "preservando todos os fatos distintos do grupo (não descarte informação única). Escreva em português do Brasil.",
+  "Memórias que tratam de assuntos diferentes devem permanecer separadas.",
+  'Responda SOMENTE com JSON: {"merged":[{"id":"<id principal do grupo>","title":"...","content":"...","mergeIds":["<outros ids fundidos>"]}]}.',
+  'Se nada puder ser fundido, responda {"merged":[]}.',
+].join("\n");
+
+async function callOllamaJson(model, messages) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REFACTOR_TIMEOUT_MS);
+  try {
+    const response = await fetch(`${OLLAMA_URL}/api/chat`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model,
+        messages,
+        stream: false,
+        format: "json",
+        keep_alive: "10m",
+        options: { temperature: 0.2, num_predict: 700 },
+      }),
+      signal: controller.signal,
+    });
+    if (!response.ok) {
+      const detail = (await response.text().catch(() => "")).slice(0, 200);
+      throw new Error(`Ollama respondeu ${response.status}: ${detail}`);
+    }
+    const payload = await response.json();
+    return String(payload?.message?.content ?? "");
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function parseAiJson(text) {
+  const raw = String(text || "").trim();
+  const candidates = [raw, raw.match(/\{[\s\S]*\}/)?.[0]].filter(Boolean);
+  for (const candidate of candidates) {
+    try { return JSON.parse(candidate); } catch { /* tenta o próximo */ }
+  }
+  return null;
+}
+
+function chunk(array, size) {
+  const parts = [];
+  for (let index = 0; index < array.length; index += size) parts.push(array.slice(index, index + size));
+  return parts;
+}
+
+/**
+ * Refatora memórias armazenadas usando um modelo local via Ollama.
+ * - "clean": reescreve/normaliza cada memória individualmente;
+ * - "consolidate": funde duplicatas/redundâncias em entradas únicas;
+ * - "both": executa as duas etapas (limpeza primeiro, fusão depois).
+ * @param {object} options
+ * @param {"clean"|"consolidate"|"both"} [options.mode="both"]
+ * @param {string}   [options.model]           Modelo Ollama (default MESTRE_MEMORY_MODEL || llama3.2:3b)
+ * @param {boolean}  [options.dryRun=false]    Retorna propostas sem aplicar
+ * @param {number}   [options.limit=100]       Máximo de memórias analisadas
+ * @param {number}   [options.batchSize=8]     Memórias por chamada ao modelo
+ * @param {object}   [options.userId/projectId/agentId/sessionId/scope/type/tags] Filtros de escopo
+ * @returns {object} { model, mode, dryRun, scanned, cleaned, consolidated, mergedAway, changes[], errors[] }
+ */
+export async function refactorMemories(options = {}) {
+  const mode = ["clean", "consolidate", "both"].includes(options.mode) ? options.mode : "both";
+  const model = typeof options.model === "string" && options.model.trim()
+    ? options.model.trim().slice(0, 120)
+    : REFACTOR_MODEL;
+  const dryRun = options.dryRun === true;
+  const batchSize = Math.min(12, Math.max(1, Number(options.batchSize) || 8));
+  const limit = Math.min(500, Math.max(1, Number(options.limit) || 100));
+  const filters = {
+    userId: options.userId ?? options.user_id,
+    projectId: options.projectId ?? options.project_id,
+    agentId: options.agentId ?? options.agent_id,
+    sessionId: options.sessionId ?? options.session_id,
+    scope: options.scope,
+    type: options.type,
+    tags: options.tags,
+  };
+  const now = new Date().toISOString();
+  const result = {
+    model,
+    mode,
+    dryRun,
+    scanned: 0,
+    cleaned: 0,
+    consolidated: 0,
+    mergedAway: 0,
+    changes: [],
+    errors: [],
+  };
+
+  const initial = await listMemories({ ...filters, limit });
+  result.scanned = initial.length;
+  if (!initial.length) return result;
+
+  const refactorContext = { ...filters };
+
+  // ── Etapa 1: limpeza individual (clean) ─────────────────────────
+  if (mode === "clean" || mode === "both") {
+    for (const batch of chunk(initial, batchSize)) {
+      const listing = batch
+        .map((m, i) => `${i + 1}. id:${m.id} | título:${JSON.stringify(m.title.slice(0, 150))} | conteúdo:${JSON.stringify(m.content.slice(0, 1_500))}`)
+        .join("\n");
+      let parsed;
+      try {
+        parsed = parseAiJson(await callOllamaJson(model, [
+          { role: "system", content: REFACTOR_CLEAN_PROMPT },
+          { role: "user", content: `Memórias:\n${listing}` },
+        ]));
+      } catch (error) {
+        result.errors.push(`limpeza (lote de ${batch.length}): ${error.message}`);
+        continue;
+      }
+      const candidates = Array.isArray(parsed?.memories) ? parsed.memories : [];
+      const allowed = new Set(batch.map((m) => m.id));
+      for (const candidate of candidates) {
+        if (!candidate || typeof candidate.id !== "string" || !allowed.has(candidate.id)) continue;
+        const title = String(candidate.title ?? "").trim();
+        const content = String(candidate.content ?? "").trim();
+        if (!content) continue;
+        const original = batch.find((m) => m.id === candidate.id);
+        if (title === original?.title && content === original?.content) continue;
+        const change = {
+          kind: "clean",
+          id: candidate.id,
+          title: title.slice(0, MAX_TITLE),
+          content: content.slice(0, MAX_CONTENT),
+          applied: false,
+        };
+        if (!dryRun) {
+          try {
+            const before = await getMemory(candidate.id, refactorContext);
+            if (!before) continue;
+            await updateMemory(candidate.id, {
+              title: change.title,
+              content: change.content,
+              metadata: { refactoredAt: now, refactorModel: model },
+            }, refactorContext);
+            change.applied = true;
+            result.cleaned++;
+          } catch (error) {
+            result.errors.push(`limpeza ${candidate.id}: ${error.message}`);
+            continue;
+          }
+        }
+        result.changes.push(change);
+      }
+    }
+  }
+
+  // ── Etapa 2: fusão de duplicatas (consolidate) ──────────────────
+  if (mode === "consolidate" || mode === "both") {
+    const current = mode === "both" ? await listMemories({ ...filters, limit }) : initial;
+    for (const batch of chunk(current, batchSize)) {
+      if (batch.length < 2) continue;
+      const listing = batch
+        .map((m, i) => `${i + 1}. id:${m.id} | ${m.scope}/${m.type} | atualizada:${m.updatedAt} | título:${JSON.stringify(m.title.slice(0, 150))} | conteúdo:${JSON.stringify(m.content.slice(0, 1_200))}`)
+        .join("\n");
+      let parsed;
+      try {
+        parsed = parseAiJson(await callOllamaJson(model, [
+          { role: "system", content: REFACTOR_MERGE_PROMPT },
+          { role: "user", content: `Memórias:\n${listing}` },
+        ]));
+      } catch (error) {
+        result.errors.push(`consolidação (lote de ${batch.length}): ${error.message}`);
+        continue;
+      }
+      const candidates = Array.isArray(parsed?.merged) ? parsed.merged : [];
+      const allowed = new Set(batch.map((m) => m.id));
+      const consumed = new Set();
+      for (const candidate of candidates) {
+        if (!candidate || typeof candidate.id !== "string" || !allowed.has(candidate.id) || consumed.has(candidate.id)) continue;
+        const mergeIds = Array.isArray(candidate.mergeIds)
+          ? candidate.mergeIds.map(String).filter((id) => allowed.has(id) && id !== candidate.id && !consumed.has(id))
+          : [];
+        if (!mergeIds.length) continue;
+        const title = String(candidate.title ?? "").trim() || batch.find((m) => m.id === candidate.id)?.title || "Memória consolidada";
+        const content = String(candidate.content ?? "").trim();
+        if (!content) continue;
+        const change = {
+          kind: "merge",
+          id: candidate.id,
+          mergeIds,
+          title: title.slice(0, MAX_TITLE),
+          content: content.slice(0, MAX_CONTENT),
+          applied: false,
+        };
+        mergeIds.forEach((id) => consumed.add(id));
+        if (!dryRun) {
+          try {
+            const primary = await getMemory(candidate.id, refactorContext);
+            if (!primary) continue;
+            await updateMemory(candidate.id, {
+              type: VALID_TYPES.has(candidate.type) ? candidate.type : primary.type,
+              title: change.title,
+              content: change.content,
+              metadata: { consolidatedAt: now, refactorModel: model, mergedFrom: mergeIds },
+            }, refactorContext);
+            for (const id of mergeIds) await forget(id, refactorContext);
+            change.applied = true;
+            result.consolidated++;
+            result.mergedAway += mergeIds.length;
+          } catch (error) {
+            result.errors.push(`consolidação ${candidate.id}: ${error.message}`);
+            continue;
+          }
+        }
+        result.changes.push(change);
+      }
+    }
+  }
+
+  if (result.cleaned || result.consolidated) {
+    audit(null, "refactor", { model, mode, dryRun, cleaned: result.cleaned, consolidated: result.consolidated, mergedAway: result.mergedAway });
+  }
+  return result;
 }
 
 export function memoriesToCSV(memories) {
