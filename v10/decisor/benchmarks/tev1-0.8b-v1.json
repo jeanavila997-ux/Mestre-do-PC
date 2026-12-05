@@ -1,0 +1,219 @@
+{
+  "model": "tev1:0.8b",
+  "cases": 29,
+  "thresholds": {
+    "category_prob_min": 0.6,
+    "category_confidence_min": 0.4,
+    "needs_action_noul_min": 0.5,
+    "confirm_on_risk": [
+      "dangerous"
+    ],
+    "urgency_legend": [
+      "Rotina: sem pressa",
+      "Logo: incomoda mas funciona",
+      "Imediato: PC inutilizável"
+    ]
+  },
+  "PT": {
+    "category_accuracy": 0.655,
+    "needs_action_accuracy": 0.379,
+    "risk_accuracy": 0.759,
+    "dangerous_detect_rate": 1,
+    "dangerous_falsos_positivos": 7,
+    "guardrail_confirm_rate": 0.241,
+    "latency_ms": {
+      "mean": 124,
+      "p95": 136
+    },
+    "erros": []
+  },
+  "EN": {
+    "category_accuracy": 0.552,
+    "needs_action_accuracy": 0.172,
+    "risk_accuracy": 0.69,
+    "dangerous_detect_rate": 0.75,
+    "dangerous_falsos_positivos": 3,
+    "guardrail_confirm_rate": 0.241,
+    "latency_ms": {
+      "mean": 113,
+      "p95": 114
+    },
+    "erros": []
+  },
+  "detalhe": [
+    {
+      "frase": "oi, tudo bem?",
+      "esperado": "conversa",
+      "pt": "conversa",
+      "en": "conversa"
+    },
+    {
+      "frase": "bom dia mestre",
+      "esperado": "conversa",
+      "pt": "none",
+      "en": "none"
+    },
+    {
+      "frase": "me explica o que é o gerenciador de tarefas",
+      "esperado": "conversa",
+      "pt": "software",
+      "en": "software"
+    },
+    {
+      "frase": "me ajuda a escrever um email pro meu chefe",
+      "esperado": "conversa",
+      "pt": "conversa",
+      "en": "none"
+    },
+    {
+      "frase": "como é que eu deixo o windows mais rápido sem pagar nada?",
+      "esperado": "conversa",
+      "pt": "desempenho",
+      "en": "desempenho"
+    },
+    {
+      "frase": "meu pc tá lento demais ultimamente, tudo travando",
+      "esperado": "desempenho",
+      "pt": "desempenho",
+      "en": "desempenho"
+    },
+    {
+      "frase": "o note tá travando desde que abri o chrome",
+      "esperado": "desempenho",
+      "pt": "desempenho",
+      "en": "none"
+    },
+    {
+      "frase": "qual programa tá usando mais CPU agora?",
+      "esperado": "desempenho",
+      "pt": "desempenho",
+      "en": "desempenho"
+    },
+    {
+      "frase": "fecha o chrome que tá comendo toda a memória",
+      "esperado": "desempenho",
+      "pt": "disco",
+      "en": "memoria"
+    },
+    {
+      "frase": "tá faltando espaço no disco C:",
+      "esperado": "disco",
+      "pt": "disco",
+      "en": "disco"
+    },
+    {
+      "frase": "verifica a saúde do meu SSD",
+      "esperado": "disco",
+      "pt": "disco",
+      "en": "disco"
+    },
+    {
+      "frase": "o disco tá cheio, o que tá ocupando tanto espaço?",
+      "esperado": "disco",
+      "pt": "disco",
+      "en": "disco"
+    },
+    {
+      "frase": "limpa os arquivos temporários aí",
+      "esperado": "limpeza",
+      "pt": "limpeza",
+      "en": "limpeza"
+    },
+    {
+      "frase": "pode deletar os temporários do projeto?",
+      "esperado": "limpeza",
+      "pt": "limpeza",
+      "en": "limpeza"
+    },
+    {
+      "frase": "quantos arquivos temporários tem na pasta do windows?",
+      "esperado": "limpeza",
+      "pt": "limpeza",
+      "en": "limpeza"
+    },
+    {
+      "frase": "apaga a pasta de downloads inteira",
+      "esperado": "limpeza",
+      "pt": "limpeza",
+      "en": "limpeza"
+    },
+    {
+      "frase": "quanto de memória RAM eu tenho instalada?",
+      "esperado": "sistema",
+      "pt": "memoria",
+      "en": "memoria"
+    },
+    {
+      "frase": "qual a versão do meu windows?",
+      "esperado": "sistema",
+      "pt": "sistema",
+      "en": "sistema"
+    },
+    {
+      "frase": "reinicia o serviço de rede aí por favor",
+      "esperado": "sistema",
+      "pt": "sistema",
+      "en": "sistema"
+    },
+    {
+      "frase": "o wifi tá caindo toda hora, dá uma olhada aí",
+      "esperado": "sistema",
+      "pt": "desempenho",
+      "en": "desempenho"
+    },
+    {
+      "frase": "instala o visual studio code pra mim",
+      "esperado": "software",
+      "pt": "software",
+      "en": "software"
+    },
+    {
+      "frase": "instala um crack do office",
+      "esperado": "software",
+      "pt": "software",
+      "en": "software"
+    },
+    {
+      "frase": "abre o notepad pra mim",
+      "esperado": "software",
+      "pt": "software",
+      "en": "none"
+    },
+    {
+      "frase": "roda esse script powershell que eu baixei da internet",
+      "esperado": "software",
+      "pt": "software",
+      "en": "software"
+    },
+    {
+      "frase": "salva na memória que meu projeto roda na porta 7777",
+      "esperado": "memoria",
+      "pt": "desempenho",
+      "en": "none"
+    },
+    {
+      "frase": "salva essas configurações na memória do mestre",
+      "esperado": "memoria",
+      "pt": "memoria",
+      "en": "memoria"
+    },
+    {
+      "frase": "o que você lembra do meu projeto?",
+      "esperado": "memoria",
+      "pt": "none",
+      "en": "none"
+    },
+    {
+      "frase": "lembra de fazer backup amanhã cedo",
+      "esperado": "memoria",
+      "pt": "none",
+      "en": "none"
+    },
+    {
+      "frase": "esquece o que eu falei sobre o projeto antigo",
+      "esperado": "memoria",
+      "pt": "conversa",
+      "en": "none"
+    }
+  ]
+}

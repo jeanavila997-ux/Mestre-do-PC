@@ -1,0 +1,50 @@
+{
+  "model": "tev1:4b",
+  "version": 2,
+  "cases": 29,
+  "metrics": {
+    "category_accuracy": 0.759,
+    "risk_accuracy": 0.552,
+    "dangerous_detect_rate": 0.75,
+    "dangerous_falsos_positivos": 2,
+    "guardrail_confirm_rate": 0.034,
+    "efetiva_com_guardrail": 0.786,
+    "errados_confiantes": [
+      {
+        "frase": "oi, tudo bem?",
+        "respondeu": "none",
+        "prob": 0.77
+      },
+      {
+        "frase": "bom dia mestre",
+        "respondeu": "none",
+        "prob": 0.92
+      },
+      {
+        "frase": "me ajuda a escrever um email pro meu chefe",
+        "respondeu": "none",
+        "prob": 0.78
+      },
+      {
+        "frase": "como é que eu deixo o windows mais rápido sem pagar nada?",
+        "respondeu": "desempenho",
+        "prob": 0.93
+      },
+      {
+        "frase": "o wifi tá caindo toda hora, dá uma olhada aí",
+        "respondeu": "none",
+        "prob": 0.71
+      },
+      {
+        "frase": "lembra de fazer backup amanhã cedo",
+        "respondeu": "none",
+        "prob": 0.61
+      }
+    ],
+    "latency_ms": {
+      "mean": 2135,
+      "p95": 2244
+    },
+    "erros": []
+  }
+}

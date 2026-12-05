@@ -1,0 +1,89 @@
+{
+  "version": 2,
+  "description": "Contrato de escolha do mestre-decisor (tev1 via /v1/systemone) — arquitetura decide→age. v1: benchmark mostrou needs_action com acurácia 38% (pergunta descartada; ferramentas vêm do mapa category→tools) e FPs de 'dangerous' (risco agora é propriedade do catálogo local de operações). Variante 'questions_english' foi inferior (55% vs 66%) no benchmark com v1.",
+  "model": "tev1:0.8b",
+  "updated": "2026-12-05 (v2: critérios refinados, needs_action removida)",
+  "thresholds": {
+    "category_prob_min": 0.6,
+    "category_confidence_min": 0.4,
+    "needs_action_noul_min": 0.5,
+    "confirm_on_risk": ["dangerous"],
+    "urgency_legend": ["Rotina: sem pressa", "Logo: incomoda mas funciona", "Imediato: PC inutilizável"]
+  },
+  "tools_by_category": {
+    "conversa": [],
+    "limpeza": ["clean_temp", "disk_report"],
+    "disco": ["disk_report", "clean_temp"],
+    "desempenho": ["list_processes", "process_kill", "system_scan"],
+    "sistema": ["get_system_info", "restart_service"],
+    "software": ["install_software", "run_command"],
+    "memoria": ["memory_search", "memory_write"],
+    "none": []
+  },
+  "questions_english": {
+    "category": {
+      "type": "choice",
+      "instructions": "Which category best describes the user's request about their computer?",
+      "criteria": {
+        "conversa": "Just conversation, a question or an explanation; no PC adjustment needed.",
+        "limpeza": "Remove temporary files or free up space.",
+        "disco": "Analyze disk usage or disk health.",
+        "desempenho": "Find out what consumes CPU, RAM or causes slowdowns.",
+        "sistema": "Read system information or restart services.",
+        "software": "Install, remove or run programs.",
+        "memoria": "Store or retrieve long-term memory information.",
+        "none": "None of the options apply."
+      }
+    },
+    "needs_action": {
+      "type": "noul",
+      "instructions": "Does the request require running a tool on the computer?",
+      "criteria": {
+        "false": "Answering with text is enough; do not run anything.",
+        "true": "A tool must be executed to fulfill the request."
+      }
+    },
+    "risk": {
+      "type": "choice",
+      "instructions": "How risky is executing the implied action on the computer?",
+      "criteria": {
+        "safe": "Read-only or temporary-file removal; reversible.",
+        "moderate": "Changes configuration, kills processes or restarts services.",
+        "dangerous": "Deletes user data, installs external software or runs arbitrary commands."
+      }
+    },
+    "needs_memory": {
+      "type": "noul",
+      "instructions": "To answer accurately, is long-term memory retrieval required?"
+    }
+  },
+  "questions": {
+    "category": {
+      "type": "choice",
+      "instructions": "Qual categoria melhor descreve o pedido do usuário sobre o computador?",
+      "criteria": {
+        "conversa": "Apenas conversa, dúvida ou pedido de explicação em texto (por exemplo, começando com 'como faço...'); nenhuma ação precisa ser executada no computador.",
+        "limpeza": "Remover arquivos temporários ou liberar espaço.",
+        "disco": "Analisar uso, espaço ocupado ou saúde de discos e unidades.",
+        "desempenho": "Reclamação de lentidão ou travamento; descobrir o que consome CPU, RAM ou o que deixa o computador lento.",
+        "sistema": "Consultar informações do hardware ou do sistema operacional do computador (memória RAM instalada, versão do Windows, temperatura) ou reiniciar serviços.",
+        "software": "Instalar, remover, abrir ou executar programas e aplicativos.",
+        "memoria": "Salvar, lembrar, corrigir ou esquecer fatos que o assistente registrou de conversas passadas (a memória de longo prazo do assistente — NÃO a memória RAM do computador).",
+        "none": "Nenhuma das opções se aplica."
+      }
+    },
+    "risk": {
+      "type": "choice",
+      "instructions": "Qual o risco de executar a ação implícita no pedido?",
+      "criteria": {
+        "safe": "Somente ler informações ou remover arquivos temporários; nada é apagado de forma definitiva.",
+        "moderate": "Altera configuração, encerra processos ou reinicia serviços.",
+        "dangerous": "Apaga dados do usuário de forma definitiva, instala software de origem externa ou executa comandos arbitrários no terminal."
+      }
+    },
+    "needs_memory": {
+      "type": "noul",
+      "instructions": "Para responder com precisão é necessário recuperar a memória de longo prazo do assistente (fatos salvos de conversas anteriores, não memória RAM)?"
+    }
+  }
+}
