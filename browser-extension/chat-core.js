@@ -132,3 +132,71 @@ export function validarHabilidades(valor) {
   }
   return out;
 }
+
+/* ---------- Acervo de habilidades salvas ---------- */
+
+export const LIMITE_HABILIDADES_SALVAS = 50;
+
+let sequencia = 0;
+
+/** Anota id, origem e horário numa habilidade sugerida (null se inválida). */
+export function habilidadeSalvavel(habilidade, { origem = "", agora = new Date().toISOString() } = {}) {
+  const [item] = validarHabilidades([habilidade]);
+  if (!item) return null;
+  sequencia += 1;
+  return {
+    ...item,
+    id: `hab-${Date.now().toString(36)}-${sequencia}`,
+    origem: String(origem || "").slice(0, 300),
+    criadoEm: String(agora),
+  };
+}
+
+/** Normaliza o acervo lido do storage (descarta lixo e duplicatas por nome). */
+export function normalizarSalvas(salvo) {
+  if (!Array.isArray(salvo)) return [];
+  const vistos = new Set();
+  const out = [];
+  for (const h of salvo) {
+    const [item] = validarHabilidades([h]);
+    if (!item) continue;
+    const chave = item.nome.toLowerCase();
+    if (vistos.has(chave)) continue;
+    vistos.add(chave);
+    out.push({
+      ...item,
+      id: String(h?.id || `legado-${out.length}`),
+      origem: String(h?.origem || "").slice(0, 300),
+      criadoEm: String(h?.criadoEm || ""),
+    });
+  }
+  return out.slice(-LIMITE_HABILIDADES_SALVAS);
+}
+
+/** Junta sugestões novas ao acervo sem sobrescrever nomes já existentes. */
+export function mesclarHabilidades(salvas, novas, opcoes = {}) {
+  const atuais = normalizarSalvas(salvas);
+  const existentes = new Set(atuais.map((h) => h.nome.toLowerCase()));
+  const adicionadas = [];
+  for (const h of Array.isArray(novas) ? novas : []) {
+    const item = habilidadeSalvavel(h, opcoes);
+    if (!item || existentes.has(item.nome.toLowerCase())) continue;
+    existentes.add(item.nome.toLowerCase());
+    adicionadas.push(item);
+  }
+  const habilidades = [...atuais, ...adicionadas].slice(-LIMITE_HABILIDADES_SALVAS);
+  return { habilidades, adicionadas: adicionadas.length, total: habilidades.length };
+}
+
+/** Texto de follow-up para usar uma habilidade salva no chat. */
+export function perguntaDaHabilidade(habilidade, { pagina = "" } = {}) {
+  const h = habilidadeSalvavel(habilidade) || habilidade || {};
+  const alvo = pagina ? ` na página ${pagina}` : "";
+  return [
+    `Quero aplicar a habilidade "${h.nome || "sem nome"}"${alvo}.`,
+    h.descricao ? `Objetivo: ${h.descricao}` : "",
+    h.entrada ? `Entrada necessária: ${h.entrada}` : "",
+    h.exemplo ? `Exemplo de passos: ${h.exemplo}` : "",
+    "Transforme isso em passos executáveis com os dados desta página e diga o que eu preciso informar.",
+  ].filter(Boolean).join("\n");
+}

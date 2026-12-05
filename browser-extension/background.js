@@ -34,6 +34,8 @@ chrome.runtime.onInstalled.addListener(async () => {
     { id: "mestre-diagnostico", title: "🖥️ Mestre do PC: Diagnóstico rápido", contexts: ["page", "selection"] },
     { id: "mestre-limpeza", title: "🧹 Mestre do PC: Limpeza rápida", contexts: ["page", "selection"] },
     { id: "mestre-analisar-texto", title: "🧠 Mestre do PC: Analisar com IA", contexts: ["selection"] },
+    { id: "mestre-chat-ia", title: "💬 Mestre do PC: Conversar com a IA sobre a seleção", contexts: ["selection"] },
+    { id: "mestre-chat-pagina", title: "💬 Mestre do PC: Abrir chat desta página", contexts: ["page"] },
   ];
   for (const item of items) {
     chrome.contextMenus.create(item);
@@ -67,6 +69,14 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
     }
     if (menuId.startsWith("mestre-tool-")) {
       await openToolsWindow(menuId.slice("mestre-tool-".length), tab);
+      return;
+    }
+    if (menuId === "mestre-chat-ia" || menuId === "mestre-chat-pagina") {
+      const params = new URLSearchParams();
+      if (tab?.id != null) params.set("tabId", String(tab.id));
+      const selecao = String(info.selectionText || "").slice(0, 4000);
+      if (selecao) params.set("texto", selecao);
+      await chrome.tabs.create({ url: "chat.html" + (params.toString() ? "?" + params.toString() : "") });
       return;
     }
     if (menuId === "mestre-diagnostico") {
