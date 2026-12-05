@@ -48,6 +48,26 @@ export function sessionHeadSnippet(token) {
   return `<meta name="mestre-session-token" content="${safe}">\n<script src="/session-client.js"></script>\n`;
 }
 
+/**
+ * Decide se o HTML servido leva o token de sessão. Exige, ao mesmo tempo:
+ * socket loopback direto (sem proxy/túnel), navegação de documento
+ * (Sec-Fetch-Dest: document + Sec-Fetch-Mode: navigate), Sec-Fetch-Site
+ * none/same-origin e, se houver Origin, a própria origem do launcher.
+ * Antes bastava Dest OU Mode, de qualquer site e por túnel/proxy.
+ * Limite conhecido: um processo local que forje todos esses headers ainda
+ * recebe o token; contra isso só um canal fora do HTTP (ex.: diálogo nativo).
+ */
+export function shouldInjectSession(headers, baseUrl, { directLoopback = false } = {}) {
+  if (!directLoopback) return false;
+  if (header(headers, "sec-fetch-dest") !== "document") return false;
+  if (header(headers, "sec-fetch-mode") !== "navigate") return false;
+  const site = header(headers, "sec-fetch-site");
+  if (site !== "none" && site !== "same-origin") return false;
+  const origin = String(headers?.origin || headers?.Origin || "").trim();
+  if (origin && origin !== baseUrl) return false;
+  return true;
+}
+
 export function injectSessionBootstrap(html, token) {
   const snippet = sessionHeadSnippet(token);
   if (/<head[^>]*>/i.test(html)) {
