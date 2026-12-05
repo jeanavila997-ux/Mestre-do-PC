@@ -64,6 +64,7 @@ Diagnóstico Wi-Fi do Windows via `netsh wlan`, sem dependência externa:
 - `wifi_netsh_interfaces` / `drivers` / `networks` / `profiles` — somente leitura.
 - `wifi_netsh_report` — relatório HTML histórico de conexões (requer admin).
 - `wifi_netsh_key_clear` — perfil salvo com **senha mascarada** (o Mestre nunca exibe nem registra a senha real).
+- `scope_validate` — gate genérico de escopo/RoE (inline ou `scopePath`) para operações sensíveis atuais/futuras. Exemplos: `wifi/scope/example-lab.json` e `wifi/lab-hosts.json`.
 
 ---
 

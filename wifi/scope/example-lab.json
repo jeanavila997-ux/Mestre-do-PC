@@ -1,0 +1,26 @@
+{
+  "id": "wifi-lab-escopo-exemplo",
+  "name": "Escopo de laboratório Wi-Fi (exemplo)",
+  "module": "wifi",
+  "validFrom": "2026-12-01T00:00:00.000Z",
+  "validUntil": "2027-01-01T00:00:00.000Z",
+  "roe": {
+    "approved": true,
+    "ticket": "CHG-WIFI-0001",
+    "owner": "time-red-team"
+  },
+  "allowedActions": [
+    "wifi.recon.passive",
+    "wifi.monitor.enable",
+    "wifi.handshake.capture",
+    "wifi.deauth.unicast"
+  ],
+  "targets": [
+    {
+      "ssid": "LAB-AP-01",
+      "bssid": "aa:bb:cc:dd:ee:ff",
+      "channel": 6,
+      "notes": "AP controlado em ambiente de teste"
+    }
+  ]
+}

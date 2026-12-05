@@ -21,7 +21,9 @@
 - **MOD-SW — CDP (Sprint 4)**: `browser_sw_inspect`, `browser_sw_diff`, `browser_sw_stop`, `browser_sw_unregister`. Cliente CDP próprio com WebSocket **nativo** do Node (sem dependência nova), host travado em `127.0.0.1` com validação anti-SSRF. O domínio `ServiceWorker` exige sessão de target (`Target.attachToTarget`). E2E validado contra Edge 159 real.
 - **MOD-SW — inventário**: operação `browser_inventario_extensoes` (launcher) lista extensões Chrome/Edge/Brave com nome localizado (resolve `_locales`), versão e manifest_version. Somente leitura.
 - **MOD-VT (hash-first)**: tools `vt_health` e `vt_hash_checkup` — SHA-256 **local** + `vt file <hash>` (o arquivo nunca é transmitido). Cache 24 h em `v10/data/vt-cache/` + rate limit 4/min (cota gratuita). `scripts/install-prereqs.ps1` instala o vt-cli pinado (v1.3.1 + SHA256). Credencial `VTCLI_APIKEY` em `.env.local`.
+- **MOD-VT — extras**: `vt_cache_status` (cache válido/expirado/corrompido + economia de cota) e módulo opt-in `threat` no `diag_system_checkup` (4º módulo, exige `paths`).
 - **MOD-WIFI Camada A**: 6 operações `netsh wlan` (interfaces/drivers/networks/profiles/report + `key_clear` com SSID validado e **senha mascarada**).
+- **Gate genérico `scope_validate`**: valida escopo/RoE (inline ou `scopePath` .json), janela temporal e allowlist de ações. Exemplos base: `wifi/scope/example-lab.json` e `wifi/lab-hosts.json`.
 
 ### security
 - **Dependabot**: zeradas as vulnerabilidades **críticas**. Overrides de dependência: `cross-spawn@7.1.1` (command injection no Windows), `ws@8.23.1`, `tar@8.0.2`, `node-forge@1.4.4`, `vite@6.4.6` (skill wifi). Raiz/mcp-server/browser-ext/wifi-web ficaram com **0**; v10 ficou sem críticas. Risco aceito documentado em `docs/SECURITY.md` (`zod@3` via desktop-commander).

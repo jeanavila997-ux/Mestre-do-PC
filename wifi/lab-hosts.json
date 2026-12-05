@@ -1,0 +1,15 @@
+{
+  "hosts": [
+    {
+      "id": "lab-kali-01",
+      "name": "Kali USB Adapter",
+      "kind": "linux",
+      "enabled": true,
+      "address": "192.168.10.20",
+      "transport": "ssh",
+      "username": "kali",
+      "notes": "Host de laboratório para Camada B (monitor mode/recon)."
+    }
+  ],
+  "updatedAt": "2026-12-05T00:00:00.000Z"
+}

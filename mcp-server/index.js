@@ -31,6 +31,7 @@ import {
   unregisterServiceWorker,
   diffServiceWorkers,
 } from "./tools/browser-sw-cdp.js";
+import { validateScope } from "./tools/scope-validate.js";
 
 import { isLocalMcpEnabled, refreshLocalMcpTokenFromFile } from "./auth/local-token.js"; // força carga de .env.local e expõe o token
 import { assertPublicWebhookUrl } from "./security/webhook-url.js";
@@ -1481,6 +1482,20 @@ const EXTRA_TOOLS = [
       required: ["scope"],
     },
   },
+  {
+    name: "scope_validate",
+    description: "Valida um escopo/RoE genérico (inline ou via scopePath .json): janela temporal, aprovação de RoE e allowlist de ações. Gate reutilizável para operações sensíveis (Wi-Fi e futuros módulos). Somente leitura.",
+    annotations: { readOnlyHint: true, destructiveHint: false },
+    inputSchema: {
+      type: "object",
+      properties: {
+        scopePath: { type: "string", description: "Caminho relativo do JSON de escopo dentro do projeto (ex: wifi/scope/lab.json)." },
+        scope: { type: "object", description: "Escopo inline (alternativa ao scopePath)." },
+        requestedAction: { type: "string", description: "Ação opcional para validar contra allowedActions (ex: wifi.deauth.unicast)." },
+      },
+      required: [],
+    },
+  },
 ];
 
 const TOOLS = operationRegistry.buildMcpToolSchemas(EXTRA_TOOLS);
@@ -1654,6 +1669,19 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
 
   if (name === "vt_cache_status") {
     const report = await vtCacheStatus();
+    return { isError: !report.ok, content: [{ type: "text", text: JSON.stringify(report, null, 2) }] };
+  }
+
+  if (name === "scope_validate") {
+    const report = await validateScope(args || {});
+    await auditLog(report.ok ? AuditLevel.INFO : AuditLevel.WARNING, "scope_validate", {
+      ok: report.ok,
+      scopeId: report.scopeId || null,
+      source: report.source,
+      approved: report.roe?.approved || false,
+      activeNow: report.window?.activeNow,
+      errors: report.errors?.slice(0, 5) || [],
+    });
     return { isError: !report.ok, content: [{ type: "text", text: JSON.stringify(report, null, 2) }] };
   }
 
