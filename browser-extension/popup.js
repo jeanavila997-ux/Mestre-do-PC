@@ -35,6 +35,7 @@ const UI = {
   btnDiscardSite: document.getElementById("btnDiscardSite"),
   btnCopiarUrls: document.getElementById("btnCopiarUrls"),
   btnEnviarPagina: document.getElementById("btnEnviarPagina"),
+  btnChat: document.getElementById("btnChat"),
   btnOptions: document.getElementById("btnOptions"),
   linkOpenApp: document.getElementById("linkOpenApp"),
   linkRefresh: document.getElementById("linkRefresh"),
@@ -298,6 +299,11 @@ function wireActions() {
       const settings = await getSettings();
       await sendPageToAI(settings);
     } catch (e) { showMessage(e.message); }
+  });
+  UI.btnChat.addEventListener("click", async () => {
+    const [aba] = await chrome.tabs.query({ active: true, currentWindow: true });
+    const query = Number.isInteger(aba?.id) ? `?tabId=${aba.id}` : "";
+    await chrome.tabs.create({ url: "chat.html" + query });
   });
   UI.btnOptions.addEventListener("click", () => chrome.runtime.openOptionsPage());
   UI.linkOpenApp.addEventListener("click", async (e) => {

@@ -57,39 +57,52 @@ export async function launcherOnline() {
   }
 }
 
+/** Conversa multi-turno: usa o provedor escolhido (ou o ativo) e, sem provedor
+ *  remoto, o Ollama do launcher. Recebe o histórico já normalizado.
+ *  Devolve o texto da resposta. */
+export async function chatWithAI(mensagens, { model, providerId } = {}) {
+  const lista = Array.isArray(mensagens) ? mensagens : [];
+  if (!lista.length) throw new Error("Nada para enviar à IA.");
+  const settings = await getSettings();
+  let ativo = null;
+  try {
+    const store = new ProviderStore();
+    ativo = providerId ? (await store.list()).find((p) => p.id === providerId) || null : await store.getActive();
+  } catch (err) {
+    if (!String(err?.message || "").startsWith("chrome.storage")) throw err;
+  }
+  if (ativo && ativo.tipo === "openai") {
+    if (!await requestHostPermission(ativo.baseUrl)) {
+      throw new Error(`Permissão para falar com ${ativo.nome} não foi concedida.`);
+    }
+    return chatCompletion(ativo, { messages: lista });
+  }
+  if (!settings.extensionToken) throw new Error("Configure o token de extensão nas opções.");
+  const modelo = (ativo && ativo.model) || model || settings.analysisModel || "qwen2.5-coder:3b-instruct";
+  const res = await fetchLocal(settings.launcherUrl + "/ollama/chat", {
+    method: "POST",
+    headers: headers(settings),
+    body: JSON.stringify({ model: modelo, messages: lista, stream: false, keep_alive: "5m" }),
+  }, 180000);
+  let data = {};
+  try { data = await res.json(); } catch { /* corpo vazio ou não-JSON */ }
+  if (!res.ok) {
+    const erro = data?.error || data?.message || `HTTP ${res.status}`;
+    const texto = typeof erro === "string" ? erro.slice(0, 300) : `HTTP ${res.status}`;
+    // Modelo de completion (ex.: tev1) não atende /chat: orienta a troca.
+    throw new Error(/does not support chat/i.test(texto)
+      ? `${texto} — escolha um modelo de chat no campo Modelo (ex.: qwen2.5-coder:3b-instruct).`
+      : texto);
+  }
+  return data.message?.content || "Resposta recebida, sem texto.";
+}
+
 /** Mesmo fluxo do "Enviar página para IA": exige consentimento e token.
  *  O modelo vem das configurações (lista obtida do /ollama/tags nas opções). */
 export async function askMestreAI(prompt) {
   const settings = await getSettings();
   if (settings.allowPageAnalysis !== true) throw new Error("Autorize o envio de titulo, URL e selecao para IA nas configuracoes.");
-  // Provedor ativo definido em "APIs de IA" pode ser remoto (OpenAI-compatível,
-  // chamada direta com a chave do usuário) ou o Ollama do launcher (padrão).
-  try {
-    const active = await new ProviderStore().getActive();
-    if (active && active.tipo === "openai") {
-      if (!await requestHostPermission(active.baseUrl)) {
-        throw new Error(`Permissão para falar com ${active.nome} não foi concedida.`);
-      }
-      return chatCompletion(active, { messages: [{ role: "user", content: prompt }] });
-    }
-  } catch (err) {
-    if (String(err?.message || "").startsWith("chrome.storage")) { /* sem storage: cai para o launcher */ }
-    else throw err;
-  }
-  if (!settings.extensionToken) throw new Error("Configure o token de extensão nas opções.");
-  const res = await fetchLocal(settings.launcherUrl + "/ollama/chat", {
-    method: "POST",
-    headers: headers(settings),
-    body: JSON.stringify({
-      model: settings.analysisModel || "qwen2.5-coder:3b-instruct",
-      messages: [{ role: "user", content: prompt }],
-      stream: false,
-      keep_alive: "5m",
-    }),
-  }, 90000);
-  if (!res.ok) throw new Error("HTTP " + res.status);
-  const data = await res.json();
-  return data.message?.content || "Resposta recebida, sem texto.";
+  return chatWithAI([{ role: "user", content: prompt }], { model: settings.analysisModel });
 }
 
 /** Busca na web pelo launcher (DuckDuckGo/Brave do backend), com o token da extensão. */
