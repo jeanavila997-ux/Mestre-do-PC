@@ -22,6 +22,7 @@ import { spawn } from "node:child_process";
 import * as operonDomain from "./operon/index.js";
 import { createOperonMcp, operonToolSchemas } from "./operon/mcp.js";
 import { callMemoryTool, isMemoryTool, memoryToolSchemas } from "./memory-tools.js";
+import { runSystemCheckup } from "./tools/system-checkup.js";
 
 import { isLocalMcpEnabled, refreshLocalMcpTokenFromFile } from "./auth/local-token.js"; // força carga de .env.local e expõe o token
 import { assertPublicWebhookUrl } from "./security/webhook-url.js";
@@ -1341,6 +1342,38 @@ const EXTRA_TOOLS = [
       required: ["image_path", "instrucao"],
     },
   },
+  {
+    name: "diag_system_checkup",
+    description: "Checkup consolidado do Windows em lote: GPU/VRAM (inclui nvidia-smi quando presente), discos/volumes e S.M.A.R.T., e rede (ping ICMP + resolucao DNS). Roda no maximo 2 tarefas por vez e tolera falha parcial: se um modulo falhar ou estourar o tempo, os demais continuam no relatorio. Somente leitura — nao altera o sistema.",
+    annotations: { readOnlyHint: true, destructiveHint: false },
+    inputSchema: {
+      type: "object",
+      properties: {
+        modules: {
+          type: "array",
+          items: { type: "string", enum: ["gpu", "disk", "network"] },
+          minItems: 1,
+          maxItems: 3,
+          description: "Modulos do checkup (padrao: gpu, disk e network).",
+        },
+        pingTargets: {
+          type: "array",
+          items: { type: "string" },
+          maxItems: 10,
+          description: "Alvos ICMP (IPv4 ou hostname) quando 'network' estiver ativo. Entradas invalidas sao descartadas.",
+        },
+        dnsDomains: {
+          type: "array",
+          items: { type: "string" },
+          maxItems: 10,
+          description: "Dominios para teste DNS quando 'network' estiver ativo. Entradas invalidas sao descartadas.",
+        },
+        pingCount: { type: "number", minimum: 1, maximum: 10, description: "Pacotes ICMP por alvo (padrao: 2)." },
+        stepTimeoutSec: { type: "number", minimum: 1, maximum: 30, description: "Timeout por pacote ICMP em segundos (padrao: 4)." },
+      },
+      required: [],
+    },
+  },
 ];
 
 const TOOLS = operationRegistry.buildMcpToolSchemas(EXTRA_TOOLS);
@@ -1390,6 +1423,26 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
   // chrome-devtools-mcp via ponte MCP (stdio, sem porta de rede).
   if (chromeDevToolsBridge.isBridgeTool(name)) {
     return chromeDevToolsBridge.callTool(name, args);
+  }
+
+  if (name === "diag_system_checkup") {
+    try {
+      const report = await runSystemCheckup(args || {});
+      await auditLog(report.ok ? AuditLevel.INFO : AuditLevel.ERROR, "diag_system_checkup", {
+        requested: report.summary.requested,
+        succeeded: report.summary.succeeded,
+        failed: report.summary.failed,
+        partialFailure: report.summary.partialFailure,
+        totalWallTimeMs: report.totalWallTimeMs,
+      });
+      return {
+        isError: !report.ok,
+        content: [{ type: "text", text: JSON.stringify(report, null, 2) }],
+      };
+    } catch (err) {
+      await auditLog(AuditLevel.ERROR, "diag_system_checkup_failed", { error: err?.message || String(err) });
+      return { isError: true, content: [{ type: "text", text: `❌ Checkup falhou: ${err?.message || err}` }] };
+    }
   }
 
   if (name === "sync_obsidian" || name === "search_obsidian") {

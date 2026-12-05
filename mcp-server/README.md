@@ -55,6 +55,15 @@ exemplos e limitações. Dataview e Templater não são necessários.
   saúde do sistema: coleta CPU, RAM, disco, verifica serviços críticos e
   S.M.A.R.T., identifica issues (críticos/atenção) e retorna ações recomendadas.
   Suporta `response_format: "json"` para integração com SIEM/ITSM.
+- `diag_system_checkup` ⭐ **NOVO** — checkup consolidado em lote de GPU/VRAM
+  (inclui `nvidia-smi` quando presente), discos/volumes + S.M.A.R.T. e rede
+  (ping ICMP + resolução DNS). Roda no máximo **2 tarefas em paralelo**
+  (`mcp-server/tools/ps-task-queue.js`) e **tolera falha parcial**: se um módulo
+  estourar o tempo ou falhar, os outros ainda voltam no relatório com
+  `summary.partialFailure`. Aceita `modules: ["gpu","disk","network"]` para
+  checkup seletivo. Somente leitura (`readOnlyHint`). Metas de ping e domínios
+  passam por allowlist estrita (IPv4/hostname) — entradas inválidas são
+  descartadas e identificadas apenas pela posição, sem ecoar o texto enviado.
 
 > **Nota:** os tools `consultar_fonte_oficial_gov`, `extrair_evidencia_de_pdf_local`,
 > `simular_cenario_economico`, `congelar_tabela_final` e `gerar_snapshot_git` são
