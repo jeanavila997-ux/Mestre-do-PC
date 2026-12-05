@@ -29,6 +29,30 @@ pwsh -NoProfile -File .\scripts\install-prereqs.ps1 -Pacote vt-cli -Sha256Confir
 | Tipo | ZIP portable, x64 |
 | SHA256 (v1.3.1) | `0B355668ACBD181B2B8D9A04BCF70853616FB7A96F41491243B8DAAA077DA947` |
 
+### Verificação do artefato e do binário
+
+```powershell
+# 1) baixa o pacote e compara o SHA256 do ZIP (não instala nada)
+pwsh -NoProfile -File .\scripts\install-prereqs.ps1 -Pacote vt-cli -VerificarArtefato
+
+# 2) instala a versão pinada
+pwsh -NoProfile -File .\scripts\install-prereqs.ps1 -Pacote vt-cli -Sha256Confirmado
+
+# 3) confere o SHA256 do executável instalado
+pwsh -NoProfile -File .\scripts\install-prereqs.ps1 -Pacote vt-cli -VerificarBinario
+```
+
+| Artefato | SHA256 |
+| :--- | :--- |
+| `Windows64.zip` (v1.3.1) | `0B355668ACBD181B2B8D9A04BCF70853616FB7A96F41491243B8DAAA077DA947` |
+| `vt.exe` extraído do ZIP (16.380.928 bytes) | `1F46C735B74A0A094B10FAA3C58FEE84577E767E2C7DF3C2B0799EC8FF85C404` |
+
+**Proveniência do pin do binário:** o ZIP foi baixado do release oficial
+(`github.com/VirusTotal/vt-cli/releases/download/1.3.1/Windows64.zip`), conferido
+com o SHA256 acima e então extraído; o hash do `vt.exe` foi calculado do arquivo
+extraído. Se `-VerificarBinario` divergir, **não use o binário** até investigar —
+pode ser atualização parcial, corrupção ou substituição.
+
 ### ⚠️ Supply chain
 
 O README oficial do vt-cli avisa: *"For Windows users, there's a Winget manifest available. Please note this is not maintained by VirusTotal."* O binário é oficial, **o manifesto winget é da comunidade**. Por isso a versão é pinada e o SHA256 é registrado aqui — mesmo princípio de lockfile. Atualizar a versão exige atualizar este documento e `scripts/install-prereqs.ps1`.

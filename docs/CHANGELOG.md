@@ -22,6 +22,7 @@
 - **MOD-SW — inventário**: operação `browser_inventario_extensoes` (launcher) lista extensões Chrome/Edge/Brave com nome localizado (resolve `_locales`), versão e manifest_version. Somente leitura.
 - **MOD-VT (hash-first)**: tools `vt_health` e `vt_hash_checkup` — SHA-256 **local** + `vt file <hash>` (o arquivo nunca é transmitido). Cache 24 h em `v10/data/vt-cache/` + rate limit 4/min (cota gratuita). `scripts/install-prereqs.ps1` instala o vt-cli pinado (v1.3.1 + SHA256). Credencial `VTCLI_APIKEY` em `.env.local`.
 - **MOD-VT — extras**: `vt_cache_status` (cache válido/expirado/corrompido + economia de cota) e módulo opt-in `threat` no `diag_system_checkup` (4º módulo, exige `paths`).
+- **`install-prereqs.ps1` verificável**: `-VerificarArtefato` baixa o pacote com `winget download` e compara o SHA256 do ZIP (validado ao vivo: confere com o pin), `-VerificarBinario` confere o SHA256 do `vt.exe` instalado contra um pin de proveniência verificada. Divergência do binário falha o script.
 - **MOD-VT — ledger de cota**: `createQuotaLedger` persiste o consumo diário em `v10/data/vt-quota.json`, reseta à meia-noite UTC e bloqueia a chamada de rede ao atingir 500/dia; exposto em `summary.quotaToday`, `vt_health` e `vt_cache_status`.
 - **MOD-VT — camada 2 gated**: `vt_scan_upload` com dry-run por padrão e upload só mediante dupla confirmação explícita.
 - **MOD-VT — evidências no Obsidian**: `vt_evidence` (gera Markdown puro) e `vt_evidence_write` (grava em `Mestre/Evidencias-VT/`), fechando o fluxo `checkup → evidência → sync_obsidian → search_obsidian`.

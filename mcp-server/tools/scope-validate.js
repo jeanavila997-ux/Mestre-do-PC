@@ -198,3 +198,66 @@ export async function validateScope(input = {}) {
     ...(warnings.length ? { warnings } : {}),
   };
 }
+
+/* -------------------------------------------------------------------------- */
+/* Gate efectivo para operações destrutivas                                   */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Aplica o escopo como GATE antes de uma operação destrutiva.
+ *
+ * Política:
+ *  - escopo presente nos args (scopePath/scope) → sempre validado; se falhar,
+ *    a operação é bloqueada (fail-closed), independente da env;
+ *  - sem escopo → bloqueado APENAS quando MESTRE_SCOPE_GATE=1 (opt-in), para
+ *    não quebrar o uso atual de quem nunca configurou escopo;
+ *  - `enforce` permite injetar a política em testes sem mexer no ambiente.
+ *
+ * @returns {{ required:boolean, allowed:boolean, report:object|null, reason:string|null }}
+ */
+export async function enforceScopeGate({ args = {}, action, enforce = null } = {}) {
+  const ativo = enforce !== null
+    ? Boolean(enforce)
+    : String(process.env.MESTRE_SCOPE_GATE ?? "0") === "1";
+
+  // ATENÇÃO: em browser_sw_unregister, `args.scope` é a URL do service worker,
+  // não o escopo do gate. Só tratamos como escopo quando for OBJETO. O escopo
+  // inline para esse caso vem em `scopePolicy`.
+  const a = args || {};
+  const escopoInline = a.scopePolicy && typeof a.scopePolicy === "object" && !Array.isArray(a.scopePolicy)
+    ? a.scopePolicy
+    : (a.scope && typeof a.scope === "object" && !Array.isArray(a.scope) ? a.scope : null);
+  const temEscopo = Boolean(a.scopePath || escopoInline);
+
+  if (!temEscopo) {
+    if (!ativo) return { required: false, allowed: true, report: null, reason: null };
+    return {
+      required: true,
+      allowed: false,
+      report: null,
+      reason: `operação '${action}' é destrutiva e exige escopo: informe scopePath (ou defina MESTRE_SCOPE_GATE=0 para dispensar)`,
+    };
+  }
+
+  const report = await validateScope({
+    scopePath: a.scopePath,
+    scope: escopoInline,
+    requestedAction: action,
+  });
+
+  return {
+    required: true,
+    allowed: report.ok === true,
+    report,
+    reason: report.ok ? null : (report.errors?.join("; ") || report.reason || "escopo inválido"),
+  };
+}
+
+/** Remove as chaves de escopo dos args antes de repassar ao handler/comando. */
+export function stripScopeArgs(args = {}) {
+  const { scopePath, scopePolicy, scope, ...resto } = args || {};
+  // `scope` só é removido quando é objeto (política). Quando é string, é
+  // parâmetro real da operação (ex.: URL do service worker em unregister).
+  if (scope && typeof scope === "object" && !Array.isArray(scope)) return resto;
+  return scope === undefined ? resto : { ...resto, scope };
+}

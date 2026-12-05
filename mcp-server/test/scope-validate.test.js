@@ -4,7 +4,7 @@ import { mkdir, writeFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { validateScope, resolveScopePath, loadScopeFromPath } from "../tools/scope-validate.js";
+import { validateScope, resolveScopePath, loadScopeFromPath, enforceScopeGate, stripScopeArgs } from "../tools/scope-validate.js";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 
@@ -94,4 +94,69 @@ test("sem scope e sem scopePath retorna erro de uso", async () => {
   const r = await validateScope({});
   assert.equal(r.ok, false);
   assert.match(r.reason, /scope/);
+});
+
+/* ---------- gate efetivo para operações destrutivas ---------- */
+
+test("enforceScopeGate: sem escopo e sem gate ativo libera (não quebra uso atual)", async () => {
+  const g = await enforceScopeGate({ args: { versionId: "1" }, action: "browser_sw_stop", enforce: false });
+  assert.equal(g.required, false);
+  assert.equal(g.allowed, true);
+  assert.equal(g.report, null);
+});
+
+test("enforceScopeGate: sem escopo com gate ativo bloqueia (fail-closed)", async () => {
+  const g = await enforceScopeGate({ args: { versionId: "1" }, action: "browser_sw_stop", enforce: true });
+  assert.equal(g.required, true);
+  assert.equal(g.allowed, false);
+  assert.match(g.reason, /exige escopo/);
+});
+
+test("enforceScopeGate: escopo válido libera e escopo inválido bloqueia sempre", async () => {
+  const ok = await enforceScopeGate({
+    args: { scopePath: undefined, scope: baseScope() },
+    action: "wifi.recon.passive",
+    enforce: false,
+  });
+  assert.equal(ok.allowed, true);
+  assert.equal(ok.report.valid, true);
+
+  const expirado = baseScope();
+  expirado.validUntil = new Date(Date.now() - 1000).toISOString();
+  const bad = await enforceScopeGate({ args: { scope: expirado }, action: "wifi.recon.passive", enforce: false });
+  assert.equal(bad.allowed, false, "escopo presente e inválido bloqueia mesmo com gate desligado");
+  assert.match(bad.reason, /expirado/);
+});
+
+test("enforceScopeGate: ação fora do allowlist do escopo bloqueia", async () => {
+  const g = await enforceScopeGate({ args: { scope: baseScope() }, action: "wifi.wps.attack", enforce: false });
+  assert.equal(g.allowed, false);
+  assert.match(g.reason, /não permitida/);
+});
+
+test("enforceScopeGate: 'scope' string (URL do SW) não é confundido com escopo", async () => {
+  const g = await enforceScopeGate({
+    args: { scope: "https://app.com/", port: 9222 },
+    action: "browser_sw_unregister",
+    enforce: false,
+  });
+  assert.equal(g.required, false);
+  assert.equal(g.allowed, true);
+
+  // com escopo de política em scopePolicy, passa a validar
+  const g2 = await enforceScopeGate({
+    args: { scope: "https://app.com/", scopePolicy: baseScope() },
+    action: "wifi.recon.passive",
+    enforce: false,
+  });
+  assert.equal(g2.required, true);
+  assert.equal(g2.allowed, true);
+});
+
+test("stripScopeArgs remove só as chaves de política", () => {
+  // scope string (URL do SW) é preservado
+  assert.deepEqual(stripScopeArgs({ scope: "https://a/", port: 9222 }), { scope: "https://a/", port: 9222 });
+  // scope objeto (política) é removido, junto com scopePath e scopePolicy
+  assert.deepEqual(stripScopeArgs({ scope: { id: "x" }, scopePath: "a.json", scopePolicy: { id: "y" }, path: "C:/f" }), { path: "C:/f" });
+  assert.deepEqual(stripScopeArgs({}), {});
 });

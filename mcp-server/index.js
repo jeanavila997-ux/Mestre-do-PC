@@ -31,7 +31,7 @@ import {
   unregisterServiceWorker,
   diffServiceWorkers,
 } from "./tools/browser-sw-cdp.js";
-import { validateScope } from "./tools/scope-validate.js";
+import { validateScope, enforceScopeGate, stripScopeArgs } from "./tools/scope-validate.js";
 
 import { isLocalMcpEnabled, refreshLocalMcpTokenFromFile } from "./auth/local-token.js"; // força carga de .env.local e expõe o token
 import { assertPublicWebhookUrl } from "./security/webhook-url.js";
@@ -1443,6 +1443,8 @@ const EXTRA_TOOLS = [
         wait: { type: "boolean", description: "Aguarda análise remota (default true)." },
         confirmPublicUpload: { type: "boolean", description: "Confirma upload público irreversível." },
         acknowledge: { type: "string", description: "Frase exata: I_UNDERSTAND_PUBLIC_UPLOAD" },
+        scopePath: { type: "string", description: "Opcional: caminho do JSON de escopo/RoE (ex: wifi/scope/lab.json). Obrigatorio quando MESTRE_SCOPE_GATE=1." },
+        scope: { type: "object", description: "Opcional: escopo inline (alternativa ao scopePath)." },
       },
       required: ["path"],
     },
@@ -1508,6 +1510,8 @@ const EXTRA_TOOLS = [
       properties: {
         versionId: { type: "string", description: "ID da versao do worker a parar." },
         port: { type: "number", minimum: 1024, maximum: 65535, description: "Porta CDP local (padrao 9222)." },
+        scopePath: { type: "string", description: "Opcional: caminho do JSON de escopo/RoE (ex: wifi/scope/lab.json). Obrigatorio quando MESTRE_SCOPE_GATE=1." },
+        scope: { type: "object", description: "Opcional: escopo inline (alternativa ao scopePath)." },
       },
       required: ["versionId"],
     },
@@ -1521,6 +1525,8 @@ const EXTRA_TOOLS = [
       properties: {
         scope: { type: "string", description: "URL do escopo a desregistrar (https://...)." },
         port: { type: "number", minimum: 1024, maximum: 65535, description: "Porta CDP local (padrao 9222)." },
+        scopePath: { type: "string", description: "Opcional: JSON de escopo/RoE. Obrigatorio quando MESTRE_SCOPE_GATE=1 (aqui 'scope' e a URL do SW, nao o escopo do gate)." },
+        scopePolicy: { type: "object", description: "Opcional: escopo inline para o gate (evita conflito com 'scope' = URL do SW)." },
       },
       required: ["scope"],
     },
@@ -1693,10 +1699,21 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
   }
 
   if (name === "browser_sw_stop" || name === "browser_sw_unregister") {
+    // Gate de escopo: destrutivo. Bloqueia se o escopo informado for inválido
+    // e exige escopo quando MESTRE_SCOPE_GATE=1 (opt-in).
+    const gate = await enforceScopeGate({ args: args || {}, action: name });
+    if (!gate.allowed) {
+      await auditLog(AuditLevel.WARNING, `${name}_scope_blocked`, { reason: gate.reason });
+      return {
+        isError: true,
+        content: [{ type: "text", text: JSON.stringify({ ok: false, command: name, blockedBy: "scope_gate", reason: gate.reason, scope: gate.report }, null, 2) }],
+      };
+    }
+    const opArgs = stripScopeArgs(args || {});
     try {
       const report = name === "browser_sw_stop"
-        ? await stopServiceWorker(args || {})
-        : await unregisterServiceWorker(args || {});
+        ? await stopServiceWorker(opArgs)
+        : await unregisterServiceWorker(opArgs);
       await auditLog(report.ok ? AuditLevel.SECURITY : AuditLevel.WARNING, name, {
         ok: report.ok,
         ...(report.versionId ? { versionId: report.versionId } : {}),
@@ -1716,7 +1733,16 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
   }
 
   if (name === "vt_scan_upload") {
-    const report = await vtScanUpload(args || {});
+    // Gate de escopo: upload é irreversível. Mesma política do MOD-SW.
+    const gate = await enforceScopeGate({ args: args || {}, action: name });
+    if (!gate.allowed) {
+      await auditLog(AuditLevel.WARNING, "vt_scan_upload_scope_blocked", { reason: gate.reason });
+      return {
+        isError: true,
+        content: [{ type: "text", text: JSON.stringify({ ok: false, command: "vt.scan.upload", blockedBy: "scope_gate", reason: gate.reason, scope: gate.report }, null, 2) }],
+      };
+    }
+    const report = await vtScanUpload(stripScopeArgs(args || {}));
     await auditLog(report.ok ? AuditLevel.SECURITY : AuditLevel.WARNING, "vt_scan_upload", {
       ok: report.ok,
       uploaded: !!report.uploaded,
