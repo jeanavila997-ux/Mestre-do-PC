@@ -25,6 +25,12 @@ import { callMemoryTool, isMemoryTool, memoryToolSchemas } from "./memory-tools.
 import { runSystemCheckup } from "./tools/system-checkup.js";
 import { parseSwInternalsDump } from "./tools/browser-sw-parse.js";
 import { vtHashCheckup, vtHealth, QUOTA as VT_QUOTA } from "./tools/vt-hash.js";
+import {
+  inspectServiceWorkers,
+  stopServiceWorker,
+  unregisterServiceWorker,
+  diffServiceWorkers,
+} from "./tools/browser-sw-cdp.js";
 
 import { isLocalMcpEnabled, refreshLocalMcpTokenFromFile } from "./auth/local-token.js"; // força carga de .env.local e expõe o token
 import { assertPublicWebhookUrl } from "./security/webhook-url.js";
@@ -1412,6 +1418,57 @@ const EXTRA_TOOLS = [
       required: ["paths"],
     },
   },
+  {
+    name: "browser_sw_inspect",
+    description: "Estado VIVO dos service workers via CDP (Chrome/Edge com --remote-debugging-port=9222). Somente leitura: registros, versoes, runningStatus, clients controlados e kind (extension/page). Host travado em 127.0.0.1. Use o parser browser_sw_parse para dumps de texto offline.",
+    annotations: { readOnlyHint: true, destructiveHint: false },
+    inputSchema: {
+      type: "object",
+      properties: {
+        port: { type: "number", minimum: 1024, maximum: 65535, description: "Porta CDP local (padrao 9222)." },
+      },
+      required: [],
+    },
+  },
+  {
+    name: "browser_sw_diff",
+    description: "Compara dois snapshots de service workers (do browser_sw_parse ou browser_sw_inspect) e devolve added/removed/changed. Calculo puro, sem tocar no navegador.",
+    annotations: { readOnlyHint: true, destructiveHint: false },
+    inputSchema: {
+      type: "object",
+      properties: {
+        before: { type: "object", description: "Snapshot anterior ({workers:[...]})." },
+        after: { type: "object", description: "Snapshot atual ({workers:[...]})." },
+      },
+      required: ["before", "after"],
+    },
+  },
+  {
+    name: "browser_sw_stop",
+    description: "DESTRUTIVO (reversivel): para um service worker em execucao via CDP. Exige versionId (obtenha em browser_sw_inspect) — nao para 'todos'. O SW pode reiniciar na proxima navegacao.",
+    annotations: { readOnlyHint: false, destructiveHint: true },
+    inputSchema: {
+      type: "object",
+      properties: {
+        versionId: { type: "string", description: "ID da versao do worker a parar." },
+        port: { type: "number", minimum: 1024, maximum: 65535, description: "Porta CDP local (padrao 9222)." },
+      },
+      required: ["versionId"],
+    },
+  },
+  {
+    name: "browser_sw_unregister",
+    description: "DESTRUTIVO: remove o registro de um service worker via CDP. Exige scope (URL https://...) — a pagina perde o cache offline ate re-registrar. Nao remove 'todos'.",
+    annotations: { readOnlyHint: false, destructiveHint: true },
+    inputSchema: {
+      type: "object",
+      properties: {
+        scope: { type: "string", description: "URL do escopo a desregistrar (https://...)." },
+        port: { type: "number", minimum: 1024, maximum: 65535, description: "Porta CDP local (padrao 9222)." },
+      },
+      required: ["scope"],
+    },
+  },
 ];
 
 const TOOLS = operationRegistry.buildMcpToolSchemas(EXTRA_TOOLS);
@@ -1540,6 +1597,46 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
     } catch (err) {
       await auditLog(AuditLevel.ERROR, "vt_hash_checkup_failed", { error: err?.message || String(err) });
       return { isError: true, content: [{ type: "text", text: `Erro no checkup do VirusTotal: ${err?.message || err}` }] };
+    }
+  }
+
+  // MOD-SW via CDP (Sprint 4): inspect/diff sao leitura; stop/unregister sao
+  // destrutivos e auditados como tal. Host sempre 127.0.0.1.
+  if (name === "browser_sw_inspect") {
+    try {
+      const report = await inspectServiceWorkers(args || {});
+      await auditLog(report.ok ? AuditLevel.INFO : AuditLevel.WARNING, "browser_sw_inspect", {
+        workers: report.counts?.workers ?? 0,
+        running: report.counts?.running ?? 0,
+        port: report.port,
+      });
+      return { isError: !report.ok, content: [{ type: "text", text: JSON.stringify(report, null, 2) }] };
+    } catch (err) {
+      return { isError: true, content: [{ type: "text", text: `CDP indisponivel (abra o navegador com --remote-debugging-port=9222): ${err?.message || err}` }] };
+    }
+  }
+
+  if (name === "browser_sw_diff") {
+    // Calculo puro — sem navegador, sem auditoria de comando.
+    const report = diffServiceWorkers(args?.before, args?.after);
+    return { isError: false, content: [{ type: "text", text: JSON.stringify(report, null, 2) }] };
+  }
+
+  if (name === "browser_sw_stop" || name === "browser_sw_unregister") {
+    try {
+      const report = name === "browser_sw_stop"
+        ? await stopServiceWorker(args || {})
+        : await unregisterServiceWorker(args || {});
+      await auditLog(report.ok ? AuditLevel.SECURITY : AuditLevel.WARNING, name, {
+        ok: report.ok,
+        ...(report.versionId ? { versionId: report.versionId } : {}),
+        ...(report.scope ? { scope: report.scope } : {}),
+        ...(report.error ? { error: report.error } : {}),
+      });
+      return { isError: !report.ok, content: [{ type: "text", text: JSON.stringify(report, null, 2) }] };
+    } catch (err) {
+      await auditLog(AuditLevel.ERROR, `${name}_failed`, { error: err?.message || String(err) });
+      return { isError: true, content: [{ type: "text", text: `Falha em ${name}: ${err?.message || err}` }] };
     }
   }
 
