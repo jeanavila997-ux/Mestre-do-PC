@@ -47,6 +47,10 @@ Plano gratuito: **4 req/min, 500/dia**. O módulo aplica:
 
 - **Cache em disco** com TTL 24 h em `v10/data/vt-cache/<sha256>.json` — consulta repetida não queima requisição;
 - **Rate limiter serial** (15 s entre chamadas de rede) no `vt_hash_checkup`;
+- **Ledger de cota diária** (`v10/data/vt-quota.json`): conta cada tentativa de chamada e
+  bloqueia antes de tocar na rede quando os 500/dia acabam. Reseta à meia-noite UTC.
+  O consumo aparece como `summary.quotaToday` (`used`/`remaining`/`perDay`) e também em
+  `vt_health` e `vt_cache_status`;
 - Veredito vira evidência datada (alimenta `search_obsidian` quando sincronizado).
 
 ## Operações no catálogo

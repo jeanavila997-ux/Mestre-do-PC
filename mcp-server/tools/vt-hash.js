@@ -43,6 +43,11 @@ function dirCachePadrao() {
     || join(__dirname, "..", "..", "v10", "data", "vt-cache");
 }
 
+function fileQuotaPadrao() {
+  return process.env.MESTRE_VT_QUOTA_FILE
+    || join(__dirname, "..", "..", "v10", "data", "vt-quota.json");
+}
+
 /** SHA-256 do arquivo lido em stream — local, sem tocar na rede. */
 export function sha256File(path) {
   return new Promise((resolve, reject) => {
@@ -92,8 +97,7 @@ export function createVtCache({ dir = dirCachePadrao(), ttlMs = TTL_PADRAO_MS } 
 }
 
 /** Serializa chamadas de rede com intervalo mínimo entre elas (cota 4/min). */
-export function createRateLimiter({ minIntervalMs = INTERVALO_PADRAO_MS } = {}) {
-  if (!Number.isFinite(minIntervalMs) || minIntervalMs < 0) {
+export function createRateLimiter({ minIntervalMs = INTERVALO_PADRAO_MS } = {}) {  if (!Number.isFinite(minIntervalMs) || minIntervalMs < 0) {
     throw new Error("minIntervalMs deve ser um número >= 0.");
   }
   let ultimo = 0;
@@ -113,6 +117,69 @@ export function createRateLimiter({ minIntervalMs = INTERVALO_PADRAO_MS } = {}) 
   }
 
   return { run, get minIntervalMs() { return minIntervalMs; } };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Cota diária (500/dia no plano gratuito)                                    */
+/* -------------------------------------------------------------------------- */
+
+/** Data UTC (a cota do VirusTotal reinicia à meia-noite UTC). */
+function diaUtc(date = new Date()) {
+  return date.toISOString().slice(0, 10);
+}
+
+/**
+ * Ledger persistente de requisições do dia.
+ *
+ * Conta TODA tentativa de chamada à rede (conservador: um timeout pode ter
+ * consumido cota, então não devolvemos a reserva). Reset automático quando a
+ * data UTC muda — sem cron, sem estado em memória persistente.
+ *
+ * Arquivo: v10/data/vt-quota.json = { date: "YYYY-MM-DD", count: N, updatedAt }
+ * Nunca lança: falha de disco apenas desativa o controle (best-effort).
+ */
+export function createQuotaLedger({ file = fileQuotaPadrao(), perDay = TIPO_QUOTA.perDay } = {}) {
+  async function ler() {
+    try {
+      const parsed = JSON.parse(await readFile(file, "utf8"));
+      const hoje = diaUtc();
+      if (parsed?.date === hoje && Number.isFinite(Number(parsed.count))) {
+        return { date: hoje, count: Math.max(0, Number(parsed.count)) };
+      }
+    } catch {
+      /* ausente ou corrompido: recomeça o dia */
+    }
+    return { date: diaUtc(), count: 0 };
+  }
+
+  async function gravar(atual) {
+    try {
+      await mkdir(dirname(file), { recursive: true });
+      await writeFile(file, JSON.stringify({ ...atual, updatedAt: new Date().toISOString() }), "utf8");
+      return true;
+    } catch {
+      return false; // best-effort
+    }
+  }
+
+  /** Reserva n requisições. allowed=false quando a cota do dia acabou. */
+  async function reserve(n = 1) {
+    const base = await ler();
+    const usados = base.count + Math.max(0, Math.trunc(n));
+    if (usados > perDay) {
+      return { allowed: false, date: base.date, used: base.count, remaining: Math.max(0, perDay - base.count), perDay };
+    }
+    const novo = { date: base.date, count: usados };
+    await gravar(novo);
+    return { allowed: true, date: novo.date, used: novo.count, remaining: Math.max(0, perDay - novo.count), perDay };
+  }
+
+  async function status() {
+    const base = await ler();
+    return { date: base.date, used: base.count, remaining: Math.max(0, perDay - base.count), perDay, file };
+  }
+
+  return { file, reserve, status, perDay };
 }
 
 /** Runner padrão: executa o binário `vt` com ARGV array e captura a saída. */
@@ -209,7 +276,7 @@ function motivoFalhaVt(stderr, error, timedOut, exitCode) {
  * Consulta UM hash já validado: cache → rate limiter → vt-cli → verdict.
  * `runner(args)` receb o argv completo; `limiter.run` serializa a rede.
  */
-export async function lookupFileHash(hash, { cache, limiter, runner, ttlRefresh = true } = {}) {
+export async function lookupFileHash(hash, { cache, limiter, runner, quota, ttlRefresh = true } = {}) {
   const hashLimpo = String(hash).toLowerCase();
   if (!SHA256_RE.test(hashLimpo)) {
     return { ok: false, hash: hashLimpo, verdict: "unknown", reason: "hash invalido (esperado SHA-256 hexadecimal de 64 caracteres)" };
@@ -217,6 +284,22 @@ export async function lookupFileHash(hash, { cache, limiter, runner, ttlRefresh 
   if (cache) {
     const doCache = await cache.get(hashLimpo);
     if (doCache) return { ok: true, hash: hashLimpo, cached: true, ...doCache };
+  }
+  // Cota diária: reserva ANTES de tocar na rede. Sem reserva, não há chamada.
+  let cotaInfo = null;
+  if (quota) {
+    cotaInfo = await quota.reserve(1);
+    if (!cotaInfo.allowed) {
+      return {
+        ok: false,
+        hash: hashLimpo,
+        cached: false,
+        verdict: "unknown",
+        quotaExceeded: true,
+        reason: `quota diaria do VirusTotal esgotada (${cotaInfo.used}/${cotaInfo.perDay} hoje, reseta 00:00 UTC)`,
+        quota: cotaInfo,
+      };
+    }
   }
   const saida = limiter
     ? await limiter.run(() => runner(["file", hashLimpo, "--format", "json"]))
@@ -250,7 +333,7 @@ export async function lookupFileHash(hash, { cache, limiter, runner, ttlRefresh 
  * Checkup em lote: até 20 caminhos locais → SHA-256 local → consulta por hash.
  * Nunca transmite o arquivo. Relatório no padrão do projeto (summary + failures[]).
  */
-export async function vtHashCheckup(input = {}, { cache = createVtCache(), limiter = createRateLimiter(), runner = runVtCli, maxPaths = 20 } = {}) {
+export async function vtHashCheckup(input = {}, { cache = createVtCache(), limiter = createRateLimiter(), runner = runVtCli, quota = createQuotaLedger(), maxPaths = 20 } = {}) {
   const inicio = Date.now();
   const origem = Array.isArray(input.paths) ? input.paths : [];
   const excedentes = Math.max(0, origem.length - maxPaths);
@@ -295,6 +378,7 @@ export async function vtHashCheckup(input = {}, { cache = createVtCache(), limit
         },
       },
       runner,
+      quota,
     });
     const esperaMs = Date.now() - antes;
 
@@ -320,6 +404,7 @@ export async function vtHashCheckup(input = {}, { cache = createVtCache(), limit
   }
 
   const failed = caminhos.length - succeeded;
+  const cotaDia = quota ? await quota.status() : null;
   const apiKeyConfigured = Boolean(process.env.VTCLI_APIKEY);
   const warnings = [];
   if (excedentes > 0) warnings.push(`${excedentes} path(s) ignorado(s): limite de ${maxPaths} por chamada`);
@@ -341,6 +426,7 @@ export async function vtHashCheckup(input = {}, { cache = createVtCache(), limit
       networkCalls,
       partialFailure: succeeded > 0 && failed > 0,
       apiKeyConfigured,
+      ...(cotaDia ? { quotaToday: { used: cotaDia.used, remaining: cotaDia.remaining, perDay: cotaDia.perDay, date: cotaDia.date } } : {}),
       ...(failures.length ? { failures } : {}),
       ...(warnings.length ? { warnings } : {}),
     },
@@ -349,7 +435,7 @@ export async function vtHashCheckup(input = {}, { cache = createVtCache(), limit
 }
 
 /** Health-check: binário presente, versão, chave configurada e cota. */
-export async function vtHealth({ runner = runVtCli } = {}) {
+export async function vtHealth({ runner = runVtCli, quota = createQuotaLedger() } = {}) {
   const apiKeyConfigured = Boolean(process.env.VTCLI_APIKEY);
   let vtFound = false;
   let version = null;
@@ -358,6 +444,7 @@ export async function vtHealth({ runner = runVtCli } = {}) {
     vtFound = true;
     version = String(saida.stdout || "").trim().split(/\r?\n/)[0] || null;
   }
+  const cotaDia = quota ? await quota.status() : null;
   return {
     ok: vtFound,
     command: "vt.health",
@@ -365,6 +452,7 @@ export async function vtHealth({ runner = runVtCli } = {}) {
     version,
     apiKeyConfigured,
     quota: { ...QUOTA },
+    ...(cotaDia ? { quotaToday: { used: cotaDia.used, remaining: cotaDia.remaining, perDay: cotaDia.perDay, date: cotaDia.date } } : {}),
     cacheDir: dirCachePadrao(),
     ...(saida.ok ? {} : { reason: motivoFalhaVt(saida.stderr, saida.error, saida.timedOut, saida.exitCode) }),
   };
@@ -375,7 +463,7 @@ export async function vtHealth({ runner = runVtCli } = {}) {
  * rede: entradas válidas/expiradas/corrompidas e quantas requisições o cache
  * economizou (cada hit = 1 req a menos na cota de 500/dia).
  */
-export async function vtCacheStatus({ dir = dirCachePadrao(), ttlMs = TTL_PADRAO_MS } = {}) {
+export async function vtCacheStatus({ dir = dirCachePadrao(), ttlMs = TTL_PADRAO_MS, quota = createQuotaLedger() } = {}) {
   const inicio = Date.now();
   let arquivos;
   try {
@@ -417,6 +505,7 @@ export async function vtCacheStatus({ dir = dirCachePadrao(), ttlMs = TTL_PADRAO
     // cada entrada válida no cache = 1 req que não precisa ir à VT nas próximas 24h
     requestsSaved: valid,
     quota: { ...QUOTA },
+    ...(quota ? { quotaToday: await quota.status() } : {}),
     ttlHours: Math.round(ttlMs / 3600000),
     totalWallTimeMs: Date.now() - inicio,
   };

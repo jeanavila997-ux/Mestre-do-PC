@@ -15,6 +15,7 @@ import {
   vtHashCheckup,
   vtHealth,
   buildVtEvidenceMarkdown,
+  createQuotaLedger,
 } from "../tools/vt-hash.js";
 
 const HASH_A = "0".repeat(64);
@@ -144,6 +145,12 @@ test("lookupFileHash: 401 vira mensagem de API key", async () => {
 
 /* ---------- vtHashCheckup (mock, sem rede) ---------- */
 
+/** Ledger de cota isolado (não toca v10/data/vt-quota.json). */
+async function ledgerTemp(perDay = 500) {
+  const dir = await mkdtemp(join(tmpdir(), "vt-quota-"));
+  return createQuotaLedger({ file: join(dir, "quota.json"), perDay });
+}
+
 test("vtHashCheckup: lote com arquivo válido e inexistente, summary.failures", async () => {
   const dir = await mkdtemp(join(tmpdir(), "vt-checkup-"));
   const ok = join(dir, "ok.txt");
@@ -153,7 +160,7 @@ test("vtHashCheckup: lote com arquivo válido e inexistente, summary.failures", 
 
   const r = await vtHashCheckup(
     { paths: [ok, join(dir, "inexistente.exe"), ok] },
-    { cache, limiter, runner: mockRunner() },
+    { cache, limiter, runner: mockRunner(), quota: await ledgerTemp() },
   );
   assert.equal(r.command, "vt.hash.checkup");
   assert.equal(r.summary.requested, 3);
@@ -172,7 +179,7 @@ test("vtHashCheckup: limita a 20 paths e avisa", async () => {
   const cache = createVtCache({ dir: join(tmpdir(), `vt-${Date.now()}`) });
   const r = await vtHashCheckup(
     { paths: Array(25).fill("C:/x/y.exe") },
-    { cache, limiter: createRateLimiter({ minIntervalMs: 0 }), runner: mockRunner() },
+    { cache, limiter: createRateLimiter({ minIntervalMs: 0 }), runner: mockRunner(), quota: await ledgerTemp() },
   );
   assert.equal(r.summary.requested, 20);
   assert.ok(r.summary.warnings.some((w) => /limite de 20/.test(w)));
@@ -339,4 +346,94 @@ test("writeVtEvidenceNote recusa vault protegido ou fora do home", async () => {
     () => writeVtEvidenceNote(relatorioExemplo(), { vaultPath: join(home, "cofre") }),
     /protegida/,
   );
+});
+
+/* ---------- cota diária (ledger persistente) ---------- */
+
+test("createQuotaLedger conta reservas e devolve o restante", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "vt-quota-"));
+  const ledger = createQuotaLedger({ file: join(dir, "q.json"), perDay: 3 });
+
+  const s0 = await ledger.status();
+  assert.equal(s0.used, 0);
+  assert.equal(s0.remaining, 3);
+
+  assert.equal((await ledger.reserve()).allowed, true);
+  assert.equal((await ledger.reserve()).allowed, true);
+  const r3 = await ledger.reserve();
+  assert.equal(r3.allowed, true);
+  assert.equal(r3.remaining, 0);
+
+  const r4 = await ledger.reserve();
+  assert.equal(r4.allowed, false, "estourou a cota do dia");
+  assert.equal(r4.remaining, 0);
+
+  const s = await ledger.status();
+  assert.equal(s.used, 3, "reserva negada não incrementa");
+  assert.equal(s.perDay, 3);
+});
+
+test("createQuotaLedger persiste em disco entre instâncias", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "vt-quota-"));
+  const file = join(dir, "q.json");
+  const a = createQuotaLedger({ file, perDay: 10 });
+  await a.reserve();
+  await a.reserve();
+
+  const b = createQuotaLedger({ file, perDay: 10 });
+  const s = await b.status();
+  assert.equal(s.used, 2, "estado vem do arquivo, não da memória");
+});
+
+test("createQuotaLedger reseta quando a data UTC muda", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "vt-quota-"));
+  const file = join(dir, "q.json");
+  // grava dia anterior com contagem alta
+  await writeFile(file, JSON.stringify({ date: "2020-01-01", count: 499 }), "utf8");
+  const ledger = createQuotaLedger({ file, perDay: 500 });
+  const s = await ledger.status();
+  assert.equal(s.used, 0, "dia novo zera o contador");
+  assert.equal(s.remaining, 500);
+});
+
+test("createQuotaLedger tolera arquivo corrompido", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "vt-quota-"));
+  const file = join(dir, "q.json");
+  await writeFile(file, "{lixo", "utf8");
+  const ledger = createQuotaLedger({ file, perDay: 5 });
+  const s = await ledger.status();
+  assert.equal(s.used, 0);
+  assert.equal((await ledger.reserve()).allowed, true);
+});
+
+test("lookupFileHash bloqueia a chamada de rede quando a cota acabou", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "vt-quota-"));
+  const ledger = createQuotaLedger({ file: join(dir, "q.json"), perDay: 0 });
+  let chamou = false;
+  const r = await lookupFileHash(HASH_A, {
+    quota: ledger,
+    runner: async () => { chamou = true; return { ok: true, stdout: "{}" }; },
+  });
+  assert.equal(r.ok, false);
+  assert.equal(r.quotaExceeded, true);
+  assert.match(r.reason, /quota diaria/i);
+  assert.equal(chamou, false, "não deve tocar na rede sem cota");
+});
+
+test("vtHashCheckup expõe quotaToday no summary", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "vt-checkup-"));
+  const ok = join(dir, "ok.txt");
+  await writeFile(ok, "x");
+  const r = await vtHashCheckup(
+    { paths: [ok] },
+    {
+      cache: createVtCache({ dir: join(dir, "cache") }),
+      limiter: createRateLimiter({ minIntervalMs: 0 }),
+      runner: mockRunner(),
+      quota: createQuotaLedger({ file: join(dir, "q.json"), perDay: 500 }),
+    },
+  );
+  assert.equal(r.summary.quotaToday.used, 1);
+  assert.equal(r.summary.quotaToday.remaining, 499);
+  assert.equal(r.summary.quotaToday.perDay, 500);
 });
