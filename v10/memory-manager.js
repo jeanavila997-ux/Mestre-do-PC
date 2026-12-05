@@ -1,756 +1,670 @@
 #!/usr/bin/env node
 
-/**
- * Módulo de Gestão de Memórias - Mestre do PC V10/V11
- * Armazena, recupera e exporta memórias do chat em formato Excel/CSV
- */
-
-import { writeFile, readFile, mkdir, access } from "node:fs/promises";
-import { join, dirname } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { randomUUID } from "node:crypto";
+import { access, copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-
-// Diretório de memórias
-const MEMORIES_DIR = process.env.MESTRE_MEMORIES_DIR || join(__dirname, "..", "v10", "data", "memories");
+const MEMORIES_DIR = process.env.MESTRE_MEMORIES_DIR || join(__dirname, "data", "memories");
 const MEMORIES_FILE = join(MEMORIES_DIR, "chat-memories.json");
-const MAX_MEMORIES = 1000; // Limite máximo de memórias
+const DB_FILE = process.env.MESTRE_MEMORY_DB || join(MEMORIES_DIR, "memories.db");
+const DEFAULT_USER_ID = "default";
+const MAX_TITLE = 200;
+const MAX_CONTENT = 20_000;
+const MAX_PAGE_SIZE = 200;
 
-/**
- * Tipos de memória suportados
- */
-export const MemoryType = {
-  CONVERSATION: "conversation",      // Conversas com IA
-  COMMAND: "command",                // Comandos executados
-  CONTEXT: "context",                // Contextos importantes
-  NOTE: "note",                      // Notas do usuário
-  DIAGNOSTIC: "diagnostic",          // Diagnósticos de sistema
-  CONFIG: "config",                  // Configurações salvas
-};
+export const MemoryType = Object.freeze({
+  CONVERSATION: "conversation",
+  COMMAND: "command",
+  CONTEXT: "context",
+  NOTE: "note",
+  DIAGNOSTIC: "diagnostic",
+  CONFIG: "config",
+  PREFERENCE: "preference",
+  DECISION: "decision",
+  TASK: "task",
+  FACT: "fact",
+});
 
-/**
- * Inicializa diretório de memórias
- */
-export async function initMemories() {
+export const MemoryScope = Object.freeze({
+  GLOBAL: "global",
+  USER: "user",
+  PROJECT: "project",
+  AGENT: "agent",
+  SESSION: "session",
+});
+
+const VALID_TYPES = new Set(Object.values(MemoryType));
+const VALID_SCOPES = new Set(Object.values(MemoryScope));
+const SECRET_PATTERNS = [
+  /\bsk-[a-z0-9_-]{16,}\b/i,
+  /\b(?:api[_ -]?key|token|senha|password|secret)\s*[:=]\s*\S+/i,
+  /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/i,
+  /\bgh[pousr]_[A-Za-z0-9]{20,}\b/,
+];
+
+let database;
+
+function db() {
+  if (database) return database;
+  database = new DatabaseSync(DB_FILE);
+  database.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;");
+  database.exec(`
+    CREATE TABLE IF NOT EXISTS memories (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL DEFAULT 'default',
+      agent_id TEXT,
+      project_id TEXT,
+      session_id TEXT,
+      scope TEXT NOT NULL CHECK(scope IN ('global','user','project','agent','session')),
+      type TEXT NOT NULL,
+      title TEXT NOT NULL,
+      content TEXT NOT NULL,
+      importance REAL NOT NULL DEFAULT 0.5,
+      source TEXT NOT NULL DEFAULT 'chat',
+      status TEXT NOT NULL DEFAULT 'active',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      last_used_at TEXT,
+      metadata_json TEXT NOT NULL DEFAULT '{}',
+      normalized_content TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_memories_user_scope ON memories(user_id, scope);
+    CREATE INDEX IF NOT EXISTS idx_memories_project ON memories(project_id);
+    CREATE INDEX IF NOT EXISTS idx_memories_agent ON memories(agent_id);
+    CREATE INDEX IF NOT EXISTS idx_memories_session ON memories(session_id);
+    CREATE INDEX IF NOT EXISTS idx_memories_type ON memories(type);
+    CREATE INDEX IF NOT EXISTS idx_memories_updated ON memories(updated_at DESC);
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_memories_dedupe
+      ON memories(user_id, scope, IFNULL(project_id,''), IFNULL(agent_id,''), IFNULL(session_id,''), normalized_content)
+      WHERE status = 'active';
+    CREATE TABLE IF NOT EXISTS memory_audit (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      memory_id TEXT,
+      action TEXT NOT NULL,
+      details_json TEXT NOT NULL DEFAULT '{}',
+      created_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS memory_migrations (
+      name TEXT PRIMARY KEY,
+      completed_at TEXT NOT NULL,
+      details_json TEXT NOT NULL DEFAULT '{}'
+    );
+  `);
   try {
-    await mkdir(MEMORIES_DIR, { recursive: true });
-    console.error(`[MEMORIES] Memórias inicializadas em: ${MEMORIES_DIR}`);
-    
-    // Garante que o arquivo de memórias exista
+    database.exec(`
+      CREATE VIRTUAL TABLE IF NOT EXISTS memories_fts USING fts5(
+        memory_id UNINDEXED, title, content, content='memories', content_rowid='rowid'
+      );
+      CREATE TRIGGER IF NOT EXISTS memories_ai AFTER INSERT ON memories BEGIN
+        INSERT INTO memories_fts(rowid, memory_id, title, content)
+        VALUES (new.rowid, new.id, new.title, new.content);
+      END;
+      CREATE TRIGGER IF NOT EXISTS memories_ad AFTER DELETE ON memories BEGIN
+        INSERT INTO memories_fts(memories_fts, rowid, memory_id, title, content)
+        VALUES ('delete', old.rowid, old.id, old.title, old.content);
+      END;
+      CREATE TRIGGER IF NOT EXISTS memories_au AFTER UPDATE ON memories BEGIN
+        INSERT INTO memories_fts(memories_fts, rowid, memory_id, title, content)
+        VALUES ('delete', old.rowid, old.id, old.title, old.content);
+        INSERT INTO memories_fts(rowid, memory_id, title, content)
+        VALUES (new.rowid, new.id, new.title, new.content);
+      END;
+    `);
+  } catch (error) {
+    console.warn(`[MEMORIES] FTS5 indisponível; busca lexical simples será usada: ${error.message}`);
+  }
+  return database;
+}
+
+function normalizeText(value) {
+  return String(value || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function normalizeImportance(value) {
+  const number = Number(value);
+  if (!Number.isFinite(number)) return 0.5;
+  return Math.max(0, Math.min(1, number > 1 ? number / 5 : number));
+}
+
+function cleanId(value, fallback = null) {
+  if (value === undefined || value === null || value === "") return fallback;
+  const clean = String(value).trim();
+  if (!/^[a-zA-Z0-9_.:@-]{1,128}$/.test(clean)) throw new Error("Identificador de escopo inválido.");
+  return clean;
+}
+
+function validateInput(input, { automatic = false } = {}) {
+  const type = VALID_TYPES.has(input.type) ? input.type : MemoryType.NOTE;
+  const scope = VALID_SCOPES.has(input.scope) ? input.scope : MemoryScope.USER;
+  const content = String(input.content || input.text || "").trim();
+  const title = String(input.title || content.slice(0, 80) || "Sem título").trim();
+  if (!content) throw new Error("Conteúdo é obrigatório.");
+  if (content.length > MAX_CONTENT) throw new Error(`Conteúdo excede ${MAX_CONTENT} caracteres.`);
+  if (!title || title.length > MAX_TITLE) throw new Error(`Título deve ter até ${MAX_TITLE} caracteres.`);
+  if (automatic && SECRET_PATTERNS.some((pattern) => pattern.test(content))) {
+    throw new Error("Memória automática rejeitada por conter possível credencial ou segredo.");
+  }
+
+  const result = {
+    id: cleanId(input.id, `mem_${randomUUID()}`),
+    userId: cleanId(input.userId ?? input.user_id, DEFAULT_USER_ID),
+    agentId: cleanId(input.agentId ?? input.agent_id),
+    projectId: cleanId(input.projectId ?? input.project_id),
+    sessionId: cleanId(input.sessionId ?? input.session_id),
+    scope,
+    type,
+    title,
+    content,
+    importance: normalizeImportance(input.importance ?? input.metadata?.importance),
+    source: String(input.source || input.metadata?.source || "chat").slice(0, 100),
+    status: input.status === "archived" ? "archived" : "active",
+    metadata: {
+      ...(input.metadata && typeof input.metadata === "object" ? input.metadata : {}),
+      tags: Array.isArray(input.tags ?? input.metadata?.tags)
+        ? (input.tags ?? input.metadata.tags).map(String).slice(0, 20)
+        : [],
+    },
+  };
+  if (scope === MemoryScope.PROJECT && !result.projectId) throw new Error("projectId é obrigatório para escopo project.");
+  if (scope === MemoryScope.AGENT && !result.agentId) throw new Error("agentId é obrigatório para escopo agent.");
+  if (scope === MemoryScope.SESSION && !result.sessionId) throw new Error("sessionId é obrigatório para escopo session.");
+  return result;
+}
+
+function audit(memoryId, action, details = {}) {
+  db().prepare(
+    "INSERT INTO memory_audit (memory_id, action, details_json, created_at) VALUES (?, ?, ?, ?)"
+  ).run(memoryId, action, JSON.stringify(details), new Date().toISOString());
+}
+
+function rowToMemory(row) {
+  if (!row) return null;
+  let metadata = {};
+  try { metadata = JSON.parse(row.metadata_json || "{}"); } catch { metadata = {}; }
+  return {
+    id: row.id,
+    userId: row.user_id,
+    agentId: row.agent_id,
+    projectId: row.project_id,
+    sessionId: row.session_id,
+    scope: row.scope,
+    type: row.type,
+    title: row.title,
+    content: row.content,
+    importance: row.importance,
+    source: row.source,
+    status: row.status,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    lastUsedAt: row.last_used_at,
+    metadata: {
+      ...metadata,
+      source: row.source,
+      importance: row.importance,
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+    },
+  };
+}
+
+function matchesVisibility(memory, context = {}) {
+  const userId = cleanId(context.userId ?? context.user_id, DEFAULT_USER_ID);
+  if (memory.scope !== MemoryScope.GLOBAL && memory.userId !== userId) return false;
+  if (memory.scope === MemoryScope.PROJECT) return Boolean(context.projectId && memory.projectId === context.projectId);
+  if (memory.scope === MemoryScope.AGENT) return Boolean(context.agentId && memory.agentId === context.agentId);
+  if (memory.scope === MemoryScope.SESSION) return Boolean(context.sessionId && memory.sessionId === context.sessionId);
+  return true;
+}
+
+export async function initMemories() {
+  await mkdir(MEMORIES_DIR, { recursive: true });
+  db();
+  let imported = 0;
+  let backup;
+
+  if (!migrationCompleted("legacy-json-v1")) {
     try {
       await access(MEMORIES_FILE);
     } catch {
       await writeFile(MEMORIES_FILE, JSON.stringify({ memories: [], version: "1.0" }, null, 2), "utf8");
-      console.error("[MEMORIES] Arquivo de memórias criado.");
     }
-  } catch (e) {
-    console.error(`[MEMORIES] Falha ao inicializar: ${e.message}`);
+    backup = join(MEMORIES_DIR, `chat-memories.backup-${Date.now()}.json`);
+    await copyFile(MEMORIES_FILE, backup);
+    const result = await importMemories(await readFile(MEMORIES_FILE, "utf8"), "json", { source: "legacy-json" });
+    imported += result.count;
+    markMigration("legacy-json-v1", result);
   }
+
+  if (!migrationCompleted("chat-sqlite-v1")) {
+    const legacyChatDb = process.env.MESTRE_CHAT_DB || join(__dirname, "data", "mestre-chat.db");
+    let result = { count: 0, skipped: 0, errors: [] };
+    if (existsSync(legacyChatDb) && legacyChatDb !== DB_FILE) {
+      let sourceDb;
+      try {
+        sourceDb = new DatabaseSync(legacyChatDb, { readOnly: true });
+        const table = sourceDb.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='memorias'").get();
+        if (table) {
+          const rows = sourceDb.prepare("SELECT id, titulo, conteudo, ativa, criada_em, atualizada_em FROM memorias").all();
+          result = await importMemories(rows.map((row) => ({
+            type: MemoryType.NOTE,
+            scope: MemoryScope.USER,
+            title: row.titulo,
+            content: row.conteudo,
+            source: "chat-sqlite",
+            metadata: {
+              legacyId: row.id,
+              legacyActive: Boolean(row.ativa),
+              legacyCreatedAt: row.criada_em,
+              legacyUpdatedAt: row.atualizada_em,
+            },
+          })), "json");
+          imported += result.count;
+        }
+      } catch (error) {
+        result.errors.push(error.message);
+      } finally {
+        sourceDb?.close();
+      }
+    }
+    markMigration("chat-sqlite-v1", result);
+  }
+
+  const total = db().prepare("SELECT COUNT(*) AS total FROM memories WHERE status='active'").get().total;
+  if (imported) console.error(`[MEMORIES] SQLite inicializado; ${imported} memória(s) legada(s) importada(s).`);
+  return { imported, total, backup };
 }
 
-/**
- * Carrega memórias do arquivo
- */
-async function loadMemoriesFile() {
+function migrationCompleted(name) {
+  return Boolean(db().prepare("SELECT 1 FROM memory_migrations WHERE name = ?").get(name));
+}
+
+function markMigration(name, details) {
+  db().prepare("INSERT OR REPLACE INTO memory_migrations (name, completed_at, details_json) VALUES (?, ?, ?)")
+    .run(name, new Date().toISOString(), JSON.stringify(details || {}));
+}
+
+export async function remember(input, options = {}) {
+  const memory = validateInput(input, options);
+  const now = new Date().toISOString();
+  const normalized = normalizeText(memory.content);
   try {
-    const content = await readFile(MEMORIES_FILE, "utf8");
-    const data = JSON.parse(content);
-    return {
-      memories: Array.isArray(data.memories) ? data.memories : [],
-      version: data.version || "1.0",
-    };
-  } catch (e) {
-    console.error(`[MEMORIES] Erro ao carregar: ${e.message}`);
-    return { memories: [], version: "1.0" };
+    db().prepare(`
+      INSERT INTO memories (
+        id, user_id, agent_id, project_id, session_id, scope, type, title, content,
+        importance, source, status, created_at, updated_at, metadata_json, normalized_content
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      memory.id, memory.userId, memory.agentId, memory.projectId, memory.sessionId,
+      memory.scope, memory.type, memory.title, memory.content, memory.importance,
+      memory.source, memory.status, now, now, JSON.stringify(memory.metadata), normalized
+    );
+  } catch (error) {
+    if (/UNIQUE constraint failed/.test(error.message)) {
+      const existing = db().prepare(`
+        SELECT * FROM memories
+        WHERE user_id = ? AND scope = ? AND IFNULL(project_id,'') = IFNULL(?,'')
+          AND IFNULL(agent_id,'') = IFNULL(?,'') AND IFNULL(session_id,'') = IFNULL(?,'')
+          AND normalized_content = ? AND status = 'active'
+      `).get(memory.userId, memory.scope, memory.projectId, memory.agentId, memory.sessionId, normalized);
+      return { ...rowToMemory(existing), deduplicated: true };
+    }
+    throw error;
   }
+  audit(memory.id, "remember", { source: memory.source, automatic: options.automatic === true });
+  return getMemory(memory.id, memory);
 }
 
-/**
- * Salva memórias no arquivo
- */
-async function saveMemoriesFile(data) {
-  try {
-    // Limita o número de memórias
-    const limitedMemories = data.memories.slice(-MAX_MEMORIES);
-    await writeFile(MEMORIES_FILE, JSON.stringify({ memories: limitedMemories, version: data.version }, null, 2), "utf8");
-    return true;
-  } catch (e) {
-    console.error(`[MEMORIES] Erro ao salvar: ${e.message}`);
-    return false;
-  }
-}
-
-/**
- * Gera ID único para memória
- */
-function generateMemoryId() {
-  return `mem_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
-}
-
-/**
- * Cria uma nova memória
- * @param {string} type - Tipo de memória (MemoryType)
- * @param {string} title - Título descritivo
- * @param {string} content - Conteúdo da memória
- * @param {object} metadata - Metadados opcionais
- * @returns {object} Memória criada
- */
 export async function createMemory(type, title, content, metadata = {}) {
-  if (typeof type === "object" && type !== null) {
-    const opts = type;
-    type = opts.type;
-    content = opts.content || opts.text || "";
-    title = opts.title || (content ? content.slice(0, 50) : "Sem título");
-    metadata = { tags: opts.tags || [], source: opts.source || "chat", ...(opts.metadata || {}) };
-  }
-  const data = await loadMemoriesFile();
-  
-  const memory = {
-    id: generateMemoryId(),
-    type: type || MemoryType.NOTE,
-    title: title || "Sem título",
-    content: content || "",
-    metadata: {
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-      source: metadata.source || "chat",
-      tags: metadata.tags || [],
-      importance: metadata.importance || 1, // 1-5
-      ...metadata,
-    },
-  };
-  
-  data.memories.push(memory);
-  const saved = await saveMemoriesFile(data);
-  
-  if (saved) {
-    console.error(`[MEMORIES] Memória criada: ${memory.id} (${memory.type})`);
-    return memory;
-  }
-  return null;
+  if (typeof type === "object" && type !== null) return remember(type);
+  return remember({
+    type, title, content,
+    scope: metadata.scope || MemoryScope.USER,
+    userId: metadata.userId,
+    agentId: metadata.agentId,
+    projectId: metadata.projectId,
+    sessionId: metadata.sessionId,
+    importance: metadata.importance,
+    source: metadata.source,
+    metadata,
+  });
 }
 
-/**
- * Recupera memória por ID
- */
-export async function getMemory(id) {
-  const data = await loadMemoriesFile();
-  return data.memories.find(m => m.id === id) || null;
+export async function getMemory(id, context = {}) {
+  const memory = rowToMemory(db().prepare("SELECT * FROM memories WHERE id = ? AND status = 'active'").get(id));
+  return memory && matchesVisibility(memory, context) ? memory : null;
 }
 
-/**
- * Lista memórias com filtros
- * @param {object} filters - Filtros de consulta
- * @returns {Array} Lista de memórias filtradas
- */
 export async function listMemories(filters = {}) {
-  const data = await loadMemoriesFile();
-  let results = [...data.memories];
-  
-  // Filtra por tipo
+  const limit = Math.min(MAX_PAGE_SIZE, Math.max(1, Number(filters.limit) || 100));
+  const offset = Math.max(0, Number(filters.offset ?? ((Number(filters.page) || 1) - 1) * limit) || 0);
+  let rows = db().prepare("SELECT * FROM memories WHERE status = 'active' ORDER BY updated_at DESC").all().map(rowToMemory);
+  rows = rows.filter((memory) => matchesVisibility(memory, filters));
+  if (filters.scope) rows = rows.filter((memory) => memory.scope === filters.scope);
   if (filters.type) {
     const types = Array.isArray(filters.type) ? filters.type : [filters.type];
-    results = results.filter(m => types.includes(m.type));
+    rows = rows.filter((memory) => types.includes(memory.type));
   }
-  
-  // Filtra por tags
-  if (filters.tags && Array.isArray(filters.tags)) {
-    results = results.filter(m => 
-      m.metadata.tags && filters.tags.some(t => m.metadata.tags.includes(t))
-    );
-  }
-  
-  // Filtra por busca no título/conteúdo
+  if (filters.tags?.length) rows = rows.filter((memory) => filters.tags.some((tag) => memory.metadata.tags?.includes(tag)));
   if (filters.search) {
-    const search = filters.search.toLowerCase();
-    results = results.filter(m => 
-      m.title.toLowerCase().includes(search) || 
-      m.content.toLowerCase().includes(search)
-    );
+    const needle = normalizeText(filters.search);
+    rows = rows.filter((memory) => normalizeText(`${memory.title} ${memory.content}`).includes(needle));
   }
-  
-  // Filtra por data
-  if (filters.startDate) {
-    results = results.filter(m => new Date(m.metadata.createdAt) >= new Date(filters.startDate));
-  }
-  if (filters.endDate) {
-    results = results.filter(m => new Date(m.metadata.createdAt) <= new Date(filters.endDate));
-  }
-  
-  // Filtra por importância
-  if (filters.minImportance) {
-    results = results.filter(m => m.metadata.importance >= filters.minImportance);
-  }
-  
-  // Ordena (mais recente primeiro)
-  results.sort((a, b) => new Date(b.metadata.createdAt) - new Date(a.metadata.createdAt));
-  
-  // Limita resultados
-  const limit = filters.limit || 100;
-  return results.slice(0, limit);
+  if (filters.startDate) rows = rows.filter((memory) => memory.createdAt >= new Date(filters.startDate).toISOString());
+  if (filters.endDate) rows = rows.filter((memory) => memory.createdAt <= new Date(filters.endDate).toISOString());
+  if (filters.minImportance !== undefined) rows = rows.filter((memory) => memory.importance >= Number(filters.minImportance));
+  return rows.slice(offset, offset + limit);
 }
 
-/**
- * Atualiza memória existente
- */
-export async function updateMemory(id, updates) {
-  const data = await loadMemoriesFile();
-  const index = data.memories.findIndex(m => m.id === id);
-  
-  if (index === -1) {
-    return null;
-  }
-  
-  const memory = data.memories[index];
-  
-  // Atualiza campos permitidos
-  if (updates.title) memory.title = updates.title;
-  if (updates.content) memory.content = updates.content;
-  if (updates.metadata) {
-    memory.metadata = {
-      ...memory.metadata,
-      ...updates.metadata,
-      updatedAt: new Date().toISOString(),
-    };
-  }
-  
-  data.memories[index] = memory;
-  const saved = await saveMemoriesFile(data);
-  
-  return saved ? memory : null;
+export async function updateMemory(id, updates, context = {}) {
+  const current = await getMemory(id, context);
+  if (!current) return null;
+  const definedUpdates = Object.fromEntries(Object.entries(updates || {}).filter(([, value]) => value !== undefined));
+  const merged = validateInput({
+    ...current,
+    ...definedUpdates,
+    metadata: { ...current.metadata, ...(definedUpdates.metadata || {}) },
+    id,
+  });
+  const now = new Date().toISOString();
+  db().prepare(`
+    UPDATE memories SET user_id=?, agent_id=?, project_id=?, session_id=?, scope=?, type=?,
+      title=?, content=?, importance=?, source=?, updated_at=?, metadata_json=?, normalized_content=?
+    WHERE id=?
+  `).run(
+    merged.userId, merged.agentId, merged.projectId, merged.sessionId, merged.scope, merged.type,
+    merged.title, merged.content, merged.importance, merged.source, now,
+    JSON.stringify(merged.metadata), normalizeText(merged.content), id
+  );
+  audit(id, "update", { fields: Object.keys(definedUpdates) });
+  return getMemory(id, context);
 }
 
-/**
- * Exclui memória por ID
- */
-export async function deleteMemory(id) {
-  const data = await loadMemoriesFile();
-  const index = data.memories.findIndex(m => m.id === id);
-  
-  if (index === -1) {
-    return false;
-  }
-  
-  data.memories.splice(index, 1);
-  const saved = await saveMemoriesFile(data);
-  
-  if (saved) {
-    console.error(`[MEMORIES] Memória excluída: ${id}`);
-  }
-  
-  return saved;
+export async function forget(id, context = {}) {
+  const current = await getMemory(id, context);
+  if (!current) return false;
+  const result = db().prepare("UPDATE memories SET status='deleted', updated_at=? WHERE id=?").run(new Date().toISOString(), id);
+  audit(id, "forget");
+  return result.changes > 0;
 }
 
-/**
- * Converte memórias para formato CSV (compatível com Excel)
- * @param {Array} memories - Lista de memórias
- * @returns {string} Conteúdo CSV
- */
+export const deleteMemory = forget;
+
+function tokenize(query) {
+  return [...new Set(normalizeText(query).split(/[^a-z0-9]+/).filter((word) => word.length > 1))].slice(0, 20);
+}
+
+export async function search(options, legacyLimit) {
+  const input = typeof options === "string" ? { query: options, limit: legacyLimit } : (options || {});
+  const query = String(input.query || "").trim();
+  if (query.length < 2) return [];
+  const terms = tokenize(query);
+  const memories = await listMemories({ ...input, search: undefined, limit: MAX_PAGE_SIZE });
+  const now = Date.now();
+  return memories
+    .map((memory) => {
+      const title = normalizeText(memory.title);
+      const content = normalizeText(memory.content);
+      const tags = normalizeText((memory.metadata.tags || []).join(" "));
+      let score = memory.importance * 4;
+      let lexicalMatches = 0;
+      for (const term of terms) {
+        if (title.includes(term)) { score += 5; lexicalMatches++; }
+        if (content.includes(term)) { score += 2; lexicalMatches++; }
+        if (tags.includes(term)) { score += 3; lexicalMatches++; }
+      }
+      if (normalizeText(`${memory.title} ${memory.content}`).includes(normalizeText(query))) {
+        score += 8;
+        lexicalMatches++;
+      }
+      const daysOld = Math.max(0, (now - Date.parse(memory.updatedAt)) / 86_400_000);
+      score += Math.max(0, 2 - daysOld / 45);
+      return { memory, score, lexicalMatches };
+    })
+    .filter((entry) => entry.lexicalMatches > 0 && entry.score > memoryThreshold(terms))
+    .sort((a, b) => b.score - a.score)
+    .slice(0, Math.min(50, Math.max(1, Number(input.limit) || 5)))
+    .map(({ memory, score }) => ({ ...memory, relevance: Number(score.toFixed(3)) }));
+}
+
+function memoryThreshold(terms) {
+  return terms.length ? 2 : Number.POSITIVE_INFINITY;
+}
+
+export const searchRelevantMemories = search;
+
+export async function context(options = {}) {
+  const maxChars = Math.min(12_000, Math.max(500, Number(options.maxChars) || 4_000));
+  const memories = await search({ ...options, limit: options.limit || 8 });
+  const selected = [];
+  let used = 0;
+  for (const memory of memories) {
+    const line = `- [${memory.scope}/${memory.type}] ${memory.title}: ${memory.content}`.slice(0, 1_200);
+    if (selected.length && used + line.length > maxChars) break;
+    selected.push(line);
+    used += line.length;
+  }
+  if (selected.length) {
+    const ids = memories.slice(0, selected.length).map((item) => item.id);
+    const placeholders = ids.map(() => "?").join(",");
+    db().prepare(`UPDATE memories SET last_used_at=? WHERE id IN (${placeholders})`).run(new Date().toISOString(), ...ids);
+    ids.forEach((id) => audit(id, "context_use", { query: String(options.query || "").slice(0, 200) }));
+  }
+  return {
+    text: selected.length ? `[Memória Mestre do PC]\n${selected.join("\n")}` : "",
+    memories: memories.slice(0, selected.length),
+    characters: used,
+  };
+}
+
+export async function extractMemory({ userText, assistantText = "", ...scope } = {}) {
+  const text = String(userText || "").trim();
+  if (text.length < 12 || SECRET_PATTERNS.some((pattern) => pattern.test(text))) {
+    return { save: false, reason: "Mensagem curta, irrelevante ou sensível." };
+  }
+  if (/^(oi|olá|ola|bom dia|boa tarde|boa noite|obrigad[oa]|valeu)[!. ]*$/i.test(text)) {
+    return { save: false, reason: "Saudação ou agradecimento." };
+  }
+  let type;
+  let memoryScope = scope.projectId ? MemoryScope.PROJECT : MemoryScope.USER;
+  let importance = 0.7;
+  if (/\b(prefiro|gosto de|sempre use|não use|nao use|minha preferência)\b/i.test(text)) {
+    type = MemoryType.PREFERENCE;
+    importance = 0.9;
+    memoryScope = MemoryScope.USER;
+  } else if (/\b(decidimos|decidi|fica definido|vamos usar|será usado|sera usado)\b/i.test(text)) {
+    type = MemoryType.DECISION;
+    importance = 0.9;
+  } else if (/\b(tarefa|pendente|preciso fazer|não esquecer|nao esquecer|todo)\b/i.test(text)) {
+    type = MemoryType.TASK;
+    importance = 0.8;
+  } else if (/\b(meu projeto|neste projeto|configuração|configuracao|roda em|usa o)\b/i.test(text)) {
+    type = MemoryType.CONTEXT;
+  } else {
+    return { save: false, reason: "Nenhum fato estável, decisão, preferência ou tarefa detectada." };
+  }
+  const content = text.slice(0, 2_000);
+  const saved = await remember({
+    ...scope,
+    scope: memoryScope,
+    type,
+    title: content.split(/[.!?\n]/)[0].slice(0, 100),
+    content,
+    importance,
+    source: "chat-auto",
+    metadata: { assistantSummary: String(assistantText || "").slice(0, 300) },
+  }, { automatic: true });
+  return { save: true, memory: saved, reason: "Informação estável detectada." };
+}
+
 export function memoriesToCSV(memories) {
-  // Cabeçalho CSV
-  const headers = [
-    "ID",
-    "Tipo",
-    "Título",
-    "Conteúdo",
-    "Data Criação",
-    "Data Atualização",
-    "Fonte",
-    "Tags",
-    "Importância",
-    "Contexto Adicional",
-  ];
-  
-  // Escape para CSV (lida com vírgulas, aspas e quebras de linha)
-  function escapeCSV(value) {
-    if (value === null || value === undefined) return "";
-    const str = String(value);
-    // Se contém vírgula, aspas ou quebra de linha, envolve em aspas
-    if (str.includes(",") || str.includes('"') || str.includes("\n") || str.includes("\r")) {
-      return '"' + str.replace(/"/g, '""') + '"';
-    }
-    return str;
-  }
-  
-  // Linhas de dados
-  const rows = memories.map(m => [
-    escapeCSV(m.id),
-    escapeCSV(m.type),
-    escapeCSV(m.title),
-    escapeCSV(m.content.replace(/[\r\n]+/g, " ")), // Remove quebras de linha para CSV
-    escapeCSV(new Date(m.metadata.createdAt).toLocaleString("pt-BR")),
-    escapeCSV(new Date(m.metadata.updatedAt).toLocaleString("pt-BR")),
-    escapeCSV(m.metadata.source),
-    escapeCSV(Array.isArray(m.metadata.tags) ? m.metadata.tags.join("; ") : ""),
-    escapeCSV(m.metadata.importance),
-    escapeCSV(m.metadata.context || ""),
-  ].join(","));
-  
+  const escape = (value) => {
+    const text = String(value ?? "");
+    return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+  };
+  const headers = ["ID", "Tipo", "Escopo", "Título", "Conteúdo", "Usuário", "Projeto", "Agente", "Sessão", "Criação", "Atualização", "Fonte", "Tags", "Importância"];
+  const rows = memories.map((memory) => [
+    memory.id, memory.type, memory.scope, memory.title, memory.content, memory.userId,
+    memory.projectId, memory.agentId, memory.sessionId, memory.createdAt, memory.updatedAt,
+    memory.source, (memory.metadata.tags || []).join("; "), memory.importance,
+  ].map(escape).join(","));
   return [headers.join(","), ...rows].join("\n");
 }
 
-/**
- * Converte memórias para texto simples (.txt)
- * @param {Array} memories - Lista de memórias
- * @returns {string} Conteúdo em texto plano
- */
 export function memoriesToTXT(memories) {
-  return memories.map((m, index) => {
-    const createdAt = new Date(m.metadata.createdAt).toLocaleString("pt-BR");
-    const updatedAt = new Date(m.metadata.updatedAt).toLocaleString("pt-BR");
-    const tags = Array.isArray(m.metadata.tags) && m.metadata.tags.length > 0 ? `Tags: ${m.metadata.tags.join(", ")}` : "Tags: -";
-    const context = m.metadata.context ? `Contexto: ${m.metadata.context}` : "Contexto: -";
-
-    return [
-      `Memória ${index + 1}`,
-      `ID: ${m.id}`,
-      `Tipo: ${m.type}`,
-      `Título: ${m.title}`,
-      `Conteúdo:\n${m.content}`,
-      `Criação: ${createdAt}`,
-      `Atualização: ${updatedAt}`,
-      `Fonte: ${m.metadata.source || "-"}`,
-      tags,
-      `Importância: ${m.metadata.importance || 1}`,
-      context,
-      "-".repeat(60),
-    ].join("\n");
-  }).join("\n\n");
+  return memories.map((memory, index) => [
+    `Memória ${index + 1}`,
+    `ID: ${memory.id}`,
+    `Tipo: ${memory.type}`,
+    `Escopo: ${memory.scope}`,
+    `Título: ${memory.title}`,
+    `Conteúdo:\n${memory.content}`,
+    `Criação: ${memory.createdAt}`,
+    `Atualização: ${memory.updatedAt}`,
+    `Fonte: ${memory.source}`,
+    `Tags: ${(memory.metadata.tags || []).join(", ") || "-"}`,
+    `Importância: ${memory.importance}`,
+    "-".repeat(60),
+  ].join("\n")).join("\n\n");
 }
 
-/**
- * Converte memórias para formato Excel XML (XLSX simplificado)
- * @param {Array} memories - Lista de memórias
- * @returns {string} Conteúdo XML para Excel
- */
+function escapeXML(value) {
+  return String(value ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
+}
+
 export function memoriesToExcelXML(memories) {
-  const xml = [
+  const columns = ["ID", "Tipo", "Escopo", "Título", "Conteúdo", "Usuário", "Projeto", "Agente", "Sessão", "Criação", "Atualização", "Fonte", "Tags", "Importância"];
+  const rows = memories.map((memory) => [
+    memory.id, memory.type, memory.scope, memory.title, memory.content, memory.userId,
+    memory.projectId, memory.agentId, memory.sessionId, memory.createdAt, memory.updatedAt,
+    memory.source, (memory.metadata.tags || []).join(", "), memory.importance,
+  ]);
+  return [
     '<?xml version="1.0" encoding="UTF-8"?>',
-    '<?mso-application progid="Excel.Sheet"?>',
-    '<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet"',
-    ' xmlns:o="urn:schemas-microsoft-com:office:office"',
-    ' xmlns:x="urn:schemas-microsoft-com:office:excel"',
-    ' xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">',
-    ' <Styles>',
-    '  <Style ss:ID="header">',
-    '   <Font ss:Bold="1" ss:Color="#FFFFFF"/>',
-    '   <Interior ss:Color="#4472C4" ss:Pattern="Solid"/>',
-    '   <Alignment ss:Horizontal="Center"/>',
-    '  </Style>',
-    '  <Style ss:ID="default">',
-    '   <Alignment ss:Vertical="Center"/>',
-    '  </Style>',
-    '  <Style ss:ID="date">',
-    '   <NumberFormat ss:Format="dd/mm/yyyy hh:mm"/>',
-    '  </Style>',
-    ' </Styles>',
-    ' <Worksheet ss:Name="Memórias do Chat">',
-    '  <Table>',
-    '   <Column ss:Width="80"/>',
-    '   <Column ss:Width="100"/>',
-    '   <Column ss:Width="200"/>',
-    '   <Column ss:Width="400"/>',
-    '   <Column ss:Width="120"/>',
-    '   <Column ss:Width="120"/>',
-    '   <Column ss:Width="80"/>',
-    '   <Column ss:Width="150"/>',
-    '   <Column ss:Width="60"/>',
-    '   <Column ss:Width="200"/>',
-  ];
-  
-  // Cabeçalho
-  xml.push('   <Row ss:StyleID="header">');
-  ["ID", "Tipo", "Título", "Conteúdo", "Criação", "Atualização", "Fonte", "Tags", "Import.", "Contexto"].forEach(h => {
-    xml.push(`    <Cell><Data ss:Type="String">${h}</Data></Cell>`);
-  });
-  xml.push('   </Row>');
-  
-  // Dados
-  memories.forEach(m => {
-    xml.push('   <Row ss:StyleID="default">');
-    xml.push(`    <Cell><Data ss:Type="String">${escapeXML(m.id)}</Data></Cell>`);
-    xml.push(`    <Cell><Data ss:Type="String">${escapeXML(m.type)}</Data></Cell>`);
-    xml.push(`    <Cell><Data ss:Type="String">${escapeXML(m.title)}</Data></Cell>`);
-    xml.push(`    <Cell><Data ss:Type="String">${escapeXML(m.content.substring(0, 32000))}</Data></Cell>`);
-    xml.push(`    <Cell ss:StyleID="date"><Data ss:Type="String">${new Date(m.metadata.createdAt).toISOString()}</Data></Cell>`);
-    xml.push(`    <Cell ss:StyleID="date"><Data ss:Type="String">${new Date(m.metadata.updatedAt).toISOString()}</Data></Cell>`);
-    xml.push(`    <Cell><Data ss:Type="String">${escapeXML(m.metadata.source)}</Data></Cell>`);
-    xml.push(`    <Cell><Data ss:Type="String">${escapeXML(Array.isArray(m.metadata.tags) ? m.metadata.tags.join(", ") : "")}</Data></Cell>`);
-    xml.push(`    <Cell><Data ss:Type="Number">${m.metadata.importance || 1}</Data></Cell>`);
-    xml.push(`    <Cell><Data ss:Type="String">${escapeXML(m.metadata.context || "")}</Data></Cell>`);
-    xml.push('   </Row>');
-  });
-  
-  xml.push('  </Table>');
-  xml.push(' </Worksheet>');
-  xml.push('</Workbook>');
-  
-  return xml.join("\n");
+    '<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">',
+    '<Worksheet ss:Name="Memórias"><Table>',
+    `<Row>${columns.map((item) => `<Cell><Data ss:Type="String">${escapeXML(item)}</Data></Cell>`).join("")}</Row>`,
+    ...rows.map((row) => `<Row>${row.map((item) => `<Cell><Data ss:Type="String">${escapeXML(item)}</Data></Cell>`).join("")}</Row>`),
+    "</Table></Worksheet></Workbook>",
+  ].join("\n");
 }
 
-/**
- * Escape para XML
- */
-function escapeXML(str) {
-  if (!str) return "";
-  return String(str)
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&apos;");
-}
-
-/**
- * Exporta memórias para arquivo
- * @param {string} format - "json", "csv", "txt" ou "xlsx"
- * @param {object} filters - Filtros para seleção de memórias
- * @returns {object} { filename, content, mimeType }
- */
 export async function exportMemories(format = "csv", filters = {}) {
-  const memories = await listMemories(filters);
-  const timestamp = new Date().toISOString().replace(/[:.]/g, "-").substring(0, 19);
-  
-  if (format === "json") {
-    return {
-      filename: `mestre-memories-${timestamp}.json`,
-      content: JSON.stringify({ memories, version: "1.0", exportedAt: new Date().toISOString() }, null, 2),
-      mimeType: "application/json",
-    };
+  const memories = [];
+  for (let offset = 0; ; offset += MAX_PAGE_SIZE) {
+    const page = await listMemories({ ...filters, limit: MAX_PAGE_SIZE, offset });
+    memories.push(...page);
+    if (page.length < MAX_PAGE_SIZE) break;
   }
+  const timestamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+  if (format === "json") return {
+    filename: `mestre-memories-${timestamp}.json`,
+    content: JSON.stringify({ memories, version: "2.0", exportedAt: new Date().toISOString() }, null, 2),
+    mimeType: "application/json",
+  };
+  if (format === "txt") return { filename: `mestre-memories-${timestamp}.txt`, content: memoriesToTXT(memories), mimeType: "text/plain;charset=utf-8" };
+  if (format === "xlsx" || format === "xml") return { filename: `mestre-memories-${timestamp}.xml`, content: memoriesToExcelXML(memories), mimeType: "application/vnd.ms-excel" };
+  return { filename: `mestre-memories-${timestamp}.csv`, content: memoriesToCSV(memories), mimeType: "text/csv;charset=utf-8" };
+}
 
-  if (format === "txt") {
-    return {
-      filename: `mestre-memories-${timestamp}.txt`,
-      content: memoriesToTXT(memories),
-      mimeType: "text/plain;charset=utf-8",
-    };
+function parseCSVLine(line) {
+  const values = [];
+  let value = "";
+  let quoted = false;
+  for (let index = 0; index < line.length; index++) {
+    const char = line[index];
+    if (char === '"' && quoted && line[index + 1] === '"') { value += '"'; index++; }
+    else if (char === '"') quoted = !quoted;
+    else if (char === "," && !quoted) { values.push(value); value = ""; }
+    else value += char;
   }
-  
-  if (format === "xlsx" || format === "xml") {
-    return {
-      filename: `mestre-memories-${timestamp}.xml`,
-      content: memoriesToExcelXML(memories),
-      mimeType: "application/vnd.ms-excel",
-    };
+  values.push(value);
+  return values;
+}
+
+function parseCSV(content) {
+  const lines = String(content).split(/\r?\n/).filter(Boolean);
+  return lines.slice(1).map(parseCSVLine).filter((row) => row[4] || row[3]).map((row) => ({
+    id: row[0], type: row[1], scope: row[2], title: row[3], content: row[4],
+    userId: row[5], projectId: row[6], agentId: row[7], sessionId: row[8],
+    source: row[11], tags: row[12]?.split(";").map((tag) => tag.trim()).filter(Boolean),
+    importance: row[13],
+  }));
+}
+
+export async function importMemories(content, format = "json", defaults = {}) {
+  try {
+    let items;
+    if (format === "json") {
+      const parsed = typeof content === "string" ? JSON.parse(content) : content;
+      items = Array.isArray(parsed) ? parsed : parsed.memories;
+    } else if (format === "csv") {
+      items = parseCSV(content);
+    } else {
+      return { success: false, count: 0, skipped: 0, errors: [`Formato de importação não suportado: ${format}`] };
+    }
+    if (!Array.isArray(items) || !items.length) return { success: false, count: 0, skipped: 0, errors: ["Nenhuma memória encontrada no arquivo."] };
+    let count = 0;
+    let skipped = 0;
+    const errors = [];
+    for (const item of items) {
+      try {
+        const legacyMetadata = item.metadata || {};
+        const result = await remember({
+          ...defaults,
+          ...item,
+          id: undefined,
+          title: item.title || item.titulo,
+          content: item.content || item.conteudo,
+          scope: item.scope || legacyMetadata.scope || MemoryScope.USER,
+          userId: item.userId || legacyMetadata.userId || defaults.userId,
+          projectId: item.projectId || legacyMetadata.projectId || defaults.projectId,
+          agentId: item.agentId || legacyMetadata.agentId || defaults.agentId,
+          sessionId: item.sessionId || legacyMetadata.sessionId || defaults.sessionId,
+          source: defaults.source || item.source || legacyMetadata.source || "import",
+          importance: item.importance ?? legacyMetadata.importance,
+          metadata: { ...legacyMetadata, importedAt: new Date().toISOString() },
+        });
+        if (result.deduplicated) skipped++; else count++;
+      } catch (error) {
+        errors.push(`${item.id || item.title || "memória"}: ${error.message}`);
+      }
+    }
+    return { success: count > 0 || skipped > 0, count, skipped, errors };
+  } catch (error) {
+    return { success: false, count: 0, skipped: 0, errors: [`Erro ao processar arquivo: ${error.message}`] };
   }
-  
-  // CSV padrão
+}
+
+export async function cleanupOldMemories(days = 90) {
+  const cutoff = new Date(Date.now() - Math.max(1, Number(days) || 90) * 86_400_000).toISOString();
+  const rows = db().prepare("SELECT id FROM memories WHERE status='active' AND created_at < ?").all(cutoff);
+  for (const row of rows) await forget(row.id);
+  return rows.length;
+}
+
+export function getMemoryStats(filters = {}) {
+  const memories = db().prepare("SELECT * FROM memories WHERE status='active'").all().map(rowToMemory).filter((item) => matchesVisibility(item, filters));
   return {
-    filename: `mestre-memories-${timestamp}.csv`,
-    content: memoriesToCSV(memories),
-    mimeType: "text/csv;charset=utf-8",
+    total: memories.length,
+    byType: memories.reduce((acc, item) => ({ ...acc, [item.type]: (acc[item.type] || 0) + 1 }), {}),
+    byScope: memories.reduce((acc, item) => ({ ...acc, [item.scope]: (acc[item.scope] || 0) + 1 }), {}),
+    recentCount: memories.filter((item) => Date.now() - Date.parse(item.createdAt) < 30 * 86_400_000).length,
   };
 }
 
-/**
- * Importa memórias de arquivo
- * @param {string} content - Conteúdo do arquivo
- * @param {string} format - "json", "csv", ou "xlsx"
- * @returns {object} { success, count, errors }
- */
-export async function importMemories(content, format = "json") {
-  try {
-    let memories = [];
-    
-    if (format === "json") {
-      const data = JSON.parse(content);
-      memories = Array.isArray(data.memories) ? data.memories : (Array.isArray(data) ? data : []);
-    }
-    
-    if (format === "csv") {
-      memories = parseCSV(content);
-    }
-
-    if (format === "txt") {
-      memories = parseTextFile(content);
-    }
-    
-    if (format === "xlsx" || format === "xml") {
-      memories = parseExcelXML(content);
-    }
-    
-    if (!Array.isArray(memories) || memories.length === 0) {
-      return { success: false, count: 0, errors: ["Nenhuma memória encontrada no arquivo."] };
-    }
-    
-    // Valida e importa cada memória
-    const data = await loadMemoriesFile();
-    let imported = 0;
-    const errors = [];
-    
-    for (const mem of memories) {
-      try {
-        // Validação mínima
-        if (!mem.type || !mem.content) {
-          errors.push(`Memória inválida: ${mem.id || "sem ID"}`);
-          continue;
-        }
-        
-        // Gera novo ID para evitar conflitos
-        const newMemory = {
-          ...mem,
-          id: generateMemoryId(),
-          metadata: {
-            ...mem.metadata,
-            importedAt: new Date().toISOString(),
-          },
-        };
-        
-        data.memories.push(newMemory);
-        imported++;
-      } catch (e) {
-        errors.push(`Erro ao importar ${mem.id || "memória"}: ${e.message}`);
-      }
-    }
-    
-    const saved = await saveMemoriesFile(data);
-    
-    return {
-      success: saved && imported > 0,
-      count: imported,
-      errors,
-    };
-  } catch (e) {
-    return {
-      success: false,
-      count: 0,
-      errors: [`Erro ao processar arquivo: ${e.message}`],
-    };
-  }
+export function closeMemoryDatabase() {
+  if (!database) return;
+  database.close();
+  database = undefined;
 }
 
-/**
- * Parse de CSV para memórias
- */
-function parseCSV(content) {
-  const lines = content.split("\n").filter(l => l.trim());
-  if (lines.length < 2) return [];
-  
-  // Pula cabeçalho
-  const memories = [];
-  for (let i = 1; i < lines.length; i++) {
-    const cols = parseCSVLine(lines[i]);
-    if (cols.length >= 4) {
-      memories.push({
-        id: cols[0] || generateMemoryId(),
-        type: cols[1] || "note",
-        title: cols[2] || "Importado",
-        content: cols[3] || "",
-        metadata: {
-          createdAt: cols[4] ? new Date(cols[4]).toISOString() : new Date().toISOString(),
-          updatedAt: cols[5] ? new Date(cols[5]).toISOString() : new Date().toISOString(),
-          source: cols[6] || "import",
-          tags: cols[7] ? cols[7].split(";").map(t => t.trim()).filter(Boolean) : [],
-          importance: parseInt(cols[8]) || 1,
-          context: cols[9] || "",
-        },
-      });
-    }
-  }
-  return memories;
-}
-
-/**
- * Parse de linha CSV (lida com aspas)
- */
-function parseCSVLine(line) {
-  const cols = [];
-  let current = "";
-  let inQuotes = false;
-  
-  for (let i = 0; i < line.length; i++) {
-    const char = line[i];
-    
-    if (char === '"') {
-      if (inQuotes && line[i + 1] === '"') {
-        current += '"';
-        i++;
-      } else {
-        inQuotes = !inQuotes;
-      }
-    } else if (char === "," && !inQuotes) {
-      cols.push(current);
-      current = "";
-    } else {
-      current += char;
-    }
-  }
-  cols.push(current);
-  
-  return cols;
-}
-
-/**
- * Parse de texto simples (.txt) para memórias
- */
-function parseTextFile(content) {
-  const chunks = content.split(/\n-{10,}\n|\nMemória\s+\d+\n/gi).filter(Boolean);
-  const memories = [];
-
-  for (const chunk of chunks) {
-    const lines = chunk.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
-    if (lines.length === 0) continue;
-
-    let title = "Memória importada";
-    let type = "note";
-    let content = "";
-    const metadata = { tags: [], source: "import" };
-
-    for (const line of lines) {
-      if (line.startsWith("Tipo:")) {
-        type = line.replace(/^Tipo:\s*/i, "").trim() || type;
-      } else if (line.startsWith("Título:")) {
-        title = line.replace(/^Título:\s*/i, "").trim() || title;
-      } else if (line.startsWith("Conteúdo:")) {
-        const rest = line.replace(/^Conteúdo:\s*/i, "").trim();
-        content = rest || "";
-      } else if (line.startsWith("Tags:")) {
-        const tagsValue = line.replace(/^Tags:\s*/i, "").trim();
-        metadata.tags = tagsValue && tagsValue !== "-" ? tagsValue.split(",").map(v => v.trim()).filter(Boolean) : [];
-      } else if (line.startsWith("Importância:")) {
-        metadata.importance = parseInt(line.replace(/^Importância:\s*/i, "").trim(), 10) || 1;
-      } else if (line.startsWith("Contexto:")) {
-        metadata.context = line.replace(/^Contexto:\s*/i, "").trim();
-      } else if (line.startsWith("Fonte:")) {
-        metadata.source = line.replace(/^Fonte:\s*/i, "").trim() || "import";
-      } else if (!line.startsWith("ID:") && !line.startsWith("Criação:") && !line.startsWith("Atualização:") && !/^Memória\s+\d+/i.test(line)) {
-        content += (content ? "\n" : "") + line;
-      }
-    }
-
-    if (!content.trim()) continue;
-
-    memories.push({
-      id: generateMemoryId(),
-      type,
-      title,
-      content: content.trim(),
-      metadata: {
-        ...metadata,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      },
-    });
-  }
-
-  return memories;
-}
-
-/**
- * Parse de Excel XML para memórias
- */
-function parseExcelXML(content) {
-  const memories = [];
-  const rowRegex = /<Row[^>]*>([\s\S]*?)<\/Row>/g;
-  let match;
-  let isFirstRow = true;
-  
-  while ((match = rowRegex.exec(content)) !== null) {
-    if (isFirstRow) {
-      isFirstRow = false;
-      continue; // Pula cabeçalho
-    }
-    
-    const cellData = [];
-    const cellRegex = /<Cell[^>]*>([\s\S]*?)<\/Cell>/g;
-    let cellMatch;
-    
-    while ((cellMatch = cellRegex.exec(match[1])) !== null) {
-      const dataMatch = cellMatch[1].match(/<Data[^>]*>([\s\S]*?)<\/Data>/);
-      cellData.push(dataMatch ? dataMatch[1] : "");
-    }
-    
-    if (cellData.length >= 4) {
-      memories.push({
-        id: cellData[0] || generateMemoryId(),
-        type: cellData[1] || "note",
-        title: cellData[2] || "Importado",
-        content: cellData[3] || "",
-        metadata: {
-          createdAt: cellData[4] ? new Date(cellData[4]).toISOString() : new Date().toISOString(),
-          updatedAt: cellData[5] ? new Date(cellData[5]).toISOString() : new Date().toISOString(),
-          source: cellData[6] || "import",
-          tags: cellData[7] ? cellData[7].split(",").map(t => t.trim()).filter(Boolean) : [],
-          importance: parseInt(cellData[8]) || 1,
-          context: cellData[9] || "",
-        },
-      });
-    }
-  }
-  
-  return memories;
-}
-
-/**
- * Limpa memórias antigas
- * @param {number} days - Manter memórias dos últimos X dias
- */
-export async function cleanupOldMemories(days = 90) {
-  const data = await loadMemoriesFile();
-  const cutoff = new Date();
-  cutoff.setDate(cutoff.getDate() - days);
-  
-  const originalCount = data.memories.length;
-  data.memories = data.memories.filter(m => new Date(m.metadata.createdAt) >= cutoff);
-  const removed = originalCount - data.memories.length;
-  
-  await saveMemoriesFile(data);
-  
-  if (removed > 0) {
-    console.error(`[MEMORIES] ${removed} memórias antigas removidas (> ${days} dias)`);
-  }
-  
-  return removed;
-}
-
-/**
- * Busca memórias relevantes para contexto atual
- * @param {string} query - Texto de busca
- * @param {number} limit - Número máximo de resultados
- * @returns {Array} Memórias relevantes
- */
-export async function searchRelevantMemories(query, limit = 5) {
-  if (!query || query.trim().length < 2) {
-    return [];
-  }
-  
-  const memories = await listMemories({ limit: 200 });
-  const queryLower = query.toLowerCase();
-  
-  // Score de relevância
-  const scored = memories.map(m => {
-    let score = 0;
-    const title = m.title.toLowerCase();
-    const content = m.content.toLowerCase();
-    const tags = (m.metadata.tags || []).join(" ").toLowerCase();
-    
-    // Match exato no título
-    if (title.includes(queryLower)) score += 10;
-    
-    // Match no conteúdo
-    const contentMatches = (content.match(new RegExp(queryLower, "g")) || []).length;
-    score += contentMatches * 2;
-    
-    // Match nas tags
-    if (tags.includes(queryLower)) score += 5;
-    
-    // Importância
-    score += m.metadata.importance || 1;
-    
-    // Recência (últimos 7 dias = +3, 30 dias = +2, 90 dias = +1)
-    const daysOld = (Date.now() - new Date(m.metadata.createdAt).getTime()) / (1000 * 60 * 60 * 24);
-    if (daysOld < 7) score += 3;
-    else if (daysOld < 30) score += 2;
-    else if (daysOld < 90) score += 1;
-    
-    return { memory: m, score };
-  });
-  
-  // Ordena por score e retorna top N
-  scored.sort((a, b) => b.score - a.score);
-  return scored.slice(0, limit).map(s => s.memory);
-}
-
-// Inicializa ao carregar o módulo
 await initMemories();

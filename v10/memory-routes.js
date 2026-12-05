@@ -13,8 +13,19 @@ import {
   deleteMemory, 
   exportMemories, 
   importMemories,
-  searchRelevantMemories
+  searchRelevantMemories,
+  context,
+  extractMemory,
+  getMemoryStats,
 } from "./memory-manager.js";
+
+function readContext(url) {
+  const value = {};
+  for (const key of ["userId", "agentId", "projectId", "sessionId", "scope"]) {
+    if (url.searchParams.has(key)) value[key] = url.searchParams.get(key);
+  }
+  return value;
+}
 
 /**
  * Handler para rotas de memórias
@@ -35,13 +46,17 @@ export async function handleMemoryRoutes(req, res, url, { isAuthorized, allowedO
       return true;
     }
     const body = await readBody(req);
-    const { type, title, content, metadata } = body;
+    const { content } = body;
     if (!content) {
       sendJsonResponse(res, 400, { error: "Conteúdo é obrigatório." }, allowedOrigin);
       return true;
     }
-    const memory = await createMemory(type, title, content, metadata);
-    sendJsonResponse(res, 201, { success: true, memory }, allowedOrigin);
+    try {
+      const memory = await createMemory(body);
+      sendJsonResponse(res, 201, { success: true, memory }, allowedOrigin);
+    } catch (error) {
+      sendJsonResponse(res, 400, { error: error.message }, allowedOrigin);
+    }
     return true;
   }
 
@@ -51,11 +66,13 @@ export async function handleMemoryRoutes(req, res, url, { isAuthorized, allowedO
       sendJsonResponse(res, 403, { error: "Não autorizado." }, allowedOrigin);
       return true;
     }
-    const filters = {};
+    const filters = readContext(url);
     if (url.searchParams.has("type")) filters.type = url.searchParams.get("type");
     if (url.searchParams.has("tags")) filters.tags = url.searchParams.get("tags").split(",");
     if (url.searchParams.has("search")) filters.search = url.searchParams.get("search");
     if (url.searchParams.has("limit")) filters.limit = parseInt(url.searchParams.get("limit"));
+    if (url.searchParams.has("offset")) filters.offset = parseInt(url.searchParams.get("offset"));
+    if (url.searchParams.has("page")) filters.page = parseInt(url.searchParams.get("page"));
     const memories = await listMemories(filters);
     sendJsonResponse(res, 200, { success: true, memories }, allowedOrigin);
     return true;
@@ -68,7 +85,7 @@ export async function handleMemoryRoutes(req, res, url, { isAuthorized, allowedO
       return true;
     }
     const id = path.split("/").pop();
-    const memory = await getMemory(id);
+    const memory = await getMemory(id, readContext(url));
     if (!memory) {
       sendJsonResponse(res, 404, { error: "Memória não encontrada." }, allowedOrigin);
       return true;
@@ -85,7 +102,13 @@ export async function handleMemoryRoutes(req, res, url, { isAuthorized, allowedO
     }
     const id = path.split("/").pop();
     const body = await readBody(req);
-    const memory = await updateMemory(id, body);
+    let memory;
+    try {
+      memory = await updateMemory(id, body, readContext(url));
+    } catch (error) {
+      sendJsonResponse(res, 400, { error: error.message }, allowedOrigin);
+      return true;
+    }
     if (!memory) {
       sendJsonResponse(res, 404, { error: "Memória não encontrada." }, allowedOrigin);
       return true;
@@ -101,7 +124,7 @@ export async function handleMemoryRoutes(req, res, url, { isAuthorized, allowedO
       return true;
     }
     const id = path.split("/").pop();
-    const deleted = await deleteMemory(id);
+    const deleted = await deleteMemory(id, readContext(url));
     sendJsonResponse(res, 200, { success: deleted, id }, allowedOrigin);
     return true;
   }
@@ -114,8 +137,39 @@ export async function handleMemoryRoutes(req, res, url, { isAuthorized, allowedO
     }
     const query = url.searchParams.get("q") || "";
     const limit = parseInt(url.searchParams.get("limit") || "5");
-    const memories = await searchRelevantMemories(query, limit);
+    const memories = await searchRelevantMemories({ query, limit, ...readContext(url) });
     sendJsonResponse(res, 200, { success: true, memories }, allowedOrigin);
+    return true;
+  }
+
+  // GET /memories/context - Pacote pequeno e priorizado para o prompt
+  if (path === "/memories/context" && req.method === "GET") {
+    if (!isAuthorized(req)) {
+      sendJsonResponse(res, 403, { error: "Não autorizado." }, allowedOrigin);
+      return true;
+    }
+    const result = await context({
+      query: url.searchParams.get("q") || "",
+      limit: parseInt(url.searchParams.get("limit") || "8"),
+      maxChars: parseInt(url.searchParams.get("maxChars") || "4000"),
+      ...readContext(url),
+    });
+    sendJsonResponse(res, 200, { success: true, ...result }, allowedOrigin);
+    return true;
+  }
+
+  // POST /memories/extract - Extração automática conservadora
+  if (path === "/memories/extract" && req.method === "POST") {
+    if (!isAuthorized(req)) {
+      sendJsonResponse(res, 403, { error: "Não autorizado." }, allowedOrigin);
+      return true;
+    }
+    try {
+      const result = await extractMemory(await readBody(req));
+      sendJsonResponse(res, 200, { success: true, ...result }, allowedOrigin);
+    } catch (error) {
+      sendJsonResponse(res, 400, { error: error.message }, allowedOrigin);
+    }
     return true;
   }
 
@@ -126,7 +180,7 @@ export async function handleMemoryRoutes(req, res, url, { isAuthorized, allowedO
       return true;
     }
     const format = url.searchParams.get("format") || "csv";
-    const filters = {};
+    const filters = readContext(url);
     if (url.searchParams.has("type")) filters.type = url.searchParams.get("type");
     if (url.searchParams.has("tags")) filters.tags = url.searchParams.get("tags").split(",");
     
@@ -134,6 +188,8 @@ export async function handleMemoryRoutes(req, res, url, { isAuthorized, allowedO
     res.writeHead(200, {
       "Content-Type": exportData.mimeType,
       "Content-Disposition": `attachment; filename="${exportData.filename}"`,
+      "Access-Control-Allow-Origin": allowedOrigin,
+      "Vary": "Origin",
       "X-Content-Type-Options": "nosniff",
     });
     res.end(exportData.content);
@@ -166,20 +222,7 @@ export async function handleMemoryRoutes(req, res, url, { isAuthorized, allowedO
       sendJsonResponse(res, 403, { error: "Não autorizado." }, allowedOrigin);
       return true;
     }
-    const allMemories = await listMemories({ limit: 10000 });
-    const stats = {
-      total: allMemories.length,
-      byType: {},
-      recentCount: allMemories.filter(m => {
-        const daysOld = (Date.now() - new Date(m.metadata.createdAt).getTime()) / (1000 * 60 * 60 * 24);
-        return daysOld < 30;
-      }).length,
-    };
-    
-    // Conta por tipo
-    allMemories.forEach(m => {
-      stats.byType[m.type] = (stats.byType[m.type] || 0) + 1;
-    });
+    const stats = getMemoryStats(readContext(url));
     
     sendJsonResponse(res, 200, { success: true, stats }, allowedOrigin);
     return true;
@@ -218,7 +261,7 @@ function sendJsonResponse(res, status, data, allowOrigin) {
     "Content-Type": "application/json; charset=utf-8",
     "Access-Control-Allow-Origin": allowOrigin,
     "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type, X-Mestre-Client",
+    "Access-Control-Allow-Headers": "Content-Type, X-Mestre-Client, X-Mestre-Mobile-Token, X-Mestre-Mcp-Token",
     "Vary": "Origin",
     "X-Content-Type-Options": "nosniff",
   });
