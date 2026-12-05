@@ -59,6 +59,26 @@ Abrem um painel em janela própria que age na aba onde você clicou.
   Web Store (apertar F12 continua igual), botões de abrir NotebookLM/OneNote e
   speedtest em duas abas (fast.com continua).
 
+### 💬 Chat (v1.6.2)
+
+O popup ganhou o botão **💬 Chat com IA**, que abre uma página de conversa
+(`chat.html`) com histórico local, Enter envia / Shift+Enter quebra
+linha, e blocos de código renderizados com `textContent` (nada de HTML do modelo).
+
+- **Provedor:** o seletor usa as APIs de **🤖 APIs de IA** já cadastradas; com
+  nenhuma selecionada, quem responde é o **Ollama do launcher** (token da extensão).
+- **Histórico:** últimas mensagens em `chrome.storage.local`; o envio ao modelo
+  usa janela de 24 mensagens começando por uma pergunta do usuário.
+- **📋 Usar seleção:** injeta o texto selecionado na página em uso.
+- **✨ Sugerir habilidades:** extrai o **JSON da página em uso** (resumo com título,
+  URL, meta, cabeçalhos, contagens, e-mails/telefones/preços e texto curto), manda
+  para a IA pedindo de 3 a 6 **habilidades personalizadas para aquela página** em
+  JSON estrito e mostra o resultado como bloco `json` na conversa.
+- **📥 JSON da página:** insere no campo o JSON extraído, para perguntas de acompanhamento.
+
+A página alvo é a que estava ativa quando o chat abriu (`chat.html?tabId=…`);
+se ela fechar, o chat usa a página `http(s)` acessada mais recentemente.
+
 ### 🚫 O que a extensão não faz
 Mantém a política do projeto: sem esvaziar a Lixeira (a limpeza rápida da v1.4.0 só
 limpa TEMP e pede confirmação; a op segura `admin_limpar_temp_sem_lixeira` apaga
