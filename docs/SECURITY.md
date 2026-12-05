@@ -21,3 +21,17 @@ Não abra vulnerabilidades publicamente. Use o recurso **Report a vulnerability*
 ## Aviso
 
 Este software executa operações de manutenção do Windows. Faça backup e revise ações classificadas como destrutivas antes do uso em produção.
+
+## Dependências — estado do audit
+
+`npm audit` zerado na raiz, em `mcp-server/`, `browser-extension/` e na skill `analise-wifi-lan/web`. Overrides de segurança aplicados (padrão já usado em `mcp-server/package.json`):
+
+- `cross-spawn@7.1.1` — corrige **command injection no Windows** (crítica, GHSA-ghv9-86vm-4v8m). Relevante porque o launcher spawna processos.
+- `ws@8.23.1` — memory-exhaustion DoS (puppeteer/mqtt).
+- `tar@8.0.2` — symlink containment bypass; API `x`/`c` testada (round-trip OK), usada pelo `@qwen-code/cua-sdk`.
+- `node-forge@1.4.4` (sob `desktop-commander`) — ASN.1 OID truncation.
+
+### Risco aceito (documentado, não corrigido)
+
+- **`zod@3` via `@wonderwhy-er/desktop-commander`** (GHSA-mrhx-c7xc-m3w5, DoS por validação de coleções oversized). O pacote declara `zod@^3.24.1`; forçar `zod@4` quebra a API (`.email()`, error maps). O vetor é validação de entrada do LLM/rede — mitigado por rodar local e pelo rate limiting do MCP. Reavaliar quando o `desktop-commander` publicar versão com `zod@4`.
+- **8 moderadas no `v10`** (glob/minimatch/archiver/uuid via `exceljs`): DoS/traversal em ferramentas de relatório, sem caminho de execução remota no launcher. Bumps são major com risco de quebra; monitorar releases do `desktop-commander`.

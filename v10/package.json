@@ -25,6 +25,14 @@
     "@wonderwhy-er/desktop-commander": "^0.3.4",
     "mysql2": "^3.11.0"
   },
+  "overrides": {
+    "cross-spawn": "7.1.1",
+    "ws": "8.23.1",
+    "@wonderwhy-er/desktop-commander": {
+      "node-forge": "1.4.4"
+    },
+    "tar": "8.0.2"
+  },
   "allowScripts": {
     "@wonderwhy-er/desktop-commander@0.3.4": true
   }
