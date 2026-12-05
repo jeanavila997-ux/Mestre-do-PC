@@ -1,0 +1,44 @@
+# Regras do Gitleaks para o Mestre do PC.
+# Objetivo: bloquear segredo real sem travar o CI com falso positivo de
+# exemplo, documentação, teste, chave PÚBLICA de extensão ou arquivo já removido.
+
+title = "Mestre do PC"
+
+[extend]
+# Regras padrão + entropia/credenciais conhecidas.
+useDefault = true
+
+[allowlist]
+description = "Exemplos, testes, docs, artefatos, chave publica do manifest e arvore removida"
+paths = [
+  '''(^|/)\.env\.example$''',
+  '''(^|/)\.env\.local\.example$''',
+  '''(^|/)\.mcp\.example\.json$''',
+  '''(^|/)test/''',
+  '''(^|/)tests/''',
+  '''\.test\.(js|mjs|ts)$''',
+  '''\.md$''',
+  '''^\.agents/''',
+  '''^dist/''',
+  '''^browser-extension/dist/''',
+  '''^v10/data/''',
+  '''^logs/''',
+  '''^temp/''',
+  # manifest da extensao: o campo "key" e chave PUBLICA (SPKI) para fixar o ID.
+  '''browser-extension/manifest(-firefox)?\.json$''',
+  # Arvore glm-rag: entrou e saiu do repositorio; o que o Gitleaks via ali eram
+  # cabecalhos PEM citados num sanitizer, nao uma chave.
+  '''^Desktop/assistente-glm/''',
+]
+
+# Valores claramente fictícios usados em exemplos/config de teste.
+regexes = [
+  '''sk-1234567890''',
+  '''test-token-123''',
+  '''e2e-token''',
+  '''SEU_ID_AQUI''',
+  '''<username>''',
+  '''<password>''',
+  '''mysecretpassword''',
+  '''your-agent''',
+]
