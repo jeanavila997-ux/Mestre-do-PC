@@ -35,7 +35,6 @@ async function waitForServer(url) {
 
 test("rotas /memories: erros autenticados não devolvem Access-Control-Allow-Origin *", async (t) => {
   const memoriesDir = await mkdtemp(join(tmpdir(), "mestre-memories-"));
-  t.after(async () => { await rm(memoriesDir, { recursive: true, force: true }); });
 
   const port = await reservePort();
   const base = `http://127.0.0.1:${port}`;
@@ -45,7 +44,20 @@ test("rotas /memories: erros autenticados não devolvem Access-Control-Allow-Ori
     windowsHide: true,
     stdio: "ignore",
   });
-  t.after(() => child.kill());
+  // Um único hook, em ordem: mata o launcher, espera ele sair e só então apaga
+  // o diretório. No Windows o SQLite (memories.db) fica travado enquanto o filho
+  // vive; com hooks separados o rm rodava antes do kill, dava EBUSY, o launcher
+  // ficava vivo com stdio ignorado e o arquivo de teste pendurava até o limite
+  // de 6 h do Actions.
+  t.after(async () => {
+    const saiu = new Promise((resolve) => {
+      if (child.exitCode !== null || child.signalCode !== null) return resolve();
+      child.once("exit", resolve);
+    });
+    child.kill();
+    await Promise.race([saiu, new Promise((resolve) => setTimeout(resolve, 5000))]);
+    await rm(memoriesDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }).catch(() => {});
+  });
 
   await waitForServer(base);
 

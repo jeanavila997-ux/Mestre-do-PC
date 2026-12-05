@@ -1434,7 +1434,7 @@ const EXTRA_TOOLS = [
   },
   {
     name: "vt_scan_upload",
-    description: "Camada 2 (destrutiva/irreversível): upload de arquivo ao VirusTotal. Por padrão faz dry-run e mostra preview (nome, tamanho, sha256). Para enviar de fato: dryRun=false + confirmPublicUpload=true + acknowledge='I_UNDERSTAND_PUBLIC_UPLOAD'.",
+    description: "Camada 2 (destrutiva/irreversível): upload de arquivo ao VirusTotal. Por padrão faz dry-run e mostra preview (nome, tamanho, sha256). Para enviar de fato: dryRun=false + confirmPublicUpload=true + acknowledge='I_UNDERSTAND_PUBLIC_UPLOAD' e uma pessoa precisa aprovar na interface do Mestre do PC (sem aprovação, não envia). Arquivos sensíveis (.env, chaves, .ssh, cofre) são recusados.",
     annotations: { readOnlyHint: false, destructiveHint: true },
     inputSchema: {
       type: "object",
@@ -1764,7 +1764,14 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         content: [{ type: "text", text: JSON.stringify({ ok: false, command: "vt.scan.upload", blockedBy: "scope_gate", reason: gate.reason, scope: gate.report }, null, 2) }],
       };
     }
-    const report = await vtScanUpload(stripScopeArgs(args || {}));
+    // Aprovação humana no launcher, presa ao arquivo (sha256 + tamanho + caminho).
+    const report = await vtScanUpload(stripScopeArgs(args || {}), {
+      approve: (preview) => pedirAprovacaoHumana("vt_scan_upload", {
+        path: preview.path,
+        sha256: preview.sha256,
+        sizeBytes: preview.sizeBytes,
+      }),
+    });
     await auditLog(report.ok ? AuditLevel.SECURITY : AuditLevel.WARNING, "vt_scan_upload", {
       ok: report.ok,
       uploaded: !!report.uploaded,
