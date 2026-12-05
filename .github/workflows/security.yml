@@ -1,8 +1,12 @@
 name: Security
 
-# Análise gratuita para repositório público: code scanning (CodeQL), segredos
-# (Gitleaks), revisão de dependências no PR e relatório de auditoria do npm.
-# Não usa serviços pagos (sem Datadog/SonarQube Server).
+# Análise gratuita para repositório público: segredos (Gitleaks), revisão de
+# dependências no PR e relatório de auditoria do npm.
+#
+# O code scanning (CodeQL) NÃO está aqui de propósito: o repositório usa o
+# "default setup" do GitHub (Settings > Code security), que já cobre
+# javascript-typescript, python e actions e não pode coexistir com um workflow
+# CodeQL na mesma linguagem. Não usa serviços pagos (sem Datadog/SonarQube Server).
 
 on:
   push:
@@ -19,38 +23,6 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  codeql:
-    name: CodeQL (${{ matrix.language }})
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    permissions:
-      contents: read
-      security-events: write
-      actions: read
-    strategy:
-      fail-fast: false
-      matrix:
-        language: [javascript-typescript]
-    steps:
-      - uses: actions/checkout@v4
-      - uses: github/codeql-action/init@v3
-        with:
-          languages: ${{ matrix.language }}
-          queries: security-extended
-          config: |
-            paths-ignore:
-              - node_modules
-              - "**/node_modules"
-              - dist
-              - "**/dist"
-              - temp
-              - .agents
-              - "**/*.min.js"
-              - logs
-      - uses: github/codeql-action/analyze@v3
-        with:
-          category: "/language:${{ matrix.language }}"
-
   secrets:
     name: Segredos (Gitleaks)
     runs-on: ubuntu-latest
