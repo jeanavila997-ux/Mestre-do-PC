@@ -4,6 +4,7 @@
  */
 import { getSettings, fetchLocal } from "./settings.js";
 import { ProviderStore, chatCompletion, requestHostPermission } from "./llm-providers.js";
+import { separarLinhas, deltaDoStream } from "./chat-core.js";
 function headers(settings) {
   return {
     "Content-Type": "application/json",
@@ -60,17 +61,61 @@ export async function launcherOnline() {
 /** Conversa multi-turno: usa o provedor escolhido (ou o ativo) e, sem provedor
  *  remoto, o Ollama do launcher. Recebe o histórico já normalizado.
  *  Devolve o texto da resposta. */
+/** Provedor escolhido (por id) ou o ativo; null = Ollama do launcher. */
+async function resolverProvedor(providerId) {
+  try {
+    const store = new ProviderStore();
+    return providerId ? (await store.list()).find((p) => p.id === providerId) || null : await store.getActive();
+  } catch (err) {
+    if (!String(err?.message || "").startsWith("chrome.storage")) throw err;
+    return null;
+  }
+}
+
+/** Sinal de aborto que também estoura no timeout. */
+function sinalComTimeout(signal, ms) {
+  const timeout = AbortSignal.timeout(ms);
+  if (!signal) return timeout;
+  return typeof AbortSignal.any === "function" ? AbortSignal.any([signal, timeout]) : signal;
+}
+
+/** Lê o corpo em streaming e chama onDelta a cada pedaço de texto. */
+async function consumirStream(res, formato, onDelta, rotulo = "IA") {
+  if (!res.ok) {
+    let corpo = "";
+    try { corpo = (await res.text()).slice(0, 300); } catch { /* sem corpo */ }
+    throw new Error(rotulo + ": " + (corpo || "HTTP " + res.status));
+  }
+  if (!res.body?.getReader) return null; // sem leitura incremental: usa o fallback
+  const leitor = res.body.getReader();
+  const decodificador = new TextDecoder();
+  let resto = "";
+  let texto = "";
+  const processar = (linhas) => {
+    for (const linha of linhas) {
+      const delta = deltaDoStream(linha, formato);
+      if (!delta) continue;
+      texto += delta;
+      onDelta?.(delta);
+    }
+  };
+  for (;;) {
+    const { value, done } = await leitor.read();
+    if (done) break;
+    const partes = separarLinhas(resto, decodificador.decode(value, { stream: true }));
+    resto = partes.resto;
+    processar(partes.linhas);
+  }
+  const final = separarLinhas(resto, "\n");
+  processar(final.linhas);
+  return texto;
+}
+
 export async function chatWithAI(mensagens, { model, providerId } = {}) {
   const lista = Array.isArray(mensagens) ? mensagens : [];
   if (!lista.length) throw new Error("Nada para enviar à IA.");
   const settings = await getSettings();
-  let ativo = null;
-  try {
-    const store = new ProviderStore();
-    ativo = providerId ? (await store.list()).find((p) => p.id === providerId) || null : await store.getActive();
-  } catch (err) {
-    if (!String(err?.message || "").startsWith("chrome.storage")) throw err;
-  }
+  const ativo = await resolverProvedor(providerId);
   if (ativo && ativo.tipo === "openai") {
     if (!await requestHostPermission(ativo.baseUrl)) {
       throw new Error(`Permissão para falar com ${ativo.nome} não foi concedida.`);
@@ -95,6 +140,53 @@ export async function chatWithAI(mensagens, { model, providerId } = {}) {
       : texto);
   }
   return data.message?.content || "Resposta recebida, sem texto.";
+}
+
+/**
+ * Igual a chatWithAI, mas em streaming: chama onDelta(texto) a cada pedaço.
+ * Devolve o texto completo. Abortável por signal (botão Parar).
+ * Se o corpo não puder ser lido em partes, cai para a chamada não-streaming.
+ */
+export async function chatWithAIStream(mensagens, { model, providerId, onDelta, signal } = {}) {
+  const lista = Array.isArray(mensagens) ? mensagens : [];
+  if (!lista.length) throw new Error("Nada para enviar à IA.");
+  const settings = await getSettings();
+  const ativo = await resolverProvedor(providerId);
+
+  if (ativo && ativo.tipo === "openai") {
+    if (!await requestHostPermission(ativo.baseUrl)) {
+      throw new Error(`Permissão para falar com ${ativo.nome} não foi concedida.`);
+    }
+    const url = `${String(ativo.baseUrl).replace(/\/+$/, "")}/chat/completions`;
+    const headers = { "Content-Type": "application/json" };
+    if (ativo.apiKey) headers.Authorization = `Bearer ${ativo.apiKey}`;
+    const res = await fetch(url, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ model: ativo.model || model || "", messages: lista, stream: true }),
+      signal: sinalComTimeout(signal, 180000),
+      redirect: "error",
+    }).catch((err) => { throw new Error(`Falha ao falar com ${ativo.nome}: ${err.message}`); });
+    const texto = await consumirStream(res, "sse", onDelta, ativo.nome);
+    if (texto === null) return chatWithAI(lista, { model, providerId });
+    return texto || "Resposta recebida, sem texto.";
+  }
+
+  if (!settings.extensionToken) throw new Error("Configure o token de extensão nas opções.");
+  const modelo = (ativo && ativo.model) || model || settings.analysisModel || "qwen2.5-coder:3b-instruct";
+  const res = await fetch(settings.launcherUrl + "/ollama/chat", {
+    method: "POST",
+    headers: headers(settings),
+    body: JSON.stringify({ model: modelo, messages: lista, stream: true, keep_alive: "5m" }),
+    signal: sinalComTimeout(signal, 240000),
+    redirect: "error",
+  }).catch((err) => {
+    if (err?.name === "AbortError") throw err;
+    throw new Error("Launcher indisponível: " + err.message);
+  });
+  const texto = await consumirStream(res, "ndjson", onDelta, "Ollama");
+  if (texto === null) return chatWithAI(lista, { model, providerId });
+  return texto || "Resposta recebida, sem texto.";
 }
 
 /** Mesmo fluxo do "Enviar página para IA": exige consentimento e token.

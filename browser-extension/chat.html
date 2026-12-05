@@ -131,6 +131,7 @@
     <img src="icons/icon32.png" alt="" />
     <h1>💬 Chat — Mestre do PC</h1>
     <button id="btnOptions" title="Configurações da extensão">⚙️</button>
+    <button id="btnExportarConversa" title="Baixar a conversa em Markdown">⬇️ Conversa</button>
     <button id="btnLimpar" title="Limpar conversa">🗑️</button>
   </header>
 
@@ -157,6 +158,8 @@
       <strong>🗂️ Habilidades salvas</strong>
       <span id="painelInfo" class="painel-info"></span>
       <button id="btnExportar" title="Baixar JSON das habilidades">⬇️ Exportar</button>
+      <button id="btnImportar" title="Importar habilidades de um JSON">⬆️ Importar</button>
+      <input type="file" id="arquivoImport" accept="application/json,.json" hidden />
       <button id="btnLimparHabilidades" title="Remover todas as habilidades salvas">🧹 Limpar</button>
       <button id="btnFecharPainel" title="Fechar">✖</button>
     </div>
@@ -170,7 +173,7 @@
       <button id="btnEnviar" class="primary">Enviar</button>
     </div>
     <div class="rodape">
-      <span>Enter envia · Shift+Enter quebra linha</span>
+      <span>Enter envia · Shift+Enter quebra linha · clique em Parar durante a resposta</span>
       <span id="contador">0/8000</span>
     </div>
     <div class="aviso">A mensagem vai para o provedor de IA escolhido. Sem provedor selecionado, quem responde é o Ollama do seu PC (via launcher). Não envie senhas ou dados sigilosos.</div>

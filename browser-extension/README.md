@@ -105,6 +105,18 @@ Firefox via `sidebar_action`) quando o botão **💬 Chat com IA** é usado no p
 A página alvo é a que estava ativa quando o chat abriu (`chat.html?tabId=…`);
 se ela fechar, o chat usa a página `http(s)` acessada mais recentemente.
 
+### ⚡ Streaming e utilidades (v1.6.5)
+
+- **Resposta em streaming:** o chat lê o corpo em partes — NDJSON do Ollama
+  (`/ollama/chat` com `stream:true`) e SSE do `/chat/completions` — e escreve na
+  tela a cada token. Se o corpo não puder ser lido em partes, cai sozinho para a
+  chamada normal.
+- **⏹ Parar:** o botão Enviar vira *Parar* enquanto a resposta chega
+  (`AbortController`); o texto já recebido fica na conversa como interrompido.
+- **⬆️ Importar habilidades:** lê um JSON exportado (array ou `{habilidades:[…]}`),
+  valida e mescla no acervo sem duplicar nomes.
+- **⬇️ Conversa:** baixa a conversa em Markdown (`mestre-conversa-AAAA-MM-DD.md`).
+
 ### 🚫 O que a extensão não faz
 Mantém a política do projeto: sem esvaziar a Lixeira (a limpeza rápida da v1.4.0 só
 limpa TEMP e pede confirmação; a op segura `admin_limpar_temp_sem_lixeira` apaga

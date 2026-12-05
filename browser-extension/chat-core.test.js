@@ -4,6 +4,7 @@ import {
   limparTexto, criarMensagem, normalizarHistorico, historicoParaModelo,
   tituloDaConversa, blocosDeTexto, extrairJson, validarHabilidades,
   montarPromptHabilidades, mesclarHabilidades, normalizarSalvas, perguntaDaHabilidade,
+  separarLinhas, deltaDoStream, lerArquivoHabilidades, conversaParaMarkdown,
   LIMITE_TEXTO, LIMITE_SALVO, LIMITE_HABILIDADES_SALVAS,
 } from "./chat-core.js";
 
@@ -149,4 +150,51 @@ test("perguntaDaHabilidade monta follow-up com nome, objetivo, entrada e exemplo
   assert.match(texto, /Entrada necessária: URL do produto/);
   assert.match(texto, /Exemplo de passos: 1\. abrir 2\. comparar/);
   assert.match(perguntaDaHabilidade({}), /sem nome/);
+});
+
+test("separarLinhas acumula resto e devolve só linhas completas", () => {
+  let parte = separarLinhas("", '{"a":1}\n{"b"');
+  assert.deepEqual(parte.linhas, ['{"a":1}']);
+  assert.equal(parte.resto, '{"b"');
+  parte = separarLinhas(parte.resto, ':2}\r\n\r\n{"c":3}\n');
+  assert.deepEqual(parte.linhas, ['{"b":2}', '{"c":3}']);
+  assert.equal(parte.resto, "");
+});
+
+test("deltaDoStream lê NDJSON do Ollama e SSE do /chat/completions", () => {
+  const nd = '{"message":{"role":"assistant","content":"Oi"}}';
+  assert.equal(deltaDoStream(nd, "ndjson"), "Oi");
+  assert.equal(deltaDoStream('{"response":"texto"}', "ndjson"), "texto");
+  assert.equal(deltaDoStream('{"done":true}', "ndjson"), "");
+  assert.equal(deltaDoStream("linha inválida", "ndjson"), "");
+  assert.equal(deltaDoStream("", "ndjson"), "");
+
+  assert.equal(deltaDoStream('data: {"choices":[{"delta":{"content":"Ol"}}]}', "sse"), "Ol");
+  assert.equal(deltaDoStream('data: {"choices":[{"message":{"content":"completo"}}]}', "sse"), "completo");
+  assert.equal(deltaDoStream("data: [DONE]", "sse"), "");
+  assert.equal(deltaDoStream(": keep-alive", "sse"), "");
+  assert.equal(deltaDoStream("event: ping", "sse"), "");
+});
+
+test("lerArquivoHabilidades aceita export do acervo e recusa lixo", () => {
+  const ok = lerArquivoHabilidades(JSON.stringify({ total: 1, habilidades: [{ nome: "Abrir painel", descricao: "d" }] }));
+  assert.equal(ok.ok, true);
+  assert.equal(ok.habilidades.length, 1);
+  assert.equal(lerArquivoHabilidades('[{"nome":"x"}]').habilidades[0].nome, "x");
+  assert.equal(lerArquivoHabilidades("nada").ok, false);
+  assert.equal(lerArquivoHabilidades("[]").ok, false);
+  assert.match(lerArquivoHabilidades("[]").erro, /nenhuma habilidade/);
+});
+
+test("conversaParaMarkdown separa papéis e preserva conteúdo", () => {
+  const md = conversaParaMarkdown(
+    [{ role: "user", content: "oi" }, { role: "assistant", content: "olá\n```js\n1\n```" }],
+    { titulo: "Teste", data: "2026-01-01" },
+  );
+  assert.match(md, /^# Teste/);
+  assert.match(md, /## Você\n\noi/);
+  assert.match(md, /## IA\n\nolá/);
+  assert.match(md, /```js/);
+  assert.ok(md.endsWith("\n"));
+  assert.match(conversaParaMarkdown([], { titulo: "vazia" }), /^# vazia/);
 });
