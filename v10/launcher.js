@@ -27,7 +27,7 @@ import { handleDshRoutes } from "./dsh-routes.js";
 import { context as buildMemoryContext } from "./memory-manager.js";
 import { handleMcpHttpEndpoint } from "./chat-integrado/grokbot-bridge.js";
 import { isAllowedWebOrigin, isNppOrigin, isTrustedClientOrigin, parseExtraOrigins } from "./security/origin-policy.js";
-import { createSessionToken, sameToken, isBrowserDocumentRequest, canBootstrapSession, injectSessionBootstrap } from "./security/session-gate.js";
+import { createSessionToken, sameToken, shouldInjectSession, injectSessionBootstrap } from "./security/session-gate.js";
 import { createApprovalStore } from "./security/approvals.js";
 import { launchConfirmedTerminal, mensagemFalhaAgentesCli, resolveShell } from "./terminal-launch.js";
 import { isLocalMcpEnabled, validateLocalMcpToken, ensureLocalMcpToken, isLegacyMcpAllowed } from "../mcp-server/auth/local-token.js";
@@ -393,8 +393,10 @@ function getAllowedOrigin(req) {
 }
 
 function sendHtml(res, req, html, headers) {
-  const body = isBrowserDocumentRequest(req.headers) ? injectSessionBootstrap(html, SESSION_TOKEN) : html;
-  res.writeHead(200, headers);
+  const inject = shouldInjectSession(req.headers, BASE_URL, { directLoopback: isDirectLoopback(req) });
+  const body = inject ? injectSessionBootstrap(html, SESSION_TOKEN) : html;
+  // HTML com token não pode ficar em cache intermediário nem do navegador.
+  res.writeHead(200, inject ? { ...headers, "Cache-Control": "no-store" } : headers);
   res.end(body);
 }
 
@@ -919,11 +921,11 @@ const server = http.createServer(async (req, res) => {
       if (handled) return;
     }
 
-    if (path === "/session-bootstrap" && req.method === "GET") {
-      if (!isDirectLoopback(req) || !canBootstrapSession(req.headers, BASE_URL)) {
-        return sendJson(res, 403, { error: "Sessão do dashboard só é entregue ao navegador na própria origem." }, allowedOrigin);
-      }
-      return sendJson(res, 200, { token: SESSION_TOKEN }, allowedOrigin);
+    // Removido: a UI recebe o token só pelo HTML (shouldInjectSession). Este
+    // endpoint JSON não era usado e entregava o token a qualquer processo local
+    // que forjasse Sec-Fetch-*.
+    if (path === "/session-bootstrap") {
+      return sendJson(res, 410, { error: "Endpoint removido. Abra o painel no navegador." }, allowedOrigin);
     }
 
     if (path === "/aprovacoes/solicitar" && req.method === "POST") {

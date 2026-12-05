@@ -5784,7 +5784,7 @@
       "destructive": false,
       "pattern": "$t='{{TERMO}}'; Start-Process ('https://www.google.com/search?q=' + [uri]::EscapeDataString($t)); Write-Host 'Busca aberta: pesquise por qualquer coisa e veja os resultados instantaneamente.'",
       "params": {
-        "termo": "^[^'\"\\\\;|&`<>{}$\\r\\n]{1,200}$"
+        "termo": "^[A-Za-z0-9À-ÖØ-öø-ÿ .,:!?@#%+=/_-]{1,200}$"
       },
       "description": "Abre o navegador com a pesquisa Google do termo — como digitar na barra de endereços. Pesquise qualquer coisa e veja resultados relevantes na hora."
     },
@@ -5794,7 +5794,7 @@
       "destructive": false,
       "pattern": "$t='{{TERMO}}'; Start-Process ('https://www.youtube.com/results?search_query=' + [uri]::EscapeDataString($t)); Write-Host 'Busca de vídeos aberta.'",
       "params": {
-        "termo": "^[^'\"\\\\;|&`<>{}$\\r\\n]{1,200}$"
+        "termo": "^[A-Za-z0-9À-ÖØ-öø-ÿ .,:!?@#%+=/_-]{1,200}$"
       },
       "description": "Busca vídeos no YouTube com o termo informado."
     },
@@ -5804,7 +5804,7 @@
       "destructive": false,
       "pattern": "$t='{{TERMO}}'; Start-Process ('https://duckduckgo.com/?q=' + [uri]::EscapeDataString($t)); Write-Host 'Busca DuckDuckGo aberta (mais privacidade).'",
       "params": {
-        "termo": "^[^'\"\\\\;|&`<>{}$\\r\\n]{1,200}$"
+        "termo": "^[A-Za-z0-9À-ÖØ-öø-ÿ .,:!?@#%+=/_-]{1,200}$"
       },
       "description": "Pesquisa no DuckDuckGo, sem rastreamento de histórico de buscas."
     },
@@ -5814,7 +5814,7 @@
       "destructive": false,
       "pattern": "$t='{{TERMO}}'; Start-Process ('https://pt.wikipedia.org/w/index.php?search=' + [uri]::EscapeDataString($t)); Write-Host 'Busca na Wikipédia aberta.'",
       "params": {
-        "termo": "^[^'\"\\\\;|&`<>{}$\\r\\n]{1,200}$"
+        "termo": "^[A-Za-z0-9À-ÖØ-öø-ÿ .,:!?@#%+=/_-]{1,200}$"
       },
       "description": "Busca enciclopédica na Wikipédia em português."
     },
@@ -5824,7 +5824,7 @@
       "destructive": false,
       "pattern": "$t='{{TERMO}}'; Start-Process ('https://github.com/search?type=code&q=' + [uri]::EscapeDataString($t)); Write-Host 'Busca de código no GitHub aberta.'",
       "params": {
-        "termo": "^[^'\"\\\\;|&`<>{}$\\r\\n]{1,200}$"
+        "termo": "^[A-Za-z0-9À-ÖØ-öø-ÿ .,:!?@#%+=/_-]{1,200}$"
       },
       "description": "Procura por código-fonte, repositórios e trechos no GitHub."
     },
@@ -5834,7 +5834,7 @@
       "destructive": false,
       "pattern": "$t='{{TERMO}}'; Start-Process ('https://www.google.com/maps/search/' + [uri]::EscapeDataString($t)); Write-Host 'Busca de lugar aberta no Maps.'",
       "params": {
-        "termo": "^[^'\"\\\\;|&`<>{}$\\r\\n]{1,200}$"
+        "termo": "^[A-Za-z0-9À-ÖØ-öø-ÿ .,:!?@#%+=/_-]{1,200}$"
       },
       "description": "Busca endereços, lugares e empresas no Google Maps."
     },
@@ -5844,7 +5844,7 @@
       "destructive": false,
       "pattern": "$t='{{TERMO}}'; Start-Process ('https://translate.google.com/?sl=en&tl=pt&op=translate&text=' + [uri]::EscapeDataString($t)); Write-Host 'Tradução EN→PT aberta.'",
       "params": {
-        "termo": "^[^'\"\\\\;|&`<>{}$\\r\\n]{1,200}$"
+        "termo": "^[A-Za-z0-9À-ÖØ-öø-ÿ .,:!?@#%+=/_-]{1,200}$"
       },
       "description": "Traduz o termo do inglês para o português no Google Tradutor."
     },
@@ -5854,7 +5854,7 @@
       "destructive": false,
       "pattern": "$u='{{URL}}'; if($u -notmatch '^https?://'){Write-Host 'Informe a URL completa (http:// ou https://).' -ForegroundColor Yellow; exit 1}; Start-Process $u; Write-Host 'Site aberto.'",
       "params": {
-        "url": "^https?://[^'\"\\\\;|$`<>{}\\s]{1,500}$"
+        "url": "^https?://[A-Za-z0-9À-ÖØ-öø-ÿ._~:/?#\\[\\]@!&()*+,;=%-]{1,500}$"
       },
       "description": "Abre um site pelo endereço (ex.: https://exemplo.com) — a função clássica da barra de endereços, além das pesquisas."
     },
@@ -5937,7 +5937,7 @@
       "confirmacao": "dupla",
       "pattern": "vt scan file '{{PATH}}' --wait",
       "params": {
-        "path": "^[A-Za-z]:\\\\[^\"'`\\r\\n]{1,260}$"
+        "path": "^[A-Za-z]:\\\\[A-Za-z0-9À-ÖØ-öø-ÿ _.,()\\[\\]@#+=!%~\\\\-]{1,260}$"
       },
       "description": "DESATIVADA DE PROPÓSITO. Envia o arquivo inteiro ao VirusTotal, que passa a ser público e permanente no corpus — não há desfazer. Para ativar, habilite em /gerenciar-comandos.html e só depois de confirmar com o titular dos dados que o arquivo pode ser publicado. Para a maior parte dos casos, use a operação vt_file_lookup (hash-first).",
       "enabled": false
@@ -5951,7 +5951,7 @@
       "confirmacao": "dupla",
       "pattern": "netsh wlan show profile name='{{SSID}}' key=clear | ForEach-Object { if ($_ -match '(?i)chave|key') { ($_ -replace '\\s*:.*$', ': ******** (mascarado pelo Mestre do PC - para ver a senha, rode o netsh diretamente no seu terminal)') } else { $_ } }",
       "params": {
-        "ssid": "^[^\"'`;&|`$<>\\r\\n]{1,32}$"
+        "ssid": "^[A-Za-z0-9À-ÖØ-öø-ÿ _.,()@#+=!%~-]{1,32}$"
       },
       "description": "Mostra o perfil Wi-Fi salvo com a senha MASCARADA (o Mestre nunca exibe nem registra a senha real; para vê-la, rode o netsh manualmente). Pedidos de confirmação dupla porque expõe metadados da rede. Somente leitura.",
       "enabled": true

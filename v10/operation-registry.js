@@ -40,7 +40,8 @@ export class OperationRegistry {
       for (const key of paramNames) {
         const reSource = (tpl.params[key] || "[a-zA-Z0-9_. -]{1,128}")
           .replace(/^\^/, "")
-          .replace(/\$/, "");
+          // Só a âncora final: um "$" dentro de classe ([^...$]) precisa ficar.
+          .replace(/\$$/, "");
         const escapedPlaceholder = escapeRegex(`{{${key.toUpperCase()}}}`);
         const parts = regexSource.split(escapedPlaceholder);
         regexSource = parts.reduce((acc, part, i) => {
@@ -104,8 +105,16 @@ export class OperationRegistry {
         return { cmd, destructive: !!op?.destructive, id: op?.id };
       }
       for (const compiled of this.compiledTemplates) {
-        if (compiled.regex.test(cmd)) {
+        const match = compiled.regex.exec(cmd);
+        if (match) {
           if (compiled.enabled === false) return { error: `Operação '${compiled.id}' está desativada. Ative-a em /gerenciar-comandos.html.` };
+          // Mesmo filtro do caminho {id, params}: cada valor capturado passa por validateParam.
+          for (const [key, regexSource] of Object.entries(compiled.params)) {
+            const captured = match.groups?.[key];
+            if (captured != null && validateParam(key, captured, regexSource) == null) {
+              return { error: `Parâmetro inválido para '${key}'.` };
+            }
+          }
           return { cmd, destructive: compiled.destructive, id: compiled.id };
         }
       }
@@ -194,12 +203,21 @@ function escapeRegex(str) {
   return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-function validateParam(name, value, regexSource) {
+// Aspas e travessões que o tokenizer do PowerShell equipara aos ASCII, mais
+// controles (CR/LF/NUL etc.), que quebram a linha de comando.
+const POWERSHELL_UNSAFE_CHARS = /[\u0000-\u001F\u007F\u2013-\u2015\u2018-\u201F]/;
+
+export function validateParam(name, value, regexSource) {
   if (typeof value !== "string") return null;
   if (value.length === 0 || value.length > 1024) return null;
   // Valor começando com "-" vira opção do programa chamado (npm, pip, winget,
   // icacls...) quando o placeholder fica sem aspas: injeção de argumento.
   if (value.startsWith("-")) return null;
+  // O PowerShell trata aspas tipográficas (‘ ’ ‚ ‛ “ ” „ ‟) como aspas ASCII e
+  // travessões (– — ―) como "-". Uma regex de lista negada ([^'"...]) deixa
+  // esses caracteres passarem e o valor fecha a string do template:
+  // x’+(Start-Process calc)+’ vira código. Bloqueio global, além da regex.
+  if (POWERSHELL_UNSAFE_CHARS.test(value)) return null;
   const re = new RegExp(`^(?:${regexSource})$`);
   return re.test(value) ? value : null;
 }
