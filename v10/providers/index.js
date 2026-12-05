@@ -44,6 +44,12 @@ export const CATALOG = {
 function load() {
   try { return existsSync(DATA_FILE) ? JSON.parse(readFileSync(DATA_FILE, "utf8")) : {}; } catch { return {}; }
 }
+
+function catalogAll() {
+  // Custom = providers criados pelo usuário na página /chaves-api.html.
+  return { ...CATALOG, ...(load().custom || {}) };
+}
+
 function save(data) {
   mkdirSync(dirname(DATA_FILE), { recursive: true });
   writeFileSync(DATA_FILE, JSON.stringify(data, null, 2), { encoding: "utf8", mode: 0o600 });
@@ -93,6 +99,12 @@ function normalizeOpenCodeGoBase(url) {
   return trimmed;
 }
 
+function customBase(value) {
+  const base = httpBase(value);
+  if (!base) return "";
+  return isLoopbackHttp(base) || new URL(base).protocol === "https:" ? base : "";
+}
+
 function envText(name, max = 128) {
   const value = String(process.env[name] || "").trim();
   if (!value || value.length > max || /[\r\n]/.test(value)) return "";
@@ -112,7 +124,7 @@ export function notConfiguredMessage(p) {
 }
 
 export function getProvider(id) {
-  const base = CATALOG[id];
+  const base = catalogAll()[id];
   if (!base) return null;
   const saved = (load().providers || {})[id] || {};
   const apiKey = saved.apiKey || (base.envKey ? process.env[base.envKey] || "" : "");
@@ -131,17 +143,19 @@ export function getProvider(id) {
     baseUrl = jarvisBase(saved.baseUrl) || envBase || base.baseUrl;
   }
   const model = saved.model || (base.envModel ? envText(base.envModel) : "") || base.model;
+  const local = base.custom ? isLoopbackHttp(baseUrl) : !!base.local;
   const needsKey = id === "jarvis"
     ? !isLoopbackHttp(baseUrl)
-    : !base.local && base.type !== "ollama" && base.type !== "firecrawl";
+    : !local && base.type !== "ollama" && base.type !== "firecrawl";
   return {
     id, ...base,
     baseUrl,
     model,
-    enabled: saved.enabled ?? (!!base.local || (id === "jarvis" && isLoopbackHttp(baseUrl)) || !!apiKey),
+    enabled: saved.enabled ?? (local || (id === "jarvis" && isLoopbackHttp(baseUrl)) || !!apiKey),
     apiKey,
     user: base.envUser ? envText(base.envUser) : "",
-    local: !!base.local,
+    local,
+    custom: !!base.custom,
     needsKey,
     configured: !needsKey || !!apiKey,
   };
@@ -159,18 +173,19 @@ export function listProviders() {
   const data = load();
   return {
     defaultProvider: data.defaultProvider || "grok",
-    providers: Object.keys(CATALOG).map((id) => {
+    providers: Object.keys(catalogAll()).map((id) => {
       const p = getProvider(id);
       return { id, name: p.name, implemented: p.implemented, enabled: p.enabled, baseUrl: p.baseUrl,
                model: p.model, hasKey: !!p.apiKey, keyMasked: mask(p.apiKey), envKey: p.envKey,
-               local: !!p.local, needsKey: p.needsKey, configured: p.configured,
+               local: p.local, custom: p.custom, needsKey: p.needsKey, configured: p.configured,
                status: p.configured ? "configured" : "not_configured" };
     }),
   };
 }
 
 export function updateProvider(id, patch = {}) {
-  if (!CATALOG[id]) throw new Error("Provedor desconhecido: " + id);
+  const catalog = catalogAll();
+  if (!catalog[id]) throw new Error("Provedor desconhecido: " + id);
   const data = load();
   data.providers = data.providers || {};
   const cur = data.providers[id] || {};
@@ -182,6 +197,9 @@ export function updateProvider(id, patch = {}) {
     }
     if (k === "baseUrl" && id === "jarvis" && !jarvisBase(v)) {
       throw new Error("Base URL do JARVIS deve usar HTTPS; HTTP é aceito somente em localhost.");
+    }
+    if (k === "baseUrl" && catalog[id].custom && !customBase(v)) {
+      throw new Error("Base URL deve ser HTTPS; HTTP é aceito somente em localhost/127.0.0.1.");
     }
     cur[k] = v;
   }
@@ -195,8 +213,46 @@ export function updateProvider(id, patch = {}) {
   return listProviders();
 }
 
+/** Cria um card OpenAI-compatível personalizado (não altera o catálogo embutido). */
+export function createProvider(input = {}) {
+  const name = String(input.name || "").trim().replace(/\s+/g, " ");
+  const model = String(input.model || "").trim();
+  const baseUrl = customBase(input.baseUrl);
+  if (name.length < 2 || name.length > 80) throw new Error("Informe um nome entre 2 e 80 caracteres.");
+  if (!baseUrl) throw new Error("Base URL inválida. Use HTTPS; HTTP somente em localhost/127.0.0.1.");
+  if (!model || model.length > 160 || /[\r\n]/.test(model)) throw new Error("Informe um modelo válido (até 160 caracteres).");
+  const apiKey = String(input.apiKey || "").trim();
+  if (apiKey.length > 4096 || /[\r\n]/.test(apiKey)) throw new Error("Chave de API inválida.");
+  const slug = name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 32) || "api";
+  const data = load();
+  data.custom = data.custom || {};
+  let id;
+  do { id = `custom-${slug}-${randomBytes(3).toString("hex")}`; } while (catalogAll()[id]);
+  data.custom[id] = {
+    name, type: "openai", baseUrl, model, envKey: null,
+    implemented: true, local: isLoopbackHttp(baseUrl), custom: true,
+  };
+  data.providers = data.providers || {};
+  data.providers[id] = { enabled: input.enabled !== false, ...(apiKey ? { apiKey } : {}) };
+  if (input.makeDefault) data.defaultProvider = id;
+  save(data);
+  return { id, ...listProviders() };
+}
+
+/** Remove somente provedores personalizados; os embutidos continuam protegidos. */
+export function deleteProvider(id) {
+  const data = load();
+  if (!data.custom?.[id]) throw new Error("Somente provedores personalizados podem ser removidos.");
+  delete data.custom[id];
+  if (data.providers) delete data.providers[id];
+  if (data.defaultProvider === id) data.defaultProvider = "ollama";
+  save(data);
+  return listProviders();
+}
+
 export function setDefault(id) {
-  if (!CATALOG[id]) throw new Error("Provedor desconhecido: " + id);
+  if (!catalogAll()[id]) throw new Error("Provedor desconhecido: " + id);
   const data = load(); data.defaultProvider = id; save(data); return listProviders();
 }
 

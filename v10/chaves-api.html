@@ -2,72 +2,86 @@
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Chaves de API & Provedores — Mestre do PC</title>
 <style>
-*{box-sizing:border-box}
+*{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;font-family:system-ui,Segoe UI,sans-serif;background:#0f1115;color:#e6e6e6}
 header{padding:18px 24px;border-bottom:1px solid #222;display:flex;gap:16px;align-items:center;flex-wrap:wrap;max-width:1400px;margin:0 auto}
 h1{font-size:20px;margin:0;flex:1}a{color:#7aa2f7;text-decoration:none}
 main{padding:24px;max-width:1400px;margin:0 auto;display:grid;gap:20px;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));align-items:stretch}
-.card{background:#171a21;border:1px solid #262a33;border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:4px;min-width:0}
-.card.off{opacity:.6}
-.head{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:6px}.head b{flex:1;font-size:15px}
+main+main{padding-top:0}.card{background:#171a21;border:1px solid #262a33;border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.card.off{opacity:.6}.head{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:6px}.head b{flex:1;font-size:15px}
 label{font-size:12px;color:#9aa0aa;display:block;margin:8px 0 4px}
 input{width:100%;background:#0f1115;color:#e6e6e6;border:1px solid #2d323c;border-radius:8px;padding:9px 10px;font-size:13px}
-input:focus{outline:none;border-color:#3d59a1}
-.check{display:flex;align-items:center;gap:8px;margin:10px 0 4px;font-size:13px;color:#cfd3da}.check input{width:auto;margin:0}
+input:focus{outline:none;border-color:#3d59a1}.check{display:flex;align-items:center;gap:8px;margin:10px 0 4px;font-size:13px;color:#cfd3da}.check input{width:auto;margin:0}
 .btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto;padding-top:12px;border-top:1px solid #222630}
 button{background:#2b3245;color:#fff;border:0;border-radius:8px;padding:8px 12px;cursor:pointer;font-size:13px;white-space:nowrap}
-button:hover{filter:brightness(1.15)}button.p{background:#3d59a1}
-.tag{font-size:11px;padding:3px 9px;border-radius:999px;background:#2d323c;white-space:nowrap}
-.tag.ok{background:#1f5131}
+button:hover{filter:brightness(1.15)}button.p{background:#3d59a1}button.danger{background:#72333a}
+.tag{font-size:11px;padding:3px 9px;border-radius:999px;background:#2d323c;white-space:nowrap}.tag.ok{background:#1f5131}
 .out{font-size:12px;color:#9aa0aa;white-space:pre-wrap;margin-top:8px;max-height:140px;overflow:auto}.out:empty{display:none}
-@media(max-width:420px){main{padding:14px;gap:14px;grid-template-columns:1fr}}
+#status{max-width:1400px;margin:0 auto;padding:0 24px;color:#9aa0aa;font-size:13px}
+@media(max-width:420px){main{padding:14px;gap:14px;grid-template-columns:1fr}main+main{padding-top:0}}
 </style></head><body>
 <header><h1>🔑 Chaves de API & Provedores</h1><span>Padrão do chat: <b id="def">—</b></span>
-<a href="/">← Voltar ao painel</a></header>
+<button class="p" id="btnNovo" onclick="alternarNovo()">➕ Novo provedor</button><a href="/">← Voltar ao painel</a></header>
+<div id="status" role="status"></div>
 <main id="extCard"></main>
+<main id="novoWrap" hidden><section class="card" style="grid-column:1/-1">
+ <div class="head"><b>➕ Novo provedor personalizado</b><span class="tag">OpenAI compatível</span></div>
+ <p style="margin:2px 0 8px;font-size:13px;color:#9aa0aa">Cadastre outra API que exponha <code>/chat/completions</code> e <code>/models</code>. Use HTTPS; HTTP só é aceito em APIs locais.</p>
+ <label for="novoNome">Nome do card</label><input id="novoNome" maxlength="80" placeholder="Ex.: Minha API, Together AI">
+ <label for="novoBase">Base URL</label><input id="novoBase" placeholder="https://api.exemplo.com/v1">
+ <label for="novoModelo">Modelo padrão</label><input id="novoModelo" maxlength="160" placeholder="Ex.: llama-3.3-70b-versatile">
+ <label for="novoKey">API key (opcional em APIs locais)</label><input id="novoKey" type="password" autocomplete="off" placeholder="Cole a chave">
+ <label class="check"><input id="novoPadrao" type="checkbox"> Tornar padrão do chat</label>
+ <div class="btns"><button class="p" onclick="criar()">Criar card</button><button onclick="alternarNovo(false)">Cancelar</button></div>
+</section></main>
 <main id="grid"></main>
 <script>
 const $=s=>document.querySelector(s);
-async function api(p,o={}){const r=await fetch(p,{headers:{"Content-Type":"application/json","X-Mestre-Client":"v10-web"},...o});return r.json();}
+window.addEventListener('unhandledrejection',e=>{status(e.reason?.message||String(e.reason),true);e.preventDefault();});
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function api(p,o={}){const r=await fetch(p,{headers:{"Content-Type":"application/json","X-Mestre-Client":"v10-web"},...o});const j=await r.json();if(!r.ok||j.error)throw new Error(j.error||`HTTP ${r.status}`);return j;}
+function status(msg,erro=false){$('#status').textContent=msg;$('#status').style.color=erro?'#ff8b94':'#7ee2a8';}
 function card(p,def){
-  const soon=!p.implemented;
-  return `<div class="card ${p.enabled?'':'off'}" data-id="${p.id}">
-   <div class="head"><b>${p.name}</b>
-    ${(p.hasKey||p.local?'<span class="tag ok">'+(p.local?'local':'configurado')+'</span>':'<span class="tag">não configurado</span>')}
-    ${def===p.id?'<span class="tag ok">padrão</span>':''}</div>
-   <label>Base URL</label><input name="baseUrl" value="${p.baseUrl||''}">
-   ${p.local&&!p.envKey?'':`<label>API key ${p.envKey?'(ou variável '+p.envKey+')':''}</label><input name="apiKey" type="password" placeholder="${p.keyMasked||'cole a chave aqui'}">`}
-   <label>Modelo padrão</label><input name="model" value="${p.model||''}" list="m-${p.id}"><datalist id="m-${p.id}"></datalist>
-   <label class="check"><input type="checkbox" name="enabled" ${p.enabled?'checked':''}> Ativo</label>
-   <div class="out" id="o-${p.id}"></div>
-   <div class="btns"><button class="p" onclick="salvar('${p.id}')">Salvar</button>
-    ${p.id==='ollama'?'':`<button onclick="verChave('${p.id}')">👁</button>`}
-    ${p.hasKey?`<button onclick="limpar('${p.id}')">Apagar chave</button>`:''}
-    <button onclick="resetar('${p.id}')">Restaurar padrão</button>
-    ${soon?'':`<button onclick="testar('${p.id}')">Testar conexão</button><button onclick="padrao('${p.id}')">Tornar padrão</button>`}</div>
-   </div>`;
+ const id=esc(p.id),soon=!p.implemented;
+ return `<div class="card ${p.enabled?'':'off'}" data-id="${id}">
+  <div class="head"><b>${esc(p.name)}</b>
+   ${p.custom?'<span class="tag">personalizado</span>':''}
+   ${(p.hasKey||p.local?'<span class="tag ok">'+(p.local?'local':'configurado')+'</span>':'<span class="tag">não configurado</span>')}
+   ${def===p.id?'<span class="tag ok">padrão</span>':''}</div>
+  <label>Base URL</label><input name="baseUrl" value="${esc(p.baseUrl)}">
+  ${p.local&&!p.envKey?'':`<label>API key ${p.envKey?'(ou variável '+esc(p.envKey)+')':''}</label><input name="apiKey" type="password" autocomplete="off" placeholder="${esc(p.keyMasked||'cole a chave aqui')}">`}
+  <label>Modelo padrão</label><input name="model" value="${esc(p.model)}" list="m-${id}"><datalist id="m-${id}"></datalist>
+  <label class="check"><input type="checkbox" name="enabled" ${p.enabled?'checked':''}> Ativo</label>
+  <div class="out" id="o-${id}"></div>
+  <div class="btns"><button class="p" onclick="salvar('${id}')">Salvar</button>
+   ${p.id==='ollama'?'':`<button onclick="verChave('${id}')" title="Mostrar/ocultar chave">👁</button>`}
+   ${p.hasKey?`<button onclick="limpar('${id}')">Apagar chave</button>`:''}
+   <button onclick="resetar('${id}')">Restaurar padrão</button>
+   ${p.custom?`<button class="danger" onclick="remover('${id}')">🗑 Remover card</button>`:''}
+   ${soon?'':`<button onclick="testar('${id}')">Testar conexão</button><button onclick="padrao('${id}')">Tornar padrão</button>`}</div>
+ </div>`;
 }
-async function carregar(){const d=await api('/providers');const t=await api('/extension-token').catch(()=>null);
- let extra='';
- if(t&&t.token){extra=`<div class="card" style="grid-column:1/-1;margin-bottom:4px">
-   <div class="head"><b>🧩 Extensão do Navegador</b><span class="tag ok">${t.origem==='env'?'fixado por variável de ambiente':'gerado automaticamente'}</span></div>
-   <p style="margin:2px 0 8px;font-size:13px;color:#9aa0aa">Copie este token em <b>Opções da extensão → Token de extensão</b>. Ele autentica a extensão no launcher e fica salvo em <code>data/extension-token.json</code>.</p>
-   <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-     <input id="extToken" readonly value="${t.token}" style="flex:1;min-width:260px;font-family:monospace">
-     <button class="p" onclick="copiarToken()">📋 Copiar token</button>
-   </div></div>`;}
- $('#extCard').innerHTML=extra;
- $('#def').textContent=d.defaultProvider;$('#grid').innerHTML=d.providers.map(p=>card(p,d.defaultProvider)).join('');}
-function copiarToken(){const i=$('#extToken');const v=i.value;navigator.clipboard.writeText(v).then(()=>{i.value='✅ Copiado!';setTimeout(()=>{i.value=v;},1200);});}
-async function salvar(id){const c=document.querySelector(`[data-id="${id}"]`);const b={};
- c.querySelectorAll('input[name]').forEach(i=>{if(i.type==='checkbox')b.enabled=i.checked;else if(i.name==='apiKey'){if(i.value)b.apiKey=i.value;}else b[i.name]=i.value;});
- await api('/providers/'+id,{method:'POST',body:JSON.stringify(b)});carregar();}
-async function testar(id){const o=$('#o-'+id);o.textContent='Testando…';const r=await api('/providers/'+id+'/test',{method:'POST'});
- o.textContent=r.ok?`✅ OK em ${r.ms} ms — ${r.models.length} modelos`:`❌ ${r.error}`;
- if(r.ok)$('#m-'+id).innerHTML=r.models.map(m=>`<option value="${m}">`).join('');}
-async function padrao(id){await api('/providers/default',{method:'POST',body:JSON.stringify({id})});carregar();}
-async function limpar(id){if(!confirm('Apagar a chave salva de '+id+'?'))return;await api('/providers/'+id,{method:'POST',body:JSON.stringify({clearKey:true})});carregar();}
-async function resetar(id){if(!confirm('Voltar '+id+' para a configuração padrão?'))return;await api('/providers/'+id,{method:'POST',body:JSON.stringify({reset:true})});carregar();}
-function verChave(id){const i=document.querySelector(`[data-id="${id}"] input[name=apiKey]`);i.type=i.type==='password'?'text':'password';}
-carregar();
+async function carregar(){
+ const d=await api('/providers');const t=await api('/extension-token').catch(()=>null);let extra='';
+ if(t?.token)extra=`<div class="card" style="grid-column:1/-1;margin-bottom:4px">
+  <div class="head"><b>🧩 Extensão do Navegador</b><span class="tag ok">${t.origem==='env'?'fixado por variável de ambiente':'gerado automaticamente'}</span></div>
+  <p style="margin:2px 0 8px;font-size:13px;color:#9aa0aa">Copie este token em <b>Opções da extensão → Token de extensão</b>. Ele autentica a extensão no launcher e fica salvo em <code>data/extension-token.json</code>.</p>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input id="extToken" readonly value="${esc(t.token)}" style="flex:1;min-width:260px;font-family:monospace"><button class="p" onclick="copiarToken()">📋 Copiar token</button></div></div>`;
+ $('#extCard').innerHTML=extra;$('#def').textContent=d.defaultProvider;$('#grid').innerHTML=d.providers.map(p=>card(p,d.defaultProvider)).join('');
+}
+function copiarToken(){const i=$('#extToken'),v=i.value;navigator.clipboard.writeText(v).then(()=>{i.value='✅ Copiado!';setTimeout(()=>{i.value=v;},1200);}).catch(()=>{i.select();status('Token selecionado; pressione Ctrl+C para copiar.');});}
+function alternarNovo(force){const mostrar=force===undefined?$('#novoWrap').hidden:!!force;$('#novoWrap').hidden=!mostrar;$('#btnNovo').textContent=mostrar?'✕ Fechar':'➕ Novo provedor';if(mostrar)$('#novoNome').focus();}
+async function criar(){
+ const body={name:$('#novoNome').value,baseUrl:$('#novoBase').value,model:$('#novoModelo').value,apiKey:$('#novoKey').value,makeDefault:$('#novoPadrao').checked};
+ status('Criando provedor…');const r=await api('/providers',{method:'POST',body:JSON.stringify(body)});
+ ['novoNome','novoBase','novoModelo','novoKey'].forEach(id=>{$('#'+id).value='';});$('#novoPadrao').checked=false;alternarNovo(false);await carregar();status(`✅ Card criado: ${r.id}`);
+}
+async function salvar(id){const c=document.querySelector(`[data-id="${id}"]`),b={};c.querySelectorAll('input[name]').forEach(i=>{if(i.type==='checkbox')b.enabled=i.checked;else if(i.name==='apiKey'){if(i.value)b.apiKey=i.value;}else b[i.name]=i.value;});await api('/providers/'+id,{method:'POST',body:JSON.stringify(b)});await carregar();status('✅ Provedor salvo.');}
+async function testar(id){const o=$('#o-'+id);o.textContent='Testando…';const r=await api('/providers/'+id+'/test',{method:'POST'});o.textContent=r.ok?`✅ OK em ${r.ms} ms — ${r.models.length} modelos`:`❌ ${r.error}`;if(r.ok){const list=$('#m-'+id);list.replaceChildren(...r.models.map(m=>new Option(m)));}}
+async function padrao(id){await api('/providers/default',{method:'POST',body:JSON.stringify({id})});await carregar();status('✅ Provedor padrão atualizado.');}
+async function limpar(id){if(!confirm('Apagar a chave salva de '+id+'?'))return;await api('/providers/'+id,{method:'POST',body:JSON.stringify({clearKey:true})});await carregar();}
+async function resetar(id){if(!confirm('Voltar '+id+' para a configuração padrão?'))return;await api('/providers/'+id,{method:'POST',body:JSON.stringify({reset:true})});await carregar();}
+async function remover(id){if(!confirm('Remover este card personalizado e sua chave salva? Esta ação não pode ser desfeita.'))return;await api('/providers/'+encodeURIComponent(id),{method:'DELETE'});await carregar();status('Card personalizado removido.');}
+function verChave(id){const i=document.querySelector(`[data-id="${id}"] input[name=apiKey]`);if(i)i.type=i.type==='password'?'text':'password';}
+carregar().catch(e=>status(e.message,true));
 </script></body></html>

@@ -1,6 +1,6 @@
 // Rotas /providers* — seção "Chaves de API & Provedores" (somente 127.0.0.1)
 import { checkPromptInjection } from "../mcp-server/security.js";
-import { listProviders, updateProvider, setDefault, testProvider, listModels, chat, chatStream } from "./providers/index.js";
+import { listProviders, createProvider, deleteProvider, updateProvider, setDefault, testProvider, listModels, chat, chatStream } from "./providers/index.js";
 
 function blockedInjection(messages) {
   const list = Array.isArray(messages) ? messages : [];
@@ -32,6 +32,9 @@ export async function handleProviderRoutes(req, res, url, { sendJson, readBody, 
   }
   try {
     if (path === "/providers" && req.method === "GET") return sendJson(res, 200, listProviders(), allowedOrigin), true;
+    if (path === "/providers" && req.method === "POST") {
+      const b = await readBody(req, 64 * 1024); return sendJson(res, 201, createProvider(b), allowedOrigin), true;
+    }
     if (path === "/providers/default" && req.method === "POST") {
       const b = await readBody(req, 16 * 1024); return sendJson(res, 200, setDefault(b.id), allowedOrigin), true;
     }
@@ -50,6 +53,7 @@ export async function handleProviderRoutes(req, res, url, { sendJson, readBody, 
       if (!action && req.method === "POST") {
         const b = await readBody(req, 64 * 1024); return sendJson(res, 200, updateProvider(id, b), allowedOrigin), true;
       }
+      if (!action && req.method === "DELETE") return sendJson(res, 200, deleteProvider(id), allowedOrigin), true;
     }
     sendJson(res, 404, { error: "Rota não encontrada" }, allowedOrigin); return true;
   } catch (e) {
