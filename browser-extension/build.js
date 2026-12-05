@@ -58,6 +58,7 @@ const filesToInclude = [
   "tools-actions.js",
   "page-scripts.js",
   "mestre-api.js",
+  "llm-providers.js",
   "options.html",
   "options.js",
   "icons/icon16.png",
@@ -80,6 +81,17 @@ for (const file of referencedFiles.filter(Boolean)) {
 }
 for (const file of filesToInclude) {
   assert.ok(existsSync(join(__dirname, file)), `Arquivo obrigatorio ausente: ${file}`);
+}
+// Todo modulo importado por um arquivo empacotado precisa ir junto. Sem isto a
+// extensao carrega, mas o import quebra em runtime (ja aconteceu com
+// llm-providers.js: "APIs de IA" ficava sem funcionar no ZIP publicado).
+const importSpec = /(?:\bfrom|\bimport)\s*\(?\s*["'](\.[^"']*\.js)["']/g;
+for (const file of filesToInclude.filter((name) => name.endsWith(".js"))) {
+  const code = readFileSync(join(__dirname, file), "utf8");
+  for (const [, spec] of code.matchAll(importSpec)) {
+    const dep = spec.replace(/^\.\//, "");
+    assert.ok(filesToInclude.includes(dep), `Import fora do pacote: ${file} -> ${spec}`);
+  }
 }
 mkdirSync(distDir, { recursive: true });
 const stagingDir = mkdtempSync(join(distDir, ".staging-"));
