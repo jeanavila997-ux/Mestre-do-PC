@@ -1,6 +1,6 @@
 {
   "name": "mestre-do-pc-extension",
-  "version": "1.6.3",
+  "version": "1.6.4",
   "private": true,
   "type": "module",
   "description": "Extensão do navegador para integração com o Mestre do PC V10.",

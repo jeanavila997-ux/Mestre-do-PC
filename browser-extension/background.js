@@ -28,6 +28,31 @@ function notify(title, message) {
   });
 }
 
+/** Abre o chat no painel lateral quando existir; senão cai para uma aba.
+ *  O texto vindo do menu de contexto vai por storage.session (o caminho do
+ *  painel não aceita query string). */
+async function abrirChat({ tabId, texto = "" } = {}) {
+  const alvo = Number.isInteger(tabId) ? tabId : undefined;
+  if (texto) {
+    try { await chrome.storage.session.set({ pendingPrompt: String(texto).slice(0, 4000) }); } catch { /* sem session storage */ }
+  }
+  if (chrome.sidePanel?.open) {
+    try {
+      if (alvo != null) await chrome.sidePanel.open({ tabId: alvo });
+      else {
+        const janela = await chrome.windows.getCurrent();
+        await chrome.sidePanel.open({ windowId: janela.id });
+      }
+      return true;
+    } catch { /* sem gesto/permissão: cai para aba */ }
+  }
+  const params = new URLSearchParams();
+  if (alvo != null) params.set("tabId", String(alvo));
+  if (texto) params.set("texto", String(texto).slice(0, 4000));
+  await chrome.tabs.create({ url: "chat.html" + (params.toString() ? "?" + params.toString() : "") });
+  return false;
+}
+
 chrome.runtime.onInstalled.addListener(async () => {
   await chrome.contextMenus.removeAll();
   const items = [
@@ -72,11 +97,11 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
       return;
     }
     if (menuId === "mestre-chat-ia" || menuId === "mestre-chat-pagina") {
-      const params = new URLSearchParams();
-      if (tab?.id != null) params.set("tabId", String(tab.id));
-      const selecao = String(info.selectionText || "").slice(0, 4000);
-      if (selecao) params.set("texto", selecao);
-      await chrome.tabs.create({ url: "chat.html" + (params.toString() ? "?" + params.toString() : "") });
+      // Texto do menu vai por storage.session: o painel lateral abre sem query.
+      await abrirChat({
+        tabId: tab?.id,
+        texto: menuId === "mestre-chat-ia" ? info.selectionText : "",
+      });
       return;
     }
     if (menuId === "mestre-diagnostico") {

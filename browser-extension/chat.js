@@ -40,6 +40,7 @@ const UI = {
   modeloWrap: document.getElementById("modeloWrap"),
   modelo: document.getElementById("modelo"),
   status: document.getElementById("status"),
+  alvoPagina: document.getElementById("alvoPagina"),
   contador: document.getElementById("contador"),
   painel: document.getElementById("painel"),
   painelInfo: document.getElementById("painelInfo"),
@@ -258,9 +259,18 @@ async function carregar() {
   UI.modelo.value = String(salvo[CHAVES.modelo] || settings.analysisModel || "");
   const preenchido = new URLSearchParams(location.search).get("texto");
   if (preenchido) inserirNoCampo(String(preenchido).slice(0, 4000));
+  // Painel lateral não aceita query string: o texto vem por storage.session.
+  try {
+    const { pendingPrompt } = await chrome.storage.session.get("pendingPrompt");
+    if (pendingPrompt) {
+      inserirNoCampo(String(pendingPrompt).slice(0, 4000));
+      await chrome.storage.session.remove("pendingPrompt");
+    }
+  } catch { /* sem storage.session */ }
   atualizarContador();
   desenhar();
   desenharHabilidades();
+  await atualizarAlvo();
 }
 
 /* ---------- conversa ---------- */
@@ -337,6 +347,18 @@ async function limpar() {
 
 /* ---------- página em uso ---------- */
 
+/** Mostra na barra qual é a página alvo (host), seguindo a troca de aba. */
+async function atualizarAlvo() {
+  try {
+    const aba = await abaAlvo();
+    UI.alvoPagina.textContent = "🎯 " + (() => { try { return new URL(aba.url).host || aba.url; } catch { return aba.url || "página"; } })();
+    UI.alvoPagina.title = aba.url || "";
+  } catch {
+    UI.alvoPagina.textContent = "🎯 sem página";
+    UI.alvoPagina.title = "Abra o chat estando numa página http(s)";
+  }
+}
+
 async function abaAlvo() {
   const id = Number(new URLSearchParams(location.search).get("tabId"));
   if (Number.isInteger(id) && id > 0) {
@@ -345,6 +367,11 @@ async function abaAlvo() {
       if (aba?.id && canScriptUrl(aba.url || "")) return aba;
     } catch { /* aba fechada: escolhe outra */ }
   }
+  // No painel lateral a aba ativa da janela é a própria página (o painel não é aba).
+  try {
+    const [ativa] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (ativa?.id && canScriptUrl(ativa.url || "")) return ativa;
+  } catch { /* sem permissão de abas */ }
   const abas = await chrome.tabs.query({});
   const candidatas = abas
     .filter((t) => t.id && canScriptUrl(t.url || ""))
@@ -475,6 +502,11 @@ function ligarEventos() {
   });
   UI.modelo.addEventListener("change", () => {
     chrome.storage.local.set({ [CHAVES.modelo]: UI.modelo.value.trim() });
+  });
+  // Painel lateral: acompanha a troca de aba para manter o alvo correto.
+  chrome.tabs.onActivated.addListener(() => { atualizarAlvo(); });
+  chrome.tabs.onUpdated.addListener((_id, info) => {
+    if (info.status === "complete") atualizarAlvo();
   });
 }
 

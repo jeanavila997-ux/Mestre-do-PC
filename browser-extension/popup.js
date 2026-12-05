@@ -302,7 +302,16 @@ function wireActions() {
   });
   UI.btnChat.addEventListener("click", async () => {
     const [aba] = await chrome.tabs.query({ active: true, currentWindow: true });
-    const query = Number.isInteger(aba?.id) ? `?tabId=${aba.id}` : "";
+    const tabId = Number.isInteger(aba?.id) ? aba.id : undefined;
+    // Preferência: painel lateral (Chrome/Edge 114+). Sem suporte: aba do chat.
+    if (chrome.sidePanel?.open && tabId != null) {
+      try {
+        chrome.sidePanel.open({ tabId });
+        window.close();
+        return;
+      } catch { /* cai para a aba */ }
+    }
+    const query = tabId != null ? `?tabId=${tabId}` : "";
     await chrome.tabs.create({ url: "chat.html" + query });
   });
   UI.btnOptions.addEventListener("click", () => chrome.runtime.openOptionsPage());

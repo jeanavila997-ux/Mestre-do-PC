@@ -38,3 +38,32 @@ test("CSS do painel de habilidades e ações de mensagem existe", () => {
     assert.ok(html.includes(seletor), "falta estilo " + seletor);
   }
 });
+
+test("manifest declara painel lateral e sidebar (Chrome + Firefox)", () => {
+  const chrome = JSON.parse(ler("manifest.json"));
+  assert.ok(chrome.permissions.includes("sidePanel"), "permissão sidePanel");
+  assert.equal(chrome.side_panel?.default_path, "chat.html");
+  assert.ok(!chrome.permissions.includes("<all_urls>"), "sem permissão ampla");
+  const firefox = JSON.parse(ler("manifest-firefox.json"));
+  assert.equal(firefox.sidebar_action?.default_panel, "chat.html");
+  assert.equal(firefox.version, chrome.version, "versões alinhadas");
+  assert.equal(chrome.version, JSON.parse(ler("package.json")).version);
+});
+
+test("chat.html tem layout para painel estreito e alvo da página", () => {
+  const html = ler("chat.html");
+  assert.match(html, /@media \(max-width: 520px\)/);
+  assert.ok(html.includes('id="alvoPagina"'));
+  const js = ler("chat.js");
+  assert.match(js, /chrome\.sidePanel|tabs\.onActivated/);
+  assert.match(js, /storage\.session\.get\("pendingPrompt"\)/);
+});
+
+test("popup prefere o painel lateral e mantém fallback em aba", () => {
+  const popup = ler("popup.js");
+  assert.match(popup, /chrome\.sidePanel\?\.open/);
+  assert.match(popup, /chrome\.tabs\.create\(\{ url: "chat\.html" \+ query \}\)/);
+  const bg = ler("background.js");
+  assert.match(bg, /abrirChat\(\{/);
+  assert.match(bg, /pendingPrompt/);
+});
