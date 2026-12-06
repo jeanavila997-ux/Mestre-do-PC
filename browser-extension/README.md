@@ -31,6 +31,18 @@ Abrem um painel em janela própria que age na aba onde você clicou.
   Bing/Startpage e filtra as abas abertas pelo termo.
 - 📝 **Markdown completo:** converte a página em Markdown (títulos, listas, links, tabelas,
   citação e código), com front-matter de origem/data; copiar, baixar `.md` ou pedir resumo à IA local.
+- 🧙 **Habilidades:** gera habilidades reutilizáveis a partir do contexto da página — **JSON puro ou Markdown** —
+  com **modelo de decisão**: habilidades seguras/úteis o agente salva sozinho (acervo local + Mestre em `/skills`);
+  as demais ficam marcadas para sua permissão antes de salvar. Com “Salvar habilidades automaticamente” nas opções,
+  o salvamento é direto, sem modelo de decisão.
+- 🧠 **Memória:** memória local no **IndexedDB** do navegador, com busca semântica pelo modelo de embeddings
+  (padrão `nomic-embed-text` via launcher `/api/embed`; sem ele, busca por palavras). O chat injeta as
+  lembranças relevantes e captura fatos ("lembre…", "prefiro…", "me chamo…").
+- 🧬 **Consolidação automática (2 modelos independentes):** o modelo de **embeddings** interpreta a memória
+  total e agrupa fatos parecidos; o modelo de **resumo/decisão** compacta cada grupo em um fato único,
+  sem perder informação. O resultado **responde em arquivos** (relatório `.md` baixável + fato persistido
+  no arquivo de memórias do Mestre) e **compacta o peso** da memória. Roda sozinho a cada ~12 fatos
+  (configurável nas opções) e sob demanda em 🧠 Memória → 🧬 Consolidar.
 - 🎨 **Design:** temas **Claro, Escuro, Preto, Branco puro e Sistema (claro/escuro automático)**,
   além de Neon JARVIS, Leitura limpa e Alto contraste; tamanho de fonte, largura do texto e
   esconder anúncios. Fica salvo por site.

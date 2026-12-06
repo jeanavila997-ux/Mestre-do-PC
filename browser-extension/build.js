@@ -58,6 +58,8 @@ const filesToInclude = [
   "tools-actions.js",
   "page-scripts.js",
   "mestre-api.js",
+  "memory-db.js",
+  "memory-consolidar.js",
   "llm-providers.js",
   "chat.html",
   "chat.js",

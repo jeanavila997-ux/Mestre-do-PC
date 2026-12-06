@@ -133,6 +133,306 @@ export function validarHabilidades(valor) {
   return out;
 }
 
+/** Chave única do acervo de habilidades no chrome.storage.local (chat e Ferramentas). */
+export const CHAVE_HABILIDADES = "chatSkills";
+
+/**
+ * Prompt para gerar habilidades a partir do CONTEXTO da página em JSON ou Markdown.
+ * Pedem JSON puro (sem cercas) para poder parsear com extrairJson + validarHabilidades.
+ */
+export function montarPromptContextoHabilidade({ titulo = "", url = "", formato = "markdown", contexto = "", maxChars = LIMITE_JSON_PROMPT } = {}) {
+  const corpo = String(contexto || "").slice(0, Math.max(200, maxChars));
+  const rotulo = formato === "json" ? "JSON extraído da página" : "conteúdo em Markdown da página";
+  const anexo = formato === "json"
+    ? "Se o JSON expuser dados úteis, use os nomes reais de campos nas sugestões."
+    : "Use trechos reais do Markdown (títulos, links, tabelas) nas sugestões.";
+  return [
+    "Você ajuda a criar habilidades personalizadas para o Mestre do PC (extensão do navegador).",
+    `Página em uso: ${String(titulo || "sem título").trim()} — ${String(url || "").trim()}`,
+    `${rotulo} (pode estar truncado):`,
+    corpo,
+    "",
+    "Sugira de 1 a 6 habilidades personalizadas úteis para ESTA página: rotinas reutilizáveis",
+    "que a extensão poderia executar ou guiar (extrair dados, acompanhar preços, preencher formulários,",
+    "organizar links, gerar resumos, vigiar mudanças na página...).",
+    "Cada habilidade precisa ser concreta para este site, não genérica.",
+    anexo,
+    "",
+    "Responda SOMENTE com JSON válido, sem comentários e sem cercas de código, no formato:",
+    '[{"nome":"nome curto","descricao":"o que faz, em pt-BR","entrada":"o que precisa (URL, termo, campo)","exemplo":"passo a passo resumido"}]',
+  ].join("\n");
+}
+
+/* ---------- Modelo de decisão ---------- */
+
+/**
+ * Prompt do modelo de decisão (barato e rápido): decide, habilidade por habilidade,
+ * se o Mestre pode SALVAR sozinho ou deve PERGUNTAR ao usuário antes de salvar.
+ */
+export function montarPromptDecisao(sugestoes, { titulo = "", url = "" } = {}) {
+  const lista = (Array.isArray(sugestoes) ? sugestoes : []).slice(0, 6).map((h, i) => ({
+    indice: i,
+    nome: h.nome || "",
+    descricao: h.descricao || "",
+    exemplo: h.exemplo || "",
+  }));
+  return [
+    "Você é o MODELO DE DECISÃO do Mestre do PC: classifica habilidades sugeridas para uma página.",
+    `Página: ${String(titulo || "sem título").trim()} — ${String(url || "").trim()}`,
+    "Sugestões:",
+    JSON.stringify(lista),
+    "",
+    "Para CADA sugestão, decida:",
+    '- "salvar": habilidade segura e útil (leitura/extração/organização/resumo) — o agente pode salvar sem perguntar;',
+    '- "perguntar": usa dados pessoais/sensíveis, envia dados para fora, é destrutiva, automação de login/pagamento, ou está vaga — precisa da permissão do usuário.',
+    "confianca: 0 a 1, sua certeza na classificação. motivo: em pt-BR, no máximo 80 caracteres.",
+    "",
+    "Responda SOMENTE com JSON válido, sem cercas, no formato:",
+    '[{"indice":0,"decisao":"salvar","confianca":0.9,"motivo":""}]',
+  ].join("\n");
+}
+
+/** Normaliza a resposta do modelo de decisão: uma entrada por sugestão (padrão: perguntar). */
+export function lerDecisoes(valor, total) {
+  const bruto = Array.isArray(valor) ? valor : Array.isArray(valor?.decisoes) ? valor.decisoes : [];
+  const porIndice = new Map();
+  for (const d of bruto) {
+    if (!d || typeof d !== "object") continue;
+    const indice = Number(d.indice);
+    if (!Number.isInteger(indice) || indice < 0 || indice >= total || porIndice.has(indice)) continue;
+    const decisao = String(d.decisao ?? d.decision ?? "").trim().toLowerCase() === "salvar" ? "salvar" : "perguntar";
+    let confianca = Number(d.confianca ?? d.confidence);
+    if (!Number.isFinite(confianca)) confianca = decisao === "salvar" ? 0.5 : 0.4;
+    porIndice.set(indice, {
+      indice,
+      decisao,
+      confianca: Math.min(1, Math.max(0, confianca)),
+      motivo: String(d.motivo ?? d.reason ?? "").trim().slice(0, 120) || "sem decisão do modelo",
+    });
+  }
+  const out = [];
+  for (let i = 0; i < total; i += 1) out.push(porIndice.get(i) || { indice: i, decisao: "perguntar", confianca: 0.5, motivo: "sem decisão do modelo" });
+  return out;
+}
+
+/** Salvamento automático só com decisão clara (falha fechada por padrão). */
+export function deveSalvarAutomatico(decisao, { limite = 0.7 } = {}) {
+  if (!decisao || typeof decisao !== "object") return false;
+  return decisao.decisao === "salvar" && Number(decisao.confianca) >= limite;
+}
+
+/* ---------- Memória local (IndexedDB, embeddings opcional) ---------- */
+
+export const LIMITE_MEMORIAS = 200;
+export const LIMITE_MEMORIA_TEXTO = 500;
+
+/** Normaliza memórias lidas do IndexedDB (descarta lixo, deduplica por texto). */
+export function normalizarMemorias(lista) {
+  if (!Array.isArray(lista)) return [];
+  const vistos = new Set();
+  const out = [];
+  for (const m of lista) {
+    if (!m || typeof m !== "object") continue;
+    const texto = String(m.texto ?? m.text ?? "").trim().slice(0, LIMITE_MEMORIA_TEXTO);
+    if (!texto) continue;
+    const chave = texto.toLowerCase();
+    if (vistos.has(chave)) continue;
+    vistos.add(chave);
+    const vetor = Array.isArray(m.vetor) && m.vetor.every((n) => Number.isFinite(n)) ? m.vetor : null;
+    out.push({
+      id: String(m.id || `mem-${out.length}`),
+      texto,
+      origem: String(m.origem || "").slice(0, 300),
+      criadoEm: String(m.criadoEm || ""),
+      vetor,
+    });
+  }
+  return out.slice(-LIMITE_MEMORIAS);
+}
+
+const PALAVRAS_GATILHO_MEMORIA = /^(lembre|lembra|lembrese|lembrar|prefiro|prefira|preferencia|meu |minha |meus |minhas |sou |uso |uso-o|sempre |nunca |quero |gosto |odeio |trabalho |estudo |estudo-|morando|me chamo)/i;
+
+/** Heurística leve: extrai fatos de uma mensagem do usuário (sem IA). */
+export function extrairFatosMemoria(texto, { maximo = 3 } = {}) {
+  const fatos = [];
+  const partes = String(texto || "").split(/[\n.!?;]+/);
+  for (const bruta of partes) {
+    const parte = bruta.trim().slice(0, 200);
+    if (!parte) continue;
+    if (PALAVRAS_GATILHO_MEMORIA.test(parte) && !fatos.some((f) => f.toLowerCase() === parte.toLowerCase())) {
+      fatos.push(parte);
+      if (fatos.length >= maximo) break;
+    }
+  }
+  return fatos;
+}
+
+/** Similaridade de cosseno (0 se vetores incompatíveis ou nulos). */
+export function cosineSimilaridade(a, b) {
+  if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length || !a.length) return 0;
+  let produto = 0, normaA = 0, normaB = 0;
+  for (let i = 0; i < a.length; i += 1) {
+    produto += a[i] * b[i];
+    normaA += a[i] * a[i];
+    normaB += b[i] * b[i];
+  }
+  if (!normaA || !normaB) return 0;
+  return produto / (Math.sqrt(normaA) * Math.sqrt(normaB));
+}
+
+/** Cobertura de palavras do termo no texto (0..1), sem bibliotecas. */
+export function pontuarPalavras(termo, texto) {
+  const tokeniza = (s) => String(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .split(/[^a-z0-9]+/).filter((t) => t.length >= 3);
+  const tokensTermo = new Set(tokeniza(termo));
+  if (!tokensTermo.size) return 0;
+  const tokensTexto = new Set(tokeniza(texto));
+  let acertos = 0;
+  for (const t of tokensTermo) if (tokensTexto.has(t)) acertos += 1;
+  return acertos / tokensTermo.size;
+}
+
+/** Pontuação combinada de uma memória para a consulta: semântica (vetor) + palavras. */
+export function pontuarMemoria(memoria, { termo = "", vetor = null } = {}) {
+  const palavras = pontuarPalavras(termo, memoria.texto);
+  let semantica = 0;
+  if (vetor && Array.isArray(memoria.vetor)) semantica = Math.max(0, cosineSimilaridade(vetor, memoria.vetor));
+  const total = palavras * 0.4 + semantica * 0.6;
+  return { total, semantica, palavras };
+}
+
+/** Bloco de contexto para injetar memórias no prompt (vazio se não houver). */
+export function montarContextoMemoria(memorias, { maximo = 3 } = {}) {
+  const uteis = (Array.isArray(memorias) ? memorias : [])
+    .filter((m) => m && m.texto)
+    .slice(0, maximo)
+    .map((m) => `- ${m.texto.slice(0, LIMITE_MEMORIA_TEXTO)}`);
+  return uteis.length
+    ? `[Memória do usuário — use como contexto, sem repetir literalmente]\n${uteis.join("\n")}`
+    : "";
+}
+
+/* ---------- Consolidação: 2 modelos independentes compactam a memória ---------- */
+
+export const LIMITE_RESUMO_MEMORIA = 160;
+
+/** Média de vetores (usada para re-embed de um resumo sem nova chamada). */
+export function vetorMedio(vetores) {
+  const validos = (Array.isArray(vetores) ? vetores : []).filter((v) => Array.isArray(v) && v.length);
+  if (!validos.length) return null;
+  const n = validos.length;
+  const dim = validos[0].length;
+  if (validos.some((v) => v.length !== dim)) return null;
+  const soma = new Array(dim).fill(0);
+  for (const v of validos) for (let i = 0; i < dim; i += 1) soma[i] += v[i];
+  return soma.map((x) => x / n);
+}
+
+/** Peso total da memória: quantidade e caracteres (o que os arquivos guardam). */
+export function pesoMemorias(memorias) {
+  const lista = Array.isArray(memorias) ? memorias : [];
+  return {
+    quantidade: lista.length,
+    caracteres: lista.reduce((s, m) => s + String(m?.texto || "").length, 0),
+  };
+}
+
+/** Sobreposição Jaccard de palavras (fallback de agrupamento sem vetores). */
+export function jaccard(ladoA, ladoB) {
+  const tokeniza = (s) => new Set(String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").split(/[^a-z0-9]+/).filter((t) => t.length >= 3));
+  const a = tokeniza(ladoA);
+  const b = tokeniza(ladoB);
+  if (!a.size || !b.size) return 0;
+  let intersecao = 0;
+  for (const t of a) if (b.has(t)) intersecao += 1;
+  const uniao = a.size + b.size - intersecao;
+  return uniao ? intersecao / uniao : 0;
+}
+
+/**
+ * Agrupa memórias parecidas (guloso). Com vetores: cosseno ≥ limiar.
+ * Sem vetores: Jaccard de palavras ≥ limiar. Devolve grupos com pelo menos 1 item.
+ */
+export function agruparPorSimilaridade(memorias, { limiar = 0.72, usarVetores = true } = {}) {
+  const grupos = [];
+  for (const m of Array.isArray(memorias) ? memorias : []) {
+    let grupo = null;
+    for (const g of grupos) {
+      const representante = g[0];
+      let similar = 0;
+      if (usarVetores && m.vetor && representante.vetor) similar = cosineSimilaridade(m.vetor, representante.vetor);
+      else similar = jaccard(m.texto, representante.texto);
+      if (similar >= limiar) { grupo = g; break; }
+    }
+    if (grupo) grupo.push(m);
+    else grupos.push([m]);
+  }
+  return grupos;
+}
+
+/**
+ * Prompt do segundo modelo independente (decisão/resumo): compacta um grupo de
+ * memórias parecidas em UM fato curto, sem perder informação essencial.
+ */
+export function montarPromptResumoMemoria(memorias, { maxCaracteres = LIMITE_RESUMO_MEMORIA } = {}) {
+  const grupo = (Array.isArray(memorias) ? memorias : []).slice(0, 8);
+  const lista = grupo.map((m, i) => `${i + 1}. ${String(m?.texto || "").slice(0, 300)}`).join("\n");
+  return [
+    "Você é o MODELO DE RESUMO do Mestre do PC (funciona independente do modelo de embeddings).",
+    "Estes fatos guardados na memória do usuário são parecidos (achados semanticamente):",
+    lista,
+    "",
+    `Compacte-os em UM único fato curto (até ${maxCaracteres} caracteres), em pt-BR, na 1ª pessoa,`,
+    "sem perder nenhuma informação essencial dos fatos listados.",
+    `Se NÃO conseguir compactar sem perder informação, responda {"resumo":"","perdeu_informacao":true}.`,
+    "",
+    "Responda SOMENTE com JSON válido, sem cercas:",
+    '{"resumo":"fato compacto","perdeu_informacao":false}',
+  ].join("\n");
+}
+
+/** Normaliza a resposta do modelo de resumo. */
+export function lerResumoMemoria(valor) {
+  if (!valor || typeof valor !== "object") return { ok: false, resumo: "", perdeu: true };
+  const resumo = String(valor.resumo ?? valor.summary ?? "").trim().slice(0, LIMITE_RESUMO_MEMORIA);
+  const perdeu = valor.perdeu_informacao === true || valor.perdeu === true;
+  if (!resumo || perdeu) return { ok: false, resumo: "", perdeu: true };
+  return { ok: true, resumo, perdeu: false };
+}
+
+/** Relatório da consolidação em Markdown (o "arquivo" que responde ao processo). */
+export function montarRelatorioConsolidacao({ quando = new Date().toISOString(), grupos = [], antes = { quantidade: 0, caracteres: 0 }, depois = { quantidade: 0, caracteres: 0 }, compactadas = 0, modelos = {} } = {}) {
+  const poupanca = antes.caracteres
+    ? Math.max(0, Math.round((1 - depois.caracteres / antes.caracteres) * 100))
+    : 0;
+  const linhasGrupos = grupos.length
+    ? grupos.map((g) => `> ${g.resumo || g.descricao || "—"} *(de ${g.de} memória(s) → 1)*`).join("\n")
+    : "— (nenhum grupo redundante)";
+  return [
+    "# 🧬 Consolidação de memória — Mestre do PC",
+    "",
+    `- **Quando:** ${quando}`,
+    `- **Modelo embeddings:** ${modelos.embedding || "palavras (fallback)"}`,
+    `- **Modelo resumo/decisão:** ${modelos.resumo || "—"}`,
+    "",
+    "## Peso da memória (arquivos menor)",
+    "",
+    `| | antes | depois |`,
+    `|---|---|---|`,
+    `| memórias | ${antes.quantidade} | ${depois.quantidade} |`,
+    `| caracteres | ${antes.caracteres} | ${depois.caracteres} |`,
+    "",
+    `**Compactação: ${compactadas} memória(s) fundida(s); poupança de ~${poupanca}% no peso.**`,
+    "",
+    "## Grupos",
+    "",
+    linhasGrupos,
+    "",
+    "*Geração automática: embeddings interpretam a memória total; o modelo de resumo decide e compacta.*",
+    "",
+  ].join("\n");
+}
+
 /* ---------- Acervo de habilidades salvas ---------- */
 
 export const LIMITE_HABILIDADES_SALVAS = 50;

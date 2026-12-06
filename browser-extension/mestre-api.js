@@ -212,6 +212,91 @@ export async function searchWeb(query, maxResults = 5) {
   return data.results || [];
 }
 
+/* ---------- Habilidades no Mestre (acervo do agente local) ---------- */
+
+/**
+ * Salva habilidades geradas da página no acervo do Mestre (v10/data/skills),
+ * onde o agente local e o painel podem ler. Só conteúdo: nada executa.
+ */
+export async function saveSkillsMestre(habilidades, { tipo = "" } = {}) {
+  const settings = await getSettings();
+  if (!settings.extensionToken) throw new Error("Configure o token de extensão nas opções.");
+  const res = await fetchLocal(settings.launcherUrl + "/skills/salvar", {
+    method: "POST",
+    headers: headers(settings),
+    body: JSON.stringify({ habilidades, tipo: String(tipo || "").slice(0, 20) }),
+  }, 15000);
+  let data = {};
+  try { data = await res.json(); } catch { /* corpo vazio */ }
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+
+/** Lista o acervo de habilidades guardado no Mestre. */
+export async function listSkillsMestre() {
+  const settings = await getSettings();
+  if (!settings.extensionToken) throw new Error("Configure o token de extensão nas opções.");
+  const res = await fetchLocal(settings.launcherUrl + "/skills", { headers: headers(settings) }, 8000);
+  let data = {};
+  try { data = await res.json(); } catch { /* corpo vazio */ }
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+
+/**
+ * Persiste um fato consolidado como MEMÓRIA no arquivo do Mestre
+ * (v10/data, gestão de memórias: POST /memories/create).
+ */
+export async function salvarMemoriaMestre(conteudo) {
+  const settings = await getSettings();
+  if (!settings.extensionToken) throw new Error("Configure o token de extensão nas opções.");
+  const res = await fetchLocal(settings.launcherUrl + "/memories/create", {
+    method: "POST",
+    headers: headers(settings),
+    body: JSON.stringify({ content: String(conteudo || "").slice(0, 1000) }),
+  }, 12000);
+  let data = {};
+  try { data = await res.json(); } catch { /* corpo vazio */ }
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+
+/* ---------- Modelo de decisão e embeddings (memória) ---------- */
+
+/** Chamada curta ao modelo de decisão (JSON estrito). Vazio = usa o modelo de análise. */
+export async function decidirComIA(prompt, { model } = {}) {
+  const settings = await getSettings();
+  return chatWithAI([{ role: "user", content: prompt }], {
+    model: model || settings.decisionModel || settings.analysisModel,
+  });
+}
+
+/**
+ * Vetores de embedding (memória) pelo modelo local via launcher /api/embed.
+ * Padrão: nomic-embed-text (configurável nas opções). Devolve um vetor por
+ * texto, na mesma ordem; falha se o Ollama não responder.
+ */
+export async function embedTextos(textos, { model } = {}) {
+  const settings = await getSettings();
+  if (!settings.extensionToken) throw new Error("Configure o token de extensão nas opções.");
+  const lista = (Array.isArray(textos) ? textos : [textos])
+    .map((t) => String(t || "").slice(0, 4000))
+    .filter((t) => t.trim());
+  if (!lista.length) return [];
+  const res = await fetchLocal(settings.launcherUrl + "/api/embed", {
+    method: "POST",
+    headers: headers(settings),
+    body: JSON.stringify({ model: model || settings.embeddingModel || "nomic-embed-text", input: lista }),
+  }, 30000);
+  let data = {};
+  try { data = await res.json(); } catch { /* corpo vazio */ }
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  const vetores = Array.isArray(data.embeddings) ? data.embeddings
+    : Array.isArray(data.embedding) ? [data.embedding] : [];
+  if (vetores.length !== lista.length) throw new Error("Ollama não devolveu um vetor por texto (confira o modelo de embeddings).");
+  return vetores;
+}
+
 /* ---------- VirusTotal ---------- */
 
 const VT_BASE = "https://www.virustotal.com/api/v3";

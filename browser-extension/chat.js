@@ -15,7 +15,9 @@ import {
   blocosDeTexto, tituloDaConversa, montarPromptHabilidades,
   extrairJson, validarHabilidades, normalizarSalvas, mesclarHabilidades,
   perguntaDaHabilidade, lerArquivoHabilidades, conversaParaMarkdown, LIMITE_TEXTO,
+  extrairFatosMemoria, montarContextoMemoria,
 } from "./chat-core.js";
+import { buscarMemorias, salvarMemoria } from "./memory-db.js";
 
 const CHAVES = {
   historico: "chatMessages",
@@ -318,7 +320,20 @@ async function responder() {
   let acumulado = "";
   let interrompido = false;
   try {
-    const texto = await chatWithAIStream(historicoParaModelo(mensagens), {
+    // Memória local: injeta as lembranças mais relevantes na mensagem mais recente.
+    let historico = historicoParaModelo(mensagens);
+    try {
+      const consulta = mensagens.slice(-3).filter((m) => m.role === "user").map((m) => m.content).join(" ").slice(0, 400).trim();
+      if (consulta && historico.length) {
+        const achadas = await buscarMemorias(consulta, { k: 3 });
+        const bloco = montarContextoMemoria(achadas.map((m) => ({ texto: m.texto })));
+        if (bloco) {
+          const ultima = historico[historico.length - 1];
+          historico = [...historico.slice(0, -1), { ...ultima, content: bloco + "\n\n" + ultima.content }];
+        }
+      }
+    } catch { /* sem memória, segue o show */ }
+    const texto = await chatWithAIStream(historico, {
       ...opcoesDeEnvio(),
       signal: assinatura.signal,
       onDelta: (delta) => {
@@ -366,7 +381,29 @@ async function enviar() {
   status("");
   desenhar();
   await persistir();
+  capturarMemoriasDaMensagem(nova.content);
   await responder();
+}
+
+/** Guarda fatos ("lembre…", "prefiro…", "me chamo…") na memória local (IndexedDB). Nunca bloqueia o chat. */
+async function capturarMemoriasDaMensagem(texto) {
+  try {
+    const fatos = extrairFatosMemoria(texto);
+    if (!fatos.length) return;
+    let salvas = 0;
+    for (const fato of fatos) {
+      const r = await salvarMemoria({ texto: fato, origem: "chat" });
+      if (r.adicionada) salvas += 1;
+    }
+    if (salvas) {
+      status(`🧠 ${salvas} lembrança(s) anotada(s) na memória (Ferramentas → 🧠 para gerir).`, "ok");
+      // Gatilho automático: dois modelos independentes compactam a memória quando enche.
+      try {
+        const { talvezConsolidar } = await import("./memory-consolidar.js");
+        await talvezConsolidar();
+      } catch { /* consolidação nunca bloqueia o chat */ }
+    }
+  } catch { /* memória nunca bloqueia o chat */ }
 }
 
 /** Refaz a última resposta, mantendo a pergunta. */

@@ -72,6 +72,19 @@
     <label><input type="checkbox" id="allowPageAnalysis" aria-describedby="privacyNotice" /> Autorizar envio para IA</label>
     <p id="privacyNotice">Ao clicar em enviar ou analisar, título, URL e texto selecionado serão enviados ao Mestre do PC neste computador. O app encaminha os dados ao Ollama e, conforme sua configuração, pode usar serviços de IA em nuvem. Não envie senhas ou dados sigilosos. Desmarque para impedir novos envios.</p>
     <p>Token e configurações ficam neste perfil do navegador, sem sincronização. Armazenamento local não é um cofre criptografado. Para apagar o token, esvazie o campo e salve.</p>
+    <label><input type="checkbox" id="skillsAutoSave" /> ✨ Salvar habilidades automaticamente</label>
+    <p class="hint" style="margin-top:4px">Usado em Ferramentas → 🧙 Habilidades: com esta opção, as sugestões da IA entram direto no acervo da extensão e no Mestre (se o token estiver configurado), sem pedir permissão. Sem a opção, o modelo de decisão decide: as seguras o agente salva sozinho, as demais você aprova.</p>
+    <label><input type="checkbox" id="usarDecisaoAuto" /> 🤖 Usar modelo de decisão (salvas sozinho ou pede permissão)</label>
+    <div class="form-group" style="margin-top:8px">
+      <label for="decisionModel">Modelo de decisão (Ollama)</label>
+      <input type="text" id="decisionModel" placeholder="vazio = usa o modelo de análise acima (sugestão: qwen2.5:3b-instruct ou llama3.2:1b)" style="max-width:420px" />
+    </div>
+    <div class="form-group">
+      <label for="embeddingModel">Modelo de embeddings (memória local)</label>
+      <input type="text" id="embeddingModel" placeholder="nomic-embed-text" style="max-width:420px" />
+      <div class="hint">Usado em Ferramentas → 🧠 Memória (IndexedDB). Sem embedding, a busca volta para palavras. Instale com <code>ollama pull nomic-embed-text</code>.</div>
+      <label style="margin-top:6px"><input type="checkbox" id="memoriaAutoConsolidar" /> 🧬 Consolidação automática da memória (a cada ~12 fatos, 2 modelos independentes compactam e geram arquivo)</label>
+    </div>
   </div>
   <hr style="border-color:#30363d; margin:28px 0" />
   <h2 style="font-size:16px; margin:0 0 4px">🤖 APIs de IA (LLMs)</h2>

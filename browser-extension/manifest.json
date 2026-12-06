@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Mestre do PC - Integração",
-  "version": "1.6.5",
+  "version": "1.7.0",
   "description": "Integra o navegador ao Mestre do PC: abas, extrair dados, JSON, design, modo dev e administração do PC.",
   "permissions": [
     "storage",

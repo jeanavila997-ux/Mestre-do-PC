@@ -63,6 +63,8 @@
     <button role="tab" data-view="extrair">📋 Extrair</button>
     <button role="tab" data-view="markdown">📝 Markdown</button>
     <button role="tab" data-view="json">🧾 JSON</button>
+    <button role="tab" data-view="habilidades">🧙 Habilidades</button>
+    <button role="tab" data-view="memoria">🧠 Memória</button>
     <button role="tab" data-view="design">🎨 Design</button>
     <button role="tab" data-view="dev">🧪 Modo dev</button>
     <button role="tab" data-view="apps">🗒️ Nota</button>
@@ -141,6 +143,60 @@
         <button id="btnJsonAI" disabled>🧠 Enviar resumo para a IA do Mestre</button>
       </div>
       <pre id="jsonOut" tabindex="0"></pre>
+    </section>
+
+    <section id="view-habilidades" role="tabpanel" hidden>
+      <h2>🧙 Gerar habilidades da página</h2>
+      <p class="hint">Lê o contexto da página — JSON puro (se for JSON) ou Markdown — e pede à IA habilidades reutilizáveis para este site.
+        Com “Salvar habilidades automaticamente” nas opções, o Mestre salva direto no acervo; senão, você escolhe o que salvar.</p>
+      <div class="row">
+        <button id="btnSkillCtx" class="primary">📖 Ler contexto da página</button>
+        <button id="btnSkillGen" disabled>✨ Gerar habilidades</button>
+      </div>
+      <p id="skillCtxInfo" class="hint"></p>
+      <div class="row">
+        <button id="btnSkillSave" disabled>💾 Salvar selecionadas</button>
+        <button id="btnSkillSelAll" hidden>Marcar todas</button>
+        <button id="btnSkillMd" disabled>⬇ Baixar SKILL.md</button>
+        <button id="btnSkillCopy" disabled>📋 Copiar JSON</button>
+      </div>
+      <p id="skillSaveHint" class="hint"></p>
+      <div id="skillSugestoes"></div>
+      <h3>🗂️ Acervo salvo</h3>
+      <div class="row">
+        <button id="btnSkillList">Atualizar acervo</button>
+        <button id="btnSkillSync">☁️ Sincronizar com o Mestre</button>
+      </div>
+      <div id="skillAcervo"></div>
+      <pre id="skillOut" tabindex="0"></pre>
+    </section>
+
+    <section id="view-memoria" role="tabpanel" hidden>
+      <h2>🧠 Memória local (IndexedDB + embeddings)</h2>
+      <p class="hint">Memórias guardadas só neste navegador. A busca usa o modelo de embeddings do Ollama (via Mestre) e cai para palavras se ele estiver offline. O chat injeta as memórias relevantes nas respostas.
+        A consolidação roda 2 modelos independentes por conta própria: embeddings interpretam a memória total e agrupam; o modelo de resumo/decisão compacta cada grupo — o relatório vira arquivo (.md) e o fato compacto é persistido no Mestre, reduzindo o peso.</p>
+      <div class="row">
+        <input id="memTexto" type="text" placeholder="Ex.: prefiro respostas curtas; me chamo Ana" style="flex:1" />
+        <button id="btnMemAdd" class="primary">➕ Salvar</button>
+      </div>
+      <div class="row">
+        <input id="memBusca" type="search" placeholder="Buscar memórias… (Enter)" style="flex:1" />
+        <select id="memK" aria-label="Quantidade">
+          <option value="3">3</option><option value="5" selected>5</option><option value="10">10</option>
+        </select>
+        <button id="btnMemBusca" class="primary">🔍 Buscar</button>
+      </div>
+      <div class="row">
+        <button id="btnMemCapturar">🪄 Capturar fatos do contexto da página</button>
+        <button id="btnMemConsolidar" class="primary">🧬 Consolidar (2 modelos)</button>
+        <button id="btnMemLimpar" class="danger">🧹 Limpar memória</button>
+      </div>
+      <p id="memInfo" class="hint"></p>
+      <div class="row">
+        <button id="btnMemRelBaixar" disabled>⬇ Baixar relatório de consolidação</button>
+      </div>
+      <pre id="memRelatorio" hidden tabindex="0"></pre>
+      <div id="memLista"></div>
     </section>
 
     <section id="view-design" role="tabpanel" hidden>

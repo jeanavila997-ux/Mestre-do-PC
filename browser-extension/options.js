@@ -18,6 +18,11 @@ async function load() {
   document.getElementById("extensionToken").value = settings.extensionToken;
   document.getElementById("analysisModel").value = settings.analysisModel || DEFAULTS.analysisModel;
   document.getElementById("allowPageAnalysis").checked = settings.allowPageAnalysis === true;
+  document.getElementById("skillsAutoSave").checked = settings.skillsAutoSave === true;
+  document.getElementById("usarDecisaoAuto").checked = settings.usarDecisaoAuto !== false;
+  document.getElementById("decisionModel").value = settings.decisionModel || "";
+  document.getElementById("embeddingModel").value = settings.embeddingModel || DEFAULTS.embeddingModel;
+  document.getElementById("memoriaAutoConsolidar").checked = settings.memoriaAutoConsolidar !== false;
   document.getElementById("virustotalApiKey").value = settings.virustotalApiKey || "";
 }
 
@@ -27,6 +32,11 @@ async function save() {
     extensionToken: document.getElementById("extensionToken").value.trim(),
     analysisModel: document.getElementById("analysisModel").value.trim().replace(/\s+/g, "") || DEFAULTS.analysisModel,
     allowPageAnalysis: document.getElementById("allowPageAnalysis").checked,
+    skillsAutoSave: document.getElementById("skillsAutoSave").checked,
+    usarDecisaoAuto: document.getElementById("usarDecisaoAuto").checked,
+    decisionModel: document.getElementById("decisionModel").value.trim(),
+    embeddingModel: document.getElementById("embeddingModel").value.trim() || DEFAULTS.embeddingModel,
+    memoriaAutoConsolidar: document.getElementById("memoriaAutoConsolidar").checked,
     virustotalApiKey: document.getElementById("virustotalApiKey").value.trim(),
   };
   const origins = [settings.launcherUrl + "/*"];

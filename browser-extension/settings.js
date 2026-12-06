@@ -2,6 +2,11 @@ export const DEFAULTS = {
   launcherUrl: "http://127.0.0.1:7777",
   extensionToken: "",
   allowPageAnalysis: false,
+  skillsAutoSave: false,
+  usarDecisaoAuto: true,
+  decisionModel: "",
+  embeddingModel: "nomic-embed-text",
+  memoriaAutoConsolidar: true,
   analysisModel: "qwen2.5-coder:3b-instruct",
   virustotalApiKey: "",
 };

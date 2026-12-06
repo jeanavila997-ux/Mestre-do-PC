@@ -1,11 +1,11 @@
 {
   "name": "mestre-do-pc-extension",
-  "version": "1.6.5",
+  "version": "1.7.0",
   "private": true,
   "type": "module",
   "description": "Extensão do navegador para integração com o Mestre do PC V10.",
   "scripts": {
-    "test": "node --test build.test.js settings.test.js tools-core.test.js llm-providers.test.js chat-core.test.js chat-page.test.js",
+    "test": "node --test build.test.js settings.test.js tools-core.test.js llm-providers.test.js chat-core.test.js chat-page.test.js skills.test.js memoria.test.js consolidar.test.js",
     "test:e2e": "node --test e2e.test.js",
     "build:chrome": "node build.js chrome",
     "build:firefox": "node build.js firefox"

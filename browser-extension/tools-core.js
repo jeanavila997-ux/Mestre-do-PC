@@ -2,6 +2,7 @@
  * Funções puras das Ferramentas da extensão (sem chrome.*), testáveis no Node.
  * Usadas por tools.js, popup.js e background.js.
  */
+import { habilidadeSalvavel } from "./chat-core.js";
 
 export const EXTRACT_TYPES = [
   { id: "tabelas", label: "Tabelas" },
@@ -102,6 +103,53 @@ export function tryParseJson(text) {
 
 export function formatJson(value, indent = 2) {
   return JSON.stringify(value, null, indent);
+}
+
+/**
+ * Roteia o contexto da página para gerar habilidades: usa o JSON puro quando
+ * a página é JSON; caso contrário, o documento Markdown informado. Pura e testável.
+ */
+export function escolherContextoHabilidade(raw = {}, { markdownDoc = "" } = {}) {
+  const texto = String(raw.text || "");
+  const pareceJson = /json/i.test(raw.contentType || "") || /^\s*[[{]/.test(texto);
+  const parsed = pareceJson && texto ? tryParseJson(texto) : null;
+  if (parsed?.ok) {
+    return { ok: true, formato: "json", contexto: formatJson(parsed.value), motivo: "a página é um JSON válido" };
+  }
+  const doc = String(markdownDoc || "").trim();
+  if (doc) {
+    return { ok: true, formato: "markdown", contexto: doc, motivo: "conteúdo convertido em Markdown" };
+  }
+  if (parsed) {
+    return { ok: false, formato: "", contexto: "", motivo: `a página parece JSON, mas é inválido (${parsed.error})` };
+  }
+  return { ok: false, formato: "", contexto: "", motivo: "não consegui extrair conteúdo desta página" };
+}
+
+/** SKILL.md de uma habilidade (para baixar/backup local, formato de agente). */
+export function habilidadeMarkdown(habilidade, { url = "", criadoEm = "" } = {}) {
+  const h = habilidadeSalvavel(habilidade) || {};
+  return [
+    "---",
+    `name: ${h.nome || "sem nome"}`,
+    `description: ${String(h.descricao || "").replace(/\n/g, " ")}`,
+    `source: ${h.origem || url || ""}`,
+    `created: ${criadoEm || new Date().toISOString()}`,
+    "---",
+    "",
+    `# ${h.nome || "Habilidade"}`,
+    "",
+    String(h.descricao || ""),
+    "",
+    "## Entrada necessária",
+    "",
+    String(h.entrada || "—"),
+    "",
+    "## Passos",
+    "",
+    String(h.exemplo || "—"),
+    "",
+  ].join("\n");
 }
 
 /** Linhas (1-based) do JSON formatado que contêm o termo (sem diferenciar maiúsculas). */
@@ -312,7 +360,7 @@ export function safeFileName(base, ext) {
   return `${clean}.${ext}`;
 }
 
-export const TOOL_VIEWS = ["pesquisa", "extrair", "markdown", "json", "design", "dev", "apps", "seguranca", "admin"];
+export const TOOL_VIEWS = ["pesquisa", "extrair", "markdown", "json", "habilidades", "memoria", "design", "dev", "apps", "seguranca", "admin"];
 
 /* ---------- Administração (operações do launcher) ---------- */
 

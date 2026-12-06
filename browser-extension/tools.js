@@ -8,6 +8,7 @@ import {
   findAdminOp, formatJson, formatNoteText, isAnalyzableUrl, markdownFileName, normalizeDesign,
   rowsForType, rowsToObjects, safeFileName, searchEngineUrl, searchLines,
   summarizeCookies, summarizeStorageEntries, summaryPrompt, toCsv, tryParseJson, TOOL_VIEWS,
+  escolherContextoHabilidade, habilidadeMarkdown,
 } from "./tools-core.js";
 import {
   clearFindHighlights, clearSiteData, collectDevInfo, extractPageRaw, findInPage, installDevHook,
@@ -16,13 +17,28 @@ import {
 import {
   autoDesignOriginsFor, applyDesignToTab, getDesignFor, hasAutoDesignPermission, saveDesignFor,
 } from "./tools-actions.js";
-import { askMestreAI, runOperation, searchWeb, virusTotalUrl, waitForJob } from "./mestre-api.js";
+import { askMestreAI, chatWithAIStream, decidirComIA, embedTextos, listSkillsMestre, runOperation, saveSkillsMestre, searchWeb, virusTotalUrl, waitForJob } from "./mestre-api.js";
+import {
+  CHAVE_HABILIDADES,
+  deveSalvarAutomatico,
+  extrairFatosMemoria,
+  extrairJson,
+  lerDecisoes,
+  mesclarHabilidades,
+  montarPromptContextoHabilidade,
+  montarPromptDecisao,
+  normalizarSalvas,
+  validarHabilidades,
+} from "./chat-core.js";
+import { apagarMemoria, buscarMemorias, limparMemorias, listarMemorias, salvarMemoria } from "./memory-db.js";
+import { consolidarMemoria } from "./memory-consolidar.js";
 import { getSettings } from "./settings.js";
 import { requestHostPermission } from "./llm-providers.js";
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 const state = { tab: null, raw: null, extracted: null, jsonText: "", jsonSummary: null, adminOp: null, markdown: "", markdownDoc: null };
+const habilidadesState = { contexto: null, sugestoes: [], acervo: [], salvando: false };
 
 function show(msg, type = "success") {
   const el = $("msg");
@@ -385,6 +401,8 @@ function wire() {
   wirePesquisa();
   wireMarkdown();
   wireSeguranca();
+  wireHabilidades();
+  wireMemoria();
 }
 
 /* ---------- Pesquisa no navegador ---------- */
@@ -496,6 +514,341 @@ async function doMarkdown() {
   $("markdownInfo").textContent = `${r.markdown.length} caracteres de conteúdo${r.truncated ? " (truncado)" : ""} — ${doc.length} no documento final.`;
   for (const id of ["btnMarkdownCopy", "btnMarkdownSave", "btnMarkdownAI"]) $(id).disabled = false;
   show("Markdown gerado.");
+}
+
+/* ---------- Habilidades da página (JSON ou Markdown) ---------- */
+
+function renderSugestoes(sugestoes, decisoes) {
+  const box = $("skillSugestoes");
+  box.replaceChildren();
+  sugestoes.forEach((h, i) => {
+    const card = el("label", { class: "card" });
+    const check = el("input", { type: "checkbox" });
+    check.checked = true;
+    check.dataset.indice = String(i);
+    card.append(el("div", {}, [check, el("b", { text: ` ${h.nome || "(sem nome)"}` })]));
+    if (h.descricao) card.append(el("p", { text: h.descricao, style: "margin:4px 0 0" }));
+    if (h.exemplo) card.append(el("p", { class: "hint", text: "Passos: " + h.exemplo, style: "margin:4px 0 0" }));
+    if (decisoes?.[i]?.motivo) {
+      const d = decisoes[i];
+      card.append(el("p", { class: "hint", text: `🤖 ${d.decisao === "salvar" ? "salvar sozinho" : "pede permissão"} (confiança ${Number(d.confianca).toFixed(2)}): ${d.motivo}`, style: "margin:4px 0 0" }));
+    }
+    box.append(card);
+  });
+}
+
+/** habilidades marcadas nos cards de sugestão. */
+function escolhidasDoPainel() {
+  const escolhidas = [];
+  document.querySelectorAll("#skillSugestoes input[type=checkbox]").forEach((c) => {
+    if (c.checked) escolhidas.push(habilidadesState.sugestoes[Number(c.dataset.indice)]);
+  });
+  return escolhidas.filter(Boolean);
+}
+
+function renderAcervo() {
+  const box = $("skillAcervo");
+  box.replaceChildren();
+  if (!habilidadesState.acervo.length) {
+    box.append(el("p", { class: "hint", text: "Nenhuma habilidade salva ainda. Gere com ✨ ou importe no chat (🗂️ Habilidades)." }));
+    return;
+  }
+  box.append(el("p", { class: "hint", text: `${habilidadesState.acervo.length} habilidade(s) no acervo da extensão — usadas pelo chat em 🗂️ Habilidades (mesmo acervo).` }));
+  for (const h of habilidadesState.acervo.slice(-6).reverse()) {
+    const card = el("div", { class: "card" });
+    const excluir = el("button", { text: "🗑️", title: "Remover do acervo da extensão", style: "float:right;padding:2px 6px" });
+    excluir.addEventListener("click", async () => {
+      habilidadesState.acervo = habilidadesState.acervo.filter((x) => x.id !== h.id);
+      await chrome.storage.local.set({ [CHAVE_HABILIDADES]: habilidadesState.acervo });
+      renderAcervo();
+      show("Removida do acervo da extensão. Use ☁️ Sincronizar para ver o que o Mestre guarda.");
+    });
+    card.append(el("div", {}, [excluir, el("b", { text: h.nome || "(sem nome)" })]));
+    if (h.descricao) card.append(el("p", { class: "hint", text: h.descricao, style: "margin:4px 0 0" }));
+    box.append(card);
+  }
+}
+
+async function carregarAcervo() {
+  const salvo = (await chrome.storage.local.get(CHAVE_HABILIDADES))[CHAVE_HABILIDADES];
+  habilidadesState.acervo = normalizarSalvas(salvo);
+  return habilidadesState.acervo;
+}
+
+/** Entra no acervo local (chatSkills) e no Mestre (v10/data/skills). */
+async function salvarHabilidades(sugestoes, { origem = "" } = {}) {
+  if (!Array.isArray(sugestoes) || !sugestoes.length || habilidadesState.salvando) return;
+  habilidadesState.salvando = true;
+  try {
+    const atuais = new Set(habilidadesState.acervo.map((h) => (h.nome || "").toLowerCase()));
+    const acervo = mesclarHabilidades(habilidadesState.acervo, sugestoes, { origem });
+    const adicionadas = acervo.habilidades.filter((h) => !atuais.has((h.nome || "").toLowerCase()));
+    habilidadesState.acervo = acervo.habilidades;
+    await chrome.storage.local.set({ [CHAVE_HABILIDADES]: habilidadesState.acervo });
+    let onde = "extensão";
+    if (adicionadas.length) {
+      try {
+        await saveSkillsMestre(adicionadas, { tipo: habilidadesState.contexto?.formato || "" });
+        onde = "extensão + Mestre (agente local)";
+      } catch (e) {
+        onde = `extensão (Mestre indisponível: ${String(e.message).slice(0, 80)})`;
+      }
+    }
+    renderAcervo();
+    $("btnSkillSave").disabled = true;
+    $("skillSaveHint").textContent = `Salva(s) em ${onde}: ${adicionadas.length} nova(s).`;
+  } finally {
+    habilidadesState.salvando = false;
+  }
+}
+
+/** Lê o contexto da página: JSON puro se for JSON, senão Markdown. */
+async function lerContextoHabilidade() {
+  const raw = await getRaw(true);
+  let escolha = escolherContextoHabilidade(raw, {});
+  if (!escolha.ok) {
+    const r = state.markdownDoc || await inject(pageToMarkdown);
+    if (r?.markdown) {
+      state.markdownDoc = r;
+      if (!state.markdown) state.markdown = buildMarkdownDocument({ title: r.title, url: r.url, body: r.markdown, generatedAt: r.generatedAt });
+      escolha = escolherContextoHabilidade(raw, { markdownDoc: state.markdown });
+    }
+  }
+  habilidadesState.contexto = escolha.ok ? escolha : null;
+  $("btnSkillGen").disabled = !escolha.ok;
+  $("skillCtxInfo").textContent = escolha.ok
+    ? `Contexto pronto: ${escolha.formato === "json" ? "🧾 JSON" : "📝 Markdown"} — ${escolha.contexto.length} caracteres (${escolha.motivo}).`
+    : `Não consegui: ${escolha.motivo}.`;
+  show(escolha.ok ? "Contexto lido. Clique em ✨ Gerar habilidades." : escolha.motivo, escolha.ok ? "success" : "error");
+  return escolha;
+}
+
+/** Gera habilidades com a IA e decide salvar (automático) ou pedir permissão. */
+async function gerarHabilidades() {
+  const escolha = habilidadesState.contexto || await lerContextoHabilidade();
+  if (!escolha.ok) throw new Error(escolha.motivo);
+  const settings = await getSettings();
+  if (settings.allowPageAnalysis !== true) {
+    throw new Error("Nas opções, autorize “Enviar para IA” para mandar o contexto da página ao Ollama.");
+  }
+  $("btnSkillGen").disabled = true;
+  const saida = $("skillOut");
+  saida.hidden = false;
+  saida.textContent = "Gerando habilidades…";
+  try {
+    const prompt = montarPromptContextoHabilidade({
+      titulo: state.raw?.title,
+      url: state.raw?.url,
+      formato: escolha.formato,
+      contexto: escolha.contexto,
+    });
+    let texto = "";
+    await chatWithAIStream([{ role: "user", content: prompt }], {
+      model: settings.analysisModel,
+      onDelta: (d) => { texto += d; saida.textContent = texto; },
+    });
+    saida.textContent = texto;
+    const leitura = extrairJson(texto);
+    const sugestoes = leitura.ok ? validarHabilidades(leitura.valor) : [];
+    habilidadesState.sugestoes = sugestoes;
+    $("btnSkillCopy").disabled = !sugestoes.length;
+    $("btnSkillMd").disabled = !sugestoes.length;
+    if (!sugestoes.length) {
+      renderSugestoes([]);
+      $("btnSkillSave").disabled = true;
+      $("btnSkillSelAll").hidden = true;
+      show("A IA não devolveu JSON de habilidades; a resposta crua está no bloco abaixo.", "error");
+      return;
+    }
+    renderSugestoes(sugestoes);
+    const acervo = await carregarAcervo();
+    const novas = sugestoes.filter((h) => !acervo.some((x) => (x.nome || "").toLowerCase() === (h.nome || "").toLowerCase()));
+    if (settings.skillsAutoSave === true) {
+      // Modo automático: o agente mestre já salva, sem pedir permissão.
+      $("btnSkillSave").disabled = true;
+      $("btnSkillSelAll").hidden = true;
+      await salvarHabilidades(sugestoes, { origem: state.raw?.url || "" });
+      show(`✨ ${sugestoes.length} habilidade(s) gerada(s) e salva(s) automaticamente.`);
+    } else if (settings.usarDecisaoAuto !== false) {
+      // Modelo de decisão decide: seguras/úteis → salva sozinho; o resto pede permissão.
+      let decisoes = null;
+      try {
+        const resposta = await decidirComIA(montarPromptDecisao(sugestoes, { titulo: state.raw?.title, url: state.raw?.url }));
+        const leituraDecisao = extrairJson(resposta);
+        decisoes = lerDecisoes(leituraDecisao.ok ? leituraDecisao.valor : [], sugestoes.length);
+      } catch { decisoes = null; } // falha fechada: tudo vai para revisão
+      const auto = decisoes ? sugestoes.filter((h, i) => deveSalvarAutomatico(decisoes[i])) : [];
+      if (auto.length) await salvarHabilidades(auto, { origem: state.raw?.url || "" });
+      const restantes = sugestoes.filter((h) => !auto.includes(h));
+      const decid = decisoes ? restantes.map((h) => decisoes[sugestoes.indexOf(h)]) : null;
+      habilidadesState.sugestoes = restantes;
+      renderSugestoes(restantes, decid);
+      $("btnSkillSave").disabled = false;
+      $("btnSkillSelAll").hidden = restantes.length < 2;
+      const parteAuto = auto.length ? `🤖 Modelo de decisão salvou ${auto.length} sem perguntar. ` : "";
+      $("skillSaveHint").textContent = parteAuto + (restantes.length
+        ? `Revise as ${restantes.length} restante(s) e clique em 💾 Salvar selecionadas.`
+        : "Nada ficou pendente de permissão.");
+    } else {
+      // Decisão por modelo desligada: tudo passa por aprovação manual.
+      $("btnSkillSave").disabled = false;
+      $("btnSkillSelAll").hidden = sugestoes.length < 2;
+      $("skillSaveHint").textContent = `Sugestões: ${novas.length} nova(s) de ${sugestoes.length}. Marque as que quer salvar e clique em 💾 Salvar selecionadas.`;
+    }
+  } catch (e) {
+    show("Falha ao gerar: " + e.message, "error");
+  } finally {
+    $("btnSkillGen").disabled = false;
+  }
+}
+
+function wireHabilidades() {
+  on("btnSkillCtx", lerContextoHabilidade);
+  on("btnSkillGen", gerarHabilidades);
+  on("btnSkillSave", async () => {
+    const escolhidas = escolhidasDoPainel();
+    if (!escolhidas.length) throw new Error("Marque pelo menos uma habilidade para salvar.");
+    await salvarHabilidades(escolhidas, { origem: state.raw?.url || "" });
+    show(`${escolhidas.length} habilidade(s) salvas conforme sua escolha.`);
+  });
+  on("btnSkillSelAll", () => {
+    for (const c of document.querySelectorAll("#skillSugestoes input[type=checkbox]")) c.checked = true;
+  });
+  on("btnSkillList", async () => {
+    await carregarAcervo();
+    renderAcervo();
+  });
+  on("btnSkillSync", async () => {
+    const r = await listSkillsMestre();
+    const nomes = (r.habilidades || []).slice(-3).map((h) => h.nome).join("; ");
+    show((r.total || 0) + " habilidade(s) no Mestre" + (nomes ? " (últimas: " + nomes + ")" : ""));
+  });
+  on("btnSkillCopy", async () => {
+    await copy(formatJson({ url: state.raw?.url, formato: habilidadesState.contexto?.formato, habilidades: habilidadesState.sugestoes }));
+    show("JSON das sugestões copiado.");
+  });
+  on("btnSkillMd", () => {
+    const lista = escolhidasDoPainel().length ? escolhidasDoPainel() : habilidadesState.sugestoes;
+    const md = lista.map((h) => habilidadeMarkdown(h, { url: state.raw?.url || "" })).join("\n\n---\n\n");
+    download(safeFileName(`habilidades-${state.raw?.host || "pagina"}`, "md"), md, "text/markdown;charset=utf-8");
+  });
+  carregarAcervo().then(renderAcervo).catch(() => {});
+}
+
+/* ---------- Memória local (IndexedDB + embeddings) ---------- */
+
+/** Vetor da consulta; null se embeddings não estiverem disponíveis (cai para palavras). */
+async function vetorDaConsulta(termo) {
+  try {
+    const [vetor] = await embedTextos([termo]);
+    return Array.isArray(vetor) ? vetor : null;
+  } catch {
+    return null;
+  }
+}
+
+function renderMemorias(memorias, info) {
+  if (info !== undefined) $("memInfo").textContent = info;
+  const box = $("memLista");
+  box.replaceChildren();
+  if (!memorias.length) {
+    box.append(el("p", { class: "hint", text: "Nenhuma memória ainda. Adicione uma acima ou capture fatos do contexto da página." }));
+    return;
+  }
+  for (const m of [...memorias].reverse()) {
+    const card = el("div", { class: "card" });
+    const excluir = el("button", { text: "🗑️", title: "Apagar memória", style: "float:right;padding:2px 6px" });
+    excluir.addEventListener("click", async () => {
+      await apagarMemoria(m.id);
+      await renderMemoriaTudo();
+      show("Memória apagada.");
+    });
+    const pontos = m.pontuacao > 0 ? ` · relevância ${Number(m.pontuacao).toFixed(2)}` : "";
+    const meta = [
+      m.criadoEm ? new Date(m.criadoEm).toLocaleString("pt-BR") : "—",
+      m.origem ? String(m.origem).slice(0, 80) : "",
+      m.vetor ? "🧲 com embedding" : "sem embedding",
+      pontos,
+    ].filter(Boolean).join(" · ");
+    card.append(el("div", {}, [excluir, el("b", { text: m.texto })]));
+    card.append(el("p", { class: "hint", text: meta, style: "margin:4px 0 0" }));
+    box.append(card);
+  }
+}
+
+async function renderMemoriaTudo() {
+  const todas = await listarMemorias();
+  renderMemorias(todas, `${todas.length} memória(s) · limite 200.` +
+    (todas.length && todas.every((m) => !m.vetor) ? " Nenhuma com embedding — instale o modelo nas opções (`ollama pull nomic-embed-text`)." : ""));
+  return todas;
+}
+
+function wireMemoria() {
+  on("btnMemAdd", async () => {
+    const texto = $("memTexto").value.trim();
+    if (!texto) throw new Error("Escreva a memória antes de salvar.");
+    const vetor = await vetorDaConsulta(texto);
+    const r = await salvarMemoria({ texto, origem: "manual", vetor: vetor || undefined });
+    $("memTexto").value = "";
+    await renderMemoriaTudo();
+    show(r.adicionada ? (vetor ? "Memória salva com embedding." : "Memória salva (sem embedding: Ollama offline ou modelo ausente).") : "Essa memória já existe no acervo.");
+  });
+  const buscar = async () => {
+    const termo = $("memBusca").value.trim();
+    const vetor = termo ? await vetorDaConsulta(termo) : null;
+    const achadas = await buscarMemorias(termo, { vetor, k: Number($("memK").value) || 5 });
+    const modo = vetor ? "🧲 semântica + palavras" : "palavras (sem embeddings)";
+    renderMemorias(achadas, `${achadas.length} resultado(s) — busca por ${modo}.`);
+  };
+  on("btnMemBusca", buscar);
+  $("memBusca").addEventListener("keydown", (e) => { if (e.key === "Enter") buscar().catch((er) => show(er.message, "error")); });
+  on("btnMemCapturar", async () => {
+    const raw = await getRaw(true);
+    const fatos = extrairFatosMemoria(raw.text || "");
+    if (!fatos.length) {
+      show("Nenhum fato típico no contexto (frases começando com “lembre”, “prefiro”, “minha”…).", "error");
+      return;
+    }
+    let salvas = 0, repetidas = 0;
+    for (const fato of fatos) {
+      const vetor = await vetorDaConsulta(fato);
+      const r = await salvarMemoria({ texto: fato, origem: state.raw?.url || "contexto", vetor: vetor || undefined });
+      if (r.adicionada) salvas += 1; else repetidas += 1;
+    }
+    await renderMemoriaTudo();
+    show(`${salvas} memória(s) capturada(s), ${repetidas} já existente(s).`);
+  });
+  on("btnMemConsolidar", async () => {
+    $("btnMemConsolidar").disabled = true;
+    $("memInfo").textContent = "🧬 Rodando 2 modelos independentes: embeddings interpretam a memória total → resumo/decisão compacta…";
+    try {
+      const r = await consolidarMemoria();
+      $("memRelatorio").hidden = false;
+      $("memRelatorio").textContent = r.relatorioMd;
+      $("btnMemRelBaixar").dataset.rel = r.relatorioMd;
+      $("btnMemRelBaixar").disabled = false;
+      show(`Consolidação concluída: ${r.compactadas} memória(s) compactada(s); peso ${r.antes.caracteres} → ${r.depois.caracteres} car.`);
+      await renderMemoriaTudo();
+    } catch (e) {
+      $("memInfo").textContent = "";
+      show("Falha na consolidação: " + e.message, "error");
+    } finally {
+      $("btnMemConsolidar").disabled = false;
+    }
+  });
+  on("btnMemRelBaixar", () => {
+    const rel = $("btnMemRelBaixar").dataset.rel;
+    if (rel) download(`mestre-memoria-${new Date().toISOString().slice(0, 10)}.md`, rel, "text/markdown;charset=utf-8");
+  });
+  on("btnMemLimpar", async () => {
+    const total = (await listarMemorias()).length;
+    if (!total) throw new Error("A memória já está vazia.");
+    if (!window.confirm(`Apagar as ${total} memória(s) deste navegador?`)) return;
+    await limparMemorias();
+    await renderMemoriaTudo();
+    show("Memória limpa.");
+  });
+  renderMemoriaTudo().catch(() => {});
 }
 
 /* ---------- Segurança: VirusTotal ---------- */
