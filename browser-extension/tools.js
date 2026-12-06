@@ -10,6 +10,9 @@ import {
   summarizeCookies, summarizeStorageEntries, summaryPrompt, toCsv, tryParseJson, TOOL_VIEWS,
   escolherContextoHabilidade, habilidadeMarkdown,
 } from "./tools-core.js";
+import { buscarCapability, capacidades } from "./capabilities.js";
+import { ed25519Disponivel, iniciarChaves } from "./bridge-crypto.js";
+import { executarCapability } from "./agente-gateway.js";
 import {
   clearFindHighlights, clearSiteData, collectDevInfo, extractPageRaw, findInPage, installDevHook,
   pageToMarkdown, readNoteContext,
@@ -403,6 +406,88 @@ function wire() {
   wireSeguranca();
   wireHabilidades();
   wireMemoria();
+  wireAgente();
+}
+
+/* ---------- 🎛️ Agente — capabilities (browser-agent.local) ---------- */
+
+let chavesProntas = null;
+
+async function preencherCatalogoAgente() {
+  const lista = capacidades();
+  const select = $("agCap");
+  select.replaceChildren();
+  for (const c of lista) {
+    const risco = c.riskLevel === "low" ? "🟢" : c.riskLevel === "medium" ? "🟡" : "🔴";
+    select.append(el("option", { value: c.id, text: `${risco} ${c.id} · ${c.categoria}` }));
+  }
+  atualizarEstadoAgente();
+}
+
+async function selecionarCapabilityAgente() {
+  const c = buscarCapability($("agCap").value) || null;
+  const info = $("agInfo");
+  if (!c) { info.hidden = true; $("btnAgExec").disabled = true; return; }
+  const props = c.inputSchema?.properties || {};
+  const exemplo = {};
+  for (const [k, spec] of Object.entries(props)) {
+    if (Array.isArray(spec.enum)) exemplo[k] = spec.enum[0];
+    else if (spec.type === "integer") exemplo[k] = spec.minimum ?? 1;
+    else exemplo[k] = "(preencher)";
+  }
+  info.hidden = false;
+  info.textContent = JSON.stringify({ id: c.id, riskLevel: c.riskLevel, requiredApproval: c.requiredApproval, exemplo_args: exemplo, description: c.description }, null, 2);
+  if (!Object.keys(exemplo).length) $("agArgs").value = "{}";
+  else $("agArgs").value = formatJson(exemplo);
+  $("btnAgExec").disabled = false;
+}
+
+async function atualizarEstadoAgente() {
+  try {
+    chavesProntas = chavesProntas || await ed25519Disponivel();
+    $("agStatus").textContent = chavesProntas
+      ? "Ed25519 ✓ (receibos disponíveis)"
+      : "⚠️ sem Ed25519 no WebCrypto: ferramentas medium/high ficam bloqueadas (fail-closed)";
+  } catch (e) {
+    $("agStatus").textContent = "⚠️ " + e.message;
+  }
+}
+
+async function executarCapabilityAgente() {
+  const id = $("agCap").value;
+  const capability = buscarCapability(id);
+  if (!capability) return;
+  let args = {};
+  const cru = $("agArgs").value.trim() || "{}";
+  try { args = JSON.parse(cru); } catch { throw new Error("Args JSON inválido."); }
+  const aprovado = $("agAprova").checked;
+  if (exigeAprovacao(capability) && !aprovado) {
+    throw new Error(`Ferramenta de risco "${capability.riskLevel}" exige a caixa “Aprovo”: o receibo Ed25519 só é gerado com confirmação humana.`);
+  }
+  $("btnAgExec").disabled = true;
+  const saida = $("agOut");
+  saida.hidden = false;
+  saida.textContent = "Executando\u2026";
+  try {
+    const r = await executarCapability(id, args, { aprovado });
+    saida.textContent = typeof r === "string" ? r : formatJson(r);
+    show(r.receibo ? `Executado com receibo ${r.receibo}.` : "Executado (sem receibo).");
+    if (exigeAprovacao(capability)) $("agAprova").checked = false;
+  } catch (e) {
+    saida.textContent = "(falha) " + e.message;
+    show(e.message, "error");
+  } finally {
+    $("btnAgExec").disabled = false;
+  }
+}
+
+function wireAgente() {
+  preencherCatalogoAgente().catch((e) => { $("agStatus").textContent = "⚠️ " + e.message; });
+  on("btnAgCatalog", () => preencherCatalogoAgente().catch((e) => show(e.message, "error")));
+  on("btnAgInfo", () => selecionarCapabilityAgente().catch((e) => show(e.message, "error")));
+  $("agCap").addEventListener("change", selecionarCapabilityAgente);
+  on("btnAgExec", executarCapabilityAgente);
+  atualizarEstadoAgente().catch(() => {});
 }
 
 /* ---------- Pesquisa no navegador ---------- */

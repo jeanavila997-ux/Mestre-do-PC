@@ -43,6 +43,12 @@ Abrem um painel em janela própria que age na aba onde você clicou.
   sem perder informação. O resultado **responde em arquivos** (relatório `.md` baixável + fato persistido
   no arquivo de memórias do Mestre) e **compacta o peso** da memória. Roda sozinho a cada ~12 fatos
   (configurável nas opções) e sob demanda em 🧠 Memória → 🧬 Consolidar.
+- 🎛️ **Agente (capabilities v1.8):** manifesto `browser-agent.local` com 9 ferramentas em 4 categorias
+  (Perception · Interaction · Bridge · Memory). Low (leitura/memória) roda direto; medium/high
+  (injetar/clicar/salvar arquivo/executar tool/abrir app) exigem **receibo Ed25519** assinado no navegador
+  (WebCrypto, chaves locais), validado no launcher (`v10/bridge-routes.js`: nonce de uso único,
+  validade 10 min, hash canônico dos args, raízes autorizadas em `%USERPROFILE%\Projetos`, allowlist de apps).
+  Painel: Ferramentas → 🎛️ Agente.
 - 🎨 **Design:** temas **Claro, Escuro, Preto, Branco puro e Sistema (claro/escuro automático)**,
   além de Neon JARVIS, Leitura limpa e Alto contraste; tamanho de fonte, largura do texto e
   esconder anúncios. Fica salvo por site.

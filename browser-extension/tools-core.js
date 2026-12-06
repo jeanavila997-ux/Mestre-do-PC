@@ -360,7 +360,7 @@ export function safeFileName(base, ext) {
   return `${clean}.${ext}`;
 }
 
-export const TOOL_VIEWS = ["pesquisa", "extrair", "markdown", "json", "habilidades", "memoria", "design", "dev", "apps", "seguranca", "admin"];
+export const TOOL_VIEWS = ["pesquisa", "extrair", "markdown", "json", "habilidades", "agente", "memoria", "design", "dev", "apps", "seguranca", "admin"];
 
 /* ---------- Administração (operações do launcher) ---------- */
 

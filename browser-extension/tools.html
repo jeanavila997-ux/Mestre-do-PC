@@ -64,6 +64,7 @@
     <button role="tab" data-view="markdown">📝 Markdown</button>
     <button role="tab" data-view="json">🧾 JSON</button>
     <button role="tab" data-view="habilidades">🧙 Habilidades</button>
+    <button role="tab" data-view="agente">🎛️ Agente</button>
     <button role="tab" data-view="memoria">🧠 Memória</button>
     <button role="tab" data-view="design">🎨 Design</button>
     <button role="tab" data-view="dev">🧪 Modo dev</button>
@@ -169,6 +170,23 @@
       </div>
       <div id="skillAcervo"></div>
       <pre id="skillOut" tabindex="0"></pre>
+    </section>
+
+    <section id="view-agente" role="tabpanel" hidden>
+      <h2>🎛️ Agente — capabilities do navegador (browser-agent.local)</h2>
+      <p class="hint">Ferramentas do manifesto de capabilities. Perception/Memory rodam direto; Interaction (médio) e Bridge (alto) exigem receibo Ed25519 assinado aqui no navegador e validado pelo Mestre.</p>
+      <div class="row">
+        <select id="agCap" aria-label="Capability" style="max-width:340px"></select>
+        <button id="btnAgInfo" class="primary">ℹ️ Detalhe</button>
+      </div>
+      <pre id="agInfo" hidden></pre>
+      <div class="row">
+        <input id="agArgs" type="text" placeholder='args JSON (ex.: {"mode":"main_content"})' style="flex:1" />
+        <label><input id="agAprova" type="checkbox" /> Aprovo (gera receibo)</label>
+        <button id="btnAgExec" disabled>▶ Executar</button>
+      </div>
+      <pre id="agOut" hidden></pre>
+      <div class="row"><button id="btnAgCatalog">🔄 Recarregar catálogo</button><span id="agStatus" class="hint"></span></div>
     </section>
 
     <section id="view-memoria" role="tabpanel" hidden>

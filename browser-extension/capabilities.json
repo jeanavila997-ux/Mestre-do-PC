@@ -1,0 +1,164 @@
+{
+  "providerId": "browser-agent.local",
+  "version": "1.0.0",
+  "description": "Extensão de Navegador Integrada ao Mestre do PC",
+  "aprovacao": {
+    "algoritmo": "Ed25519",
+    "formatoReceibo": {
+      "acao": "string (id capability)",
+      "args": "args canônicos (JSON, chaves ordenadas)",
+      "argsHash": "sha256(args canônicos)",
+      "nonce": "string aleatória de uso único",
+      "timestamp": "ISO 8601 (validade 10 min)",
+      "assinatura": "Ed25519 (base64url) da string: acao + '|' + argsHash + '|' + nonce + '|' + timestamp"
+    },
+    "regra": "riskLevel medium ou high => requiredApproval"
+  },
+  "capabilities": [
+    {
+      "category": "Perception",
+      "tools": [
+        {
+          "id": "browser.read_semantic",
+          "name": "Leitura Semântica de Página",
+          "description": "Extrai o conteúdo principal da aba ativa, removendo ruídos (ads, menus, footers).",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "mode": {
+                "type": "string",
+                "enum": ["full", "summary", "main_content"],
+                "description": "Nível de detalhamento da extração"
+              }
+            },
+            "required": ["mode"]
+          },
+          "riskLevel": "low",
+          "requiredApproval": false
+        },
+        {
+          "id": "browser.get_selection",
+          "name": "Capturar Seleção",
+          "description": "Obtém o texto que o usuário selecionou com o mouse na página.",
+          "inputSchema": { "type": "object", "properties": {} },
+          "riskLevel": "low",
+          "requiredApproval": false
+        },
+        {
+          "id": "browser.capture_metadata",
+          "name": "Capturar Metadados",
+          "description": "Extrai URL, Título, Favicon e Tags de SEO da página atual.",
+          "inputSchema": { "type": "object", "properties": {} },
+          "riskLevel": "low",
+          "requiredApproval": false
+        }
+      ]
+    },
+    {
+      "category": "Interaction",
+      "tools": [
+        {
+          "id": "browser.inject_text",
+          "name": "Injetar Texto",
+          "description": "Insere texto em um campo de input ou textarea específico via seletor CSS.",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "selector": { "type": "string", "description": "Seletor CSS do elemento (ex: #email)" },
+              "text": { "type": "string", "description": "O conteúdo a ser digitado" }
+            },
+            "required": ["selector", "text"]
+          },
+          "riskLevel": "medium",
+          "requiredApproval": true
+        },
+        {
+          "id": "browser.click_element",
+          "name": "Clicar Elemento",
+          "description": "Simula um clique do mouse em um botão ou link via seletor CSS.",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "selector": { "type": "string", "description": "Seletor CSS do elemento" }
+            },
+            "required": ["selector"]
+          },
+          "riskLevel": "medium",
+          "requiredApproval": true
+        }
+      ]
+    },
+    {
+      "category": "Bridge",
+      "tools": [
+        {
+          "id": "bridge.save_local_file",
+          "name": "Salvar Arquivo Local",
+          "description": "Envia conteúdo da web para ser salvo em disco via Mestre do PC.",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "path": { "type": "string", "description": "Caminho relativo ou absoluto no OS" },
+              "content": { "type": "string", "description": "O conteúdo do arquivo" },
+              "format": { "type": "string", "enum": ["md", "txt", "json", "csv"] }
+            },
+            "required": ["path", "content", "format"]
+          },
+          "riskLevel": "high",
+          "requiredApproval": true
+        },
+        {
+          "id": "bridge.run_local_tool",
+          "name": "Executar Tool do Mestre",
+          "description": "Dispara a execução de uma ferramenta instalada no Mestre do PC baseada em dados da web.",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "tool_id": { "type": "string", "description": "ID da tool no Mestre (ex: mestre.analyze_hash)" },
+              "arguments": { "type": "object", "description": "Argumentos para a tool local" }
+            },
+            "required": ["tool_id", "arguments"]
+          },
+          "riskLevel": "high",
+          "requiredApproval": true
+        },
+        {
+          "id": "bridge.open_local_app",
+          "name": "Abrir App Local",
+          "description": "Abre um arquivo ou URL em um software específico do OS.",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "app_name": { "type": "string", "description": "Nome do executável ou app (ex: vscode, notepad)" },
+              "target": { "type": "string", "description": "Caminho do arquivo ou URL" }
+            },
+            "required": ["app_name", "target"]
+          },
+          "riskLevel": "medium",
+          "requiredApproval": true
+        }
+      ]
+    },
+    {
+      "category": "Memory",
+      "tools": [
+        {
+          "id": "memory.store_web_fact",
+          "name": "Memorizar Fato da Web",
+          "description": "Salva uma informação relevante da página na memória de longo prazo do agente.",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "fact": { "type": "string", "description": "A informação compacta a ser memorizada" },
+              "source_url": { "type": "string", "description": "URL de onde a informação veio" },
+              "importance": { "type": "integer", "minimum": 1, "maximum": 5 }
+            },
+            "required": ["fact", "source_url"]
+          },
+          "riskLevel": "low",
+          "requiredApproval": false
+        }
+      ]
+    }
+  ]
+}

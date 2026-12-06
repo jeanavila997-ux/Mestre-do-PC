@@ -19,6 +19,7 @@ import { loadOperationRegistry, clearOperationRegistryCache } from "./operation-
 import { envolverComando, resultadoDoCodigo, RESULTADO, LIMITE_LINHA_COMANDO } from "./ps-job.js";
 import { handleMemoryRoutes } from "./memory-routes.js";
 import { handleSkillRoutes } from "./skill-routes.js";
+import { handleBridgeRoutes } from "./bridge-routes.js";
 import { handleOperationRoutes } from "./operation-routes.js";
 import { handleSoulRoutes } from "./soul-routes.js";
 import { handleComputerUseRoutes } from "./computer-use-routes.js";
@@ -959,6 +960,12 @@ const server = http.createServer(async (req, res) => {
     // ── Gestão de Memórias: rotas /memories/* ───────────────────────
     if (path.startsWith("/memories/")) {
       const handled = await handleMemoryRoutes(req, res, url, { isAuthorized, allowedOrigin });
+      if (handled) return;
+    }
+
+    // ── Bridge do browser-agent: rotas /bridge/* (receibos Ed25519) ─
+    if (path === "/bridge" || path.startsWith("/bridge/")) {
+      const handled = await handleBridgeRoutes(req, res, url, { isAuthorized, allowedOrigin });
       if (handled) return;
     }
 
