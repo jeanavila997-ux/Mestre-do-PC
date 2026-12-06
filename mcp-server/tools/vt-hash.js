@@ -518,13 +518,40 @@ export async function vtCacheStatus({ dir = dirCachePadrao(), ttlMs = TTL_PADRAO
  *  - dryRun=true: só preview (nome, tamanho, sha256), sem upload.
  *  - para subir de fato: dryRun=false + dois confirms explícitos.
  */
-export async function vtScanUpload(input = {}, { runner = runVtCli } = {}) {
+// Nomes e pastas que nunca sobem ao VirusTotal: o upload é público e irreversível,
+// e o caminho vem do agente (pode ter sido induzido por prompt injection).
+const UPLOAD_DIRS_BLOQUEADAS = new Set([
+  ".ssh", ".gnupg", ".aws", ".azure", ".kube", ".docker", ".git", ".mcp-auth", ".obsidian",
+  ".keys", "cofre", "cofre remoto", "chaves", "credentials", "secrets",
+]);
+const UPLOAD_ARQUIVO_BLOQUEADO = /^(\.env(\..*)?|\.npmrc|\.pypirc|\.netrc|id_(rsa|ed25519|ecdsa|dsa)(\.pub)?|known_hosts|credentials(\.json)?|secrets?(\..*)?|extension-token\.json|.*\.(pem|key|pfx|p12|kdbx|ppk|jks|keystore|sqlite|db))$/i;
+
+/** Retorna o motivo da recusa, ou null quando o caminho pode ser considerado para upload. */
+export function motivoUploadBloqueado(absolutePath) {
+  const partes = String(absolutePath).split(/[\\/]/).filter(Boolean);
+  const nome = partes[partes.length - 1] || "";
+  if (UPLOAD_ARQUIVO_BLOQUEADO.test(nome)) return `arquivo sensível não pode ser enviado ao VirusTotal (${nome})`;
+  const dir = partes.slice(0, -1).find((parte) => UPLOAD_DIRS_BLOQUEADAS.has(parte.toLowerCase()));
+  if (dir) return `pasta protegida não pode ser enviada ao VirusTotal (${dir})`;
+  return null;
+}
+
+/**
+ * `approve(preview)` é a aprovação humana (interface do launcher). Sem ela o
+ * upload real é recusado: confirmPublicUpload/acknowledge são parâmetros que o
+ * próprio agente preenche, então não provam que uma pessoa concordou.
+ */
+export async function vtScanUpload(input = {}, { runner = runVtCli, approve = null } = {}) {
   const filePath = typeof input.path === "string" ? input.path.trim() : "";
   if (!filePath) {
     return { ok: false, command: "vt.scan.upload", error: "path é obrigatório" };
   }
 
   const absolutePath = resolve(filePath);
+  const bloqueio = motivoUploadBloqueado(absolutePath);
+  if (bloqueio) {
+    return { ok: false, command: "vt.scan.upload", uploaded: false, error: bloqueio };
+  }
   let file;
   try {
     file = await stat(absolutePath);
@@ -563,6 +590,21 @@ export async function vtScanUpload(input = {}, { runner = runVtCli } = {}) {
       uploaded: false,
       preview,
       error: "confirmação insuficiente para upload público irreversível",
+    };
+  }
+
+  if (typeof approve !== "function") {
+    return { ok: false, command: "vt.scan.upload", uploaded: false, preview, error: "upload exige aprovação humana na interface do Mestre do PC" };
+  }
+  const aprovacao = await approve(preview);
+  if (!aprovacao?.ok) {
+    return {
+      ok: false,
+      command: "vt.scan.upload",
+      uploaded: false,
+      preview,
+      approvalId: aprovacao?.approvalId || undefined,
+      error: aprovacao?.mensagem || "aprovação humana não concedida",
     };
   }
 

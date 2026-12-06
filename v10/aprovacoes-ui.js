@@ -13,6 +13,10 @@
     if (item.action === "run") return "A IA pediu para executar a operação da whitelist: " + (args.id || "");
     if (item.action === "gerar_snapshot_git") return "A IA pediu para criar um snapshot git: " + (args.mensagem_commit || "");
     if (item.action === "congelar_tabela_final") return "A IA pediu para congelar a tabela: " + (args.nome_tabela || "");
+    if (item.action === "vt_scan_upload") {
+      return "A IA pediu para enviar este arquivo ao VirusTotal (público e irreversível): " + (args.path || "") +
+        " (" + (args.sizeBytes || 0) + " bytes, sha256 " + String(args.sha256 || "").slice(0, 16) + "…)";
+    }
     return "A IA pediu uma aprovação.";
   }
 

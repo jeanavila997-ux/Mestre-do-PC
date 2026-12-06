@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, writeFile, readFile, readdir, rm } from "node:fs/promises";
+import { mkdtemp, mkdir, writeFile, readFile, readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
@@ -266,11 +266,83 @@ test("vtScanUpload: upload real chama runner quando dupla confirmação está ok
   let argsRecebidos = null;
   const r = await vtScanUpload(
     { path: p, dryRun: false, confirmPublicUpload: true, acknowledge: "I_UNDERSTAND_PUBLIC_UPLOAD", wait: false },
-    { runner: async (args) => { argsRecebidos = args; return { ok: true, stdout: "{\"id\":\"analysis-1\"}" }; } },
+    {
+      runner: async (args) => { argsRecebidos = args; return { ok: true, stdout: "{\"id\":\"analysis-1\"}" }; },
+      approve: async () => ({ ok: true, approvalId: "ap-1" }),
+    },
   );
   assert.equal(r.ok, true);
   assert.equal(r.uploaded, true);
   assert.deepEqual(argsRecebidos.slice(0, 3), ["scan", "file", p]);
+});
+
+const CONFIRMACAO = { dryRun: false, confirmPublicUpload: true, acknowledge: "I_UNDERSTAND_PUBLIC_UPLOAD", wait: false };
+
+test("vtScanUpload: sem aprovação humana o upload real é recusado, mesmo com a dupla confirmação do agente", async () => {
+  const { vtScanUpload } = await import("../tools/vt-hash.js");
+  const dir = await mkdtemp(join(tmpdir(), "vt-upload-"));
+  const p = join(dir, "sample.bin");
+  await writeFile(p, "abc");
+  let called = false;
+  const runner = async () => { called = true; return { ok: true, stdout: "{}" }; };
+  const semCallback = await vtScanUpload({ path: p, ...CONFIRMACAO }, { runner });
+  assert.equal(semCallback.ok, false);
+  assert.equal(semCallback.uploaded, false);
+  assert.match(semCallback.error, /aprovação humana/);
+  const negada = await vtScanUpload({ path: p, ...CONFIRMACAO }, { runner, approve: async () => ({ ok: false, status: "pending", approvalId: "ap-2", mensagem: "aguardando aprovação" }) });
+  assert.equal(negada.ok, false);
+  assert.equal(negada.uploaded, false);
+  assert.equal(negada.approvalId, "ap-2");
+  assert.equal(called, false, "sem aprovação o vt nunca é chamado");
+});
+
+test("vtScanUpload: aprovação recebe o preview com sha256 do arquivo", async () => {
+  const { vtScanUpload } = await import("../tools/vt-hash.js");
+  const dir = await mkdtemp(join(tmpdir(), "vt-upload-"));
+  const p = join(dir, "sample.bin");
+  await writeFile(p, "abc");
+  let visto = null;
+  await vtScanUpload({ path: p, ...CONFIRMACAO }, {
+    runner: async () => ({ ok: true, stdout: "{}" }),
+    approve: async (preview) => { visto = preview; return { ok: true }; },
+  });
+  assert.equal(visto.sha256, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+  assert.equal(visto.sizeBytes, 3);
+});
+
+test("vtScanUpload: arquivos sensíveis e pastas protegidas nunca chegam à aprovação nem ao vt", async () => {
+  const { vtScanUpload } = await import("../tools/vt-hash.js");
+  const dir = await mkdtemp(join(tmpdir(), "vt-upload-"));
+  const alvos = [
+    [".env.local"],
+    [".env"],
+    ["id_ed25519"],
+    ["cert.pem"],
+    ["chave.key"],
+    ["senhas.kdbx"],
+    ["extension-token.json"],
+    [".ssh", "known_hosts_backup"],
+    [".ssh", "qualquer.txt"],
+    ["cofre", "nota.txt"],
+    [".mcp-auth", "tokens.txt"],
+  ];
+  for (const partes of alvos) {
+    const pasta = join(dir, ...partes.slice(0, -1));
+    await mkdir(pasta, { recursive: true });
+    const p = join(pasta, partes[partes.length - 1]);
+    await writeFile(p, "segredo");
+    let chamou = false;
+    const r = await vtScanUpload({ path: p, ...CONFIRMACAO }, {
+      runner: async () => { chamou = true; return { ok: true, stdout: "{}" }; },
+      approve: async () => { chamou = true; return { ok: true }; },
+    });
+    assert.equal(r.ok, false, `${partes.join("/")} deveria ser recusado`);
+    assert.equal(r.uploaded, false);
+    assert.equal(chamou, false, `${partes.join("/")} não pode chegar à aprovação nem ao vt`);
+    // O dry-run também recusa: o preview já vazaria nome e hash.
+    const dry = await vtScanUpload({ path: p }, { runner: async () => ({ ok: true, stdout: "{}" }) });
+    assert.equal(dry.ok, false, `${partes.join("/")} dry-run deveria ser recusado`);
+  }
 });
 
 /* ---------- evidência em Markdown para o Obsidian ---------- */
