@@ -18,6 +18,7 @@ import { handleUserLibraryRoutes } from "./chat-integrado/user-library-routes.js
 import { loadOperationRegistry, clearOperationRegistryCache } from "./operation-registry.js";
 import { envolverComando, resultadoDoCodigo, RESULTADO, LIMITE_LINHA_COMANDO } from "./ps-job.js";
 import { handleMemoryRoutes } from "./memory-routes.js";
+import { handleSkillRoutes } from "./skill-routes.js";
 import { handleOperationRoutes } from "./operation-routes.js";
 import { handleSoulRoutes } from "./soul-routes.js";
 import { handleComputerUseRoutes } from "./computer-use-routes.js";
@@ -674,6 +675,38 @@ async function proxyOllamaJson(path, res, allowOrigin = BASE_URL) {
   sendJson(res, upstream.status, data, allowOrigin);
 }
 
+// Proxy de embeddings (memória da extensão): POST {model, input:[...]} -> Ollama /api/embed.
+// Só encaminha JSON do cliente autorizado; sem stream, para simplificar a leitura.
+async function proxyOllamaEmbeddings(req, res, allowOrigin = BASE_URL) {
+  let body;
+  try {
+    body = await readBody(req, 1024 * 1024);
+  } catch (e) {
+    return sendJson(res, 400, { error: e.message }, allowOrigin);
+  }
+  const input = Array.isArray(body?.input) ? body.input.filter((t) => typeof t === "string")
+    : typeof body?.input === "string" ? [body.input] : null;
+  if (!input || !input.length) {
+    return sendJson(res, 400, { error: "Envie { model, input: [texto...] }." }, allowOrigin);
+  }
+  const modelo = typeof body.model === "string" && body.model.trim() ? body.model.trim() : "nomic-embed-text";
+  let upstream;
+  try {
+    upstream = await fetch(OLLAMA_URL + "/api/embed", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ model: modelo, input }),
+      signal: AbortSignal.timeout(60000),
+    });
+  } catch {
+    return sendJson(res, 502, { error: "Ollama offline (não respondeu /api/embed)." }, allowOrigin);
+  }
+  const text = await upstream.text();
+  let data;
+  try { data = JSON.parse(text); } catch { data = { error: (text || "").slice(0, 300) }; }
+  sendJson(res, upstream.status, data, allowOrigin);
+}
+
 // ===== Notepad++ integration helpers =====
 const NPP_ALLOWED_ACTIONS = new Set(["explain_code", "ask_ai", "suggest_cmd", "quick_diag", "search_web"]);
 
@@ -911,6 +944,12 @@ const server = http.createServer(async (req, res) => {
       if (handled) return;
     }
 
+    // ── Embeddings (memória local da extensão): proxy do Ollama ────
+    if (path === "/api/embed" && req.method === "POST") {
+      if (!isAuthorized(req)) return sendJson(res, 403, { error: "Cliente não autorizado." }, allowedOrigin);
+      return proxyOllamaEmbeddings(req, res, allowedOrigin);
+    }
+
     // ── Chat Integrado: rotas /api/* ───────────────────────────────
     if (path.startsWith("/api/")) {
       const handled = await handleApiRoute(req, res, url, { isAuthorized, allowedOrigin });
@@ -920,6 +959,12 @@ const server = http.createServer(async (req, res) => {
     // ── Gestão de Memórias: rotas /memories/* ───────────────────────
     if (path.startsWith("/memories/")) {
       const handled = await handleMemoryRoutes(req, res, url, { isAuthorized, allowedOrigin });
+      if (handled) return;
+    }
+
+    // ── Habilidades da extensão: rotas /skills/* ────────────────────
+    if (path === "/skills" || path.startsWith("/skills/")) {
+      const handled = await handleSkillRoutes(req, res, url, { isAuthorized, allowedOrigin });
       if (handled) return;
     }
 
