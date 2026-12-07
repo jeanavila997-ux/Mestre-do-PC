@@ -13,6 +13,8 @@ function headers(settings) {
   };
 }
 
+const ERRO_401 = "Token de extensão inválido ou expirado — revalide no painel (MESTRE_EXTENSION_TOKEN).";
+
 export async function runOperation(id, params) {
   const settings = await getSettings();
   if (!settings.extensionToken) throw new Error("Configure o token de extensão nas opções.");
@@ -23,7 +25,7 @@ export async function runOperation(id, params) {
   });
   let data = {};
   try { data = await res.json(); } catch { /* corpo vazio */ }
-  if (!res.ok || !data.accepted) throw new Error(data.output || `Erro ${res.status}`);
+  if (!res.ok || !data.accepted) throw new Error(res.status === 401 ? ERRO_401 : (data.output || `Erro ${res.status}`));
   return data;
 }
 
@@ -132,6 +134,7 @@ export async function chatWithAI(mensagens, { model, providerId } = {}) {
   let data = {};
   try { data = await res.json(); } catch { /* corpo vazio ou não-JSON */ }
   if (!res.ok) {
+    if (res.status === 401) throw new Error(ERRO_401);
     const erro = data?.error || data?.message || `HTTP ${res.status}`;
     const texto = typeof erro === "string" ? erro.slice(0, 300) : `HTTP ${res.status}`;
     // Modelo de completion (ex.: tev1) não atende /chat: orienta a troca.

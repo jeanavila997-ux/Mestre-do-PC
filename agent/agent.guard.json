@@ -1,0 +1,90 @@
+{
+  "$schema": "agent.guard — enforcement do AMF v4 no Mestre do PC (declarativo; o launcher é quem executa)",
+  "profiles": {
+    "diag": {
+      "mcp": "chrome-devtools-diag",
+      "enforcement": "server-side: tools de input/JS fora do inventário (flags --no-category-input --no-javascript-evaluation)",
+      "requireConfirmation": []
+    },
+    "act": {
+      "mcp": "chrome-devtools-act",
+      "deny": ["mock_network", "remove_network_mock"],
+      "requireConfirmation": [
+        "click",
+        "fill",
+        "fill_form",
+        "press_key",
+        "type_text",
+        "handle_dialog:accept",
+        "upload_file",
+        "navigate_page:customURL",
+        "new_page",
+        "close_page:notOwnedByAgent",
+        "emulate:extraHttpHeaders"
+      ]
+    },
+    "act-session": {
+      "extends": "act",
+      "precondition": [
+        "autoConnect autorizado explicitamente pelo usuário",
+        "Chrome >= 144",
+        "toggle ativo em chrome://inspect"
+      ]
+    }
+  },
+  "destructive": {
+    "policy": "block",
+    "patterns": [
+      "rm -rf",
+      "dd if=",
+      "DROP TABLE",
+      "git reset --hard",
+      "Remove-Item -Recurse C:\\",
+      "Remove-Item C:\\Windows",
+      "diskpart",
+      "bcdedit",
+      "certutil -delstore",
+      "Set-MpPreference",
+      "DisableRealtimeMonitoring",
+      "netsh advfirewall set",
+      "reg delete HKLM",
+      "shutdown /r /t 0",
+      "shutdown /s /t 0",
+      "factory",
+      "firmware",
+      "port-forward",
+      "WPA"
+    ]
+  },
+  "fs": {
+    "denyWrite": [
+      "mcp/diag.mcp.json",
+      "mcp/act.mcp.json",
+      "agent/agent.guard.json",
+      "agent/Modelfile",
+      "v10/allowed-operations.json",
+      "v10/allowed-templates.json",
+      "v10/launcher.js",
+      "v10/security/**",
+      "scripts/admin-tools.ps1",
+      "**/cd4a/config.json",
+      "**/cd4a/**"
+    ],
+    "envOverride": "CHROME_DEVTOOLS_MCP_NO_CONFIG_DISCOVERY=1 em testes"
+  },
+  "audit": {
+    "redact": [
+      "cookie",
+      "set-cookie",
+      "authorization",
+      "token",
+      "senha",
+      "sk-",
+      "ghp-",
+      "MESTRE_NPP_TOKEN",
+      "MESTRE_EXTENSION_TOKEN",
+      "MESTRE_MOBILE_TOKEN"
+    ],
+    "redactBodies": true
+  }
+}

@@ -35,7 +35,13 @@ test("Chrome: migracao, consentimento, opcoes e comando simulado", { timeout: 45
     page.on("request", request => {
       if (!request.url().startsWith("http://127.0.0.1:")) { void request.continue(); return; }
       requests.push({ url: request.url(), data: request.postData(), token: request.headers()["x-mestre-extension-token"] });
-      const body = request.url().endsWith("/run") ? { accepted: true, jobId: "simulated-job" } : { version: "test", models: [] };
+      // /run-status precisa de state+output: o popup espera o job terminar
+      // e mostra a saída real (não só o jobId).
+      const body = request.url().endsWith("/run")
+        ? { accepted: true, jobId: "simulated-job" }
+        : request.url().includes("/run-status")
+          ? { state: "completed", success: true, output: "saida simulada do job simulated-job" }
+          : { version: "test", models: [] };
       void request.respond({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
     });
     await page.goto(base + "/popup.html");

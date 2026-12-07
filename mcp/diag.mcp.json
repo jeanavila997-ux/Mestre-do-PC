@@ -1,0 +1,20 @@
+{
+  "mcpServers": {
+    "chrome-devtools-diag": {
+      "command": "npx",
+      "args": [
+        "chrome-devtools-mcp@1.15.0",
+        "--isolated",
+        "--no-usage-statistics",
+        "--no-performance-crux",
+        "--redact-network-headers",
+        "--no-category-input",
+        "--no-javascript-evaluation",
+        "--file-navigations=false",
+        "--idle-timeout=30m",
+        "--screenshot-format=webp",
+        "--screenshot-max-width=1280"
+      ]
+    }
+  }
+}
