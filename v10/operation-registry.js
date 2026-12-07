@@ -91,7 +91,7 @@ export class OperationRegistry {
         if (sanitized == null) {
           return { error: `Parâmetro inválido para '${key}'.` };
         }
-        finalCmd = finalCmd.replace(new RegExp(`\\{\\{${key.toUpperCase()}\\}\\}`, "g"), sanitized);
+        finalCmd = finalCmd.replace(new RegExp(`\\{\\{${key.toUpperCase()}\\}\\}`, "g"), () => sanitized);
       }
       return { cmd: finalCmd, destructive: !!tpl.destructive, id: tpl.id };
     }
@@ -206,6 +206,10 @@ function escapeRegex(str) {
 // Aspas e travessões que o tokenizer do PowerShell equipara aos ASCII, mais
 // controles (CR/LF/NUL etc.), que quebram a linha de comando.
 const POWERSHELL_UNSAFE_CHARS = /[\u0000-\u001F\u007F\u2013-\u2015\u2018-\u201F]/;
+// Metacaracteres que nenhuma regex de template aceita (verificado em todas as 133
+// regex). Não incluem & nem ; porque as allowlists de URL e de tarefa os usam de
+// propósito; nesses casos a proteção é a aspa simples do template ('{{URL}}').
+const SHELL_META_CHARS = /[$`|<>']/;
 
 export function validateParam(name, value, regexSource) {
   if (typeof value !== "string") return null;
@@ -218,6 +222,7 @@ export function validateParam(name, value, regexSource) {
   // esses caracteres passarem e o valor fecha a string do template:
   // x’+(Start-Process calc)+’ vira código. Bloqueio global, além da regex.
   if (POWERSHELL_UNSAFE_CHARS.test(value)) return null;
+  if (SHELL_META_CHARS.test(value)) return null;
   const re = new RegExp(`^(?:${regexSource})$`);
   return re.test(value) ? value : null;
 }
