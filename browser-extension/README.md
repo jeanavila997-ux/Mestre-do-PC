@@ -12,6 +12,12 @@ Extensão Manifest V3 para integrar o navegador com o **Mestre do PC V10** (laun
 - Menu de contexto enxuto: diagnóstico, limpeza, análise de texto selecionado e um submenu
   com as ferramentas + painel de administração.
 - Modelo da IA configurável nas opções, alimentado pela lista do `/ollama/tags`.
+- **Menu de imagem (v1.9.0):** clique direito sobre uma imagem → "🖼️ Mestre do PC: Imagem" com
+  **Extrair texto** (OCR local por tesseract.js, português + inglês), **Traduzir para: português**
+  (pelo launcher/Ollama local, nunca por API externa), **Salvar na memória** (texto extraído,
+  até 500 caracteres) e **Conversar com a imagem** (abre o chat com o texto extraído; ver a visão
+  real depende de um modelo de visão no Ollama, ainda não incluído). A imagem não sai da máquina e
+  não há `content_scripts`: a página só é lida pelo menu, via `activeTab`.
 - **APIs de IA (LLMs):** nas opções, sessão para adicionar/editar/testar APIs
   compatíveis com OpenAI (OpenAI, Groq, OpenRouter, LM Studio…). A API ativa é usada
   em “Enviar para IA” e “Analisar com IA”; por padrão usa o Ollama do launcher.
@@ -305,6 +311,7 @@ Arquivos principais:
 - `manifest-firefox.json` — configuração da extensão (Firefox).
 - `popup.html` / `popup.js` — interface e ações do popup.
 - `background.js` — service worker, menu de contexto e chamadas ao launcher.
+- `imagem.html`/`imagem.js`, `imagem-core.js`, `imagem-loader.js`, `ocr.js` — menu de imagem (Extrair texto, Traduzir, Salvar na memória, Conversar).
 - `settings.js` — armazenamento local, migração e acesso ao app local.
 - `options.html` / `options.js` — página de configurações.
 - `build.js` — script de empacotamento.

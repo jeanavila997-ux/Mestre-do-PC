@@ -77,3 +77,21 @@ export async function executarAcaoImagem(acao, ctx, deps) {
     return { ok: false, erro: e?.message || String(e) };
   }
 }
+
+// ---- Menu de contexto (contexts: ["image"]) ----
+export const ITENS_MENU_IMAGEM = [
+  { id: "mestre-img-ocr", acao: "ocr", title: "📝 Extrair texto" },
+  { id: "mestre-img-traduzir", acao: "traduzir", title: "🌐 Traduzir para: português" },
+  { id: "mestre-img-memoria", acao: "memoria", title: "🧠 Salvar na memória" },
+  { id: "mestre-img-chat", acao: "chat", title: "💬 Conversar com a imagem" },
+];
+
+export function acaoDoMenuImagem(menuId) {
+  return ITENS_MENU_IMAGEM.find((i) => i.id === menuId)?.acao ?? null;
+}
+
+// Pedido entregue à página imagem.html (via storage.session). null = não suportado.
+export function montarPedidoImagem(acao, info, tab) {
+  if (!ACOES_IMAGEM.includes(acao) || !ehImagemAnalisavel(info?.srcUrl)) return null;
+  return { acao, src: info.srcUrl, pageUrl: info.pageUrl || "", tabId: tab?.id ?? null };
+}
