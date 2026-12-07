@@ -5,7 +5,7 @@
 .DESCRIPTION
     Script de ativação/atualização completo. Alinhado com a arquitetura V10:
 
-    - Launcher primário: Node.js (v10\launcher.js) na porta 7777, elevado via
+    - Launcher primário: Node.js (v10\launcher.js) na porta 7777, iniciado pela
       tarefa agendada MestreDoPC_Admin_Launcher (RunLevel Limited; admin só por UAC).
     - MCP Server: mcp-server\index.js (stdio), testado com `npm test`.
     - Ollama: local em 127.0.0.1:11434 (ou cloud via OLLAMA_API_KEY).
@@ -21,8 +21,8 @@
       7. Valida sintaxe de scripts PowerShell e JavaScript
       8. Inicia Ollama e pré-aquece o modelo padrão
       9. Para instâncias antigas do launcher (Node e PowerShell legado)
-     10. Inicia o launcher elevado (porta 7777)
-     11. Registra tarefas agendadas (Launcher + Startup)
+     10. Registra a tarefa do launcher (Limited) e inicia o launcher por ela
+     11. Registra a tarefa de Startup
      12. Sincroniza allowed-operations.json
      13. Configura ExecutionPolicy (CurrentUser)
      14. Executa testes do MCP
@@ -541,74 +541,29 @@ Get-CimInstance Win32_Process -Filter "Name='powershell.exe' OR Name='pwsh.exe'"
 Start-Sleep -Seconds 2
 
 # =====================================================================
-# 10 – Iniciar launcher elevado (Node.js, porta 7777)
+# 10 – Registrar a tarefa do launcher (Limited) e iniciar o launcher por ela
 # =====================================================================
-Write-Log 'Iniciando Launcher (Node.js, usuário comum; admin só por UAC)...' 'STEP'
+# Este script roda elevado (seção 1). O launcher NÃO pode nascer daqui: herdaria
+# o admin e qualquer programa do usuário que pegasse o token de sessão rodaria
+# comandos como administrador sem UAC. Por isso a tarefa é registrada como
+# RunLevel Limited ANTES de subir o launcher, e ele só sobe pela tarefa.
+Write-Log 'Registrando a tarefa do launcher (usuário comum; admin só por UAC)...' 'STEP'
 
 $launcherJs = Join-Path $ProjectRoot 'v10\launcher.js'
 $launcherTask = 'MestreDoPC_Admin_Launcher'
-
-if (Test-Path $launcherJs) {
-    $task = Get-ScheduledTask -TaskName $launcherTask -ErrorAction SilentlyContinue
-
-    if ($task) {
-        # Caminho preferido: a tarefa agendada (RunLevel Limited; admin só por UAC por operação).
-        try {
-            Start-ScheduledTask -TaskName $launcherTask -ErrorAction Stop
-            Write-Log "Tarefa '$launcherTask' disparada." 'INFO'
-        } catch {
-            Write-Log "Falha ao disparar tarefa: $_ — iniciando direto." 'WARN'
-            . (Join-Path $ProjectRoot 'scripts\Resolve-MestreNode.ps1')
-            $nodeExe = Resolve-MestreNode
-            Start-Process -FilePath $nodeExe `
-                -ArgumentList "`"$launcherJs`"" `
-                -WorkingDirectory (Join-Path $ProjectRoot 'v10') `
-                -WindowStyle Hidden -ErrorAction Stop
-        }
-    } else {
-        # Fallback: sem tarefa registrada, inicia direto como usuário comum.
-        Write-Log "Tarefa '$launcherTask' não registrada — iniciando direto." 'WARN'
-        . (Join-Path $ProjectRoot 'scripts\Resolve-MestreNode.ps1')
-        $nodeExe = Resolve-MestreNode
-        if (-not $nodeExe) { throw 'Node.js não encontrado no PATH nem em %LOCALAPPDATA%\Programs\nodejs.' }
-        Start-Process -FilePath $nodeExe `
-            -ArgumentList "`"$launcherJs`"" `
-            -WorkingDirectory (Join-Path $ProjectRoot 'v10') `
-            -WindowStyle Hidden -ErrorAction Stop
-    }
-
-    $launcherReady = Wait-Http -Url 'http://127.0.0.1:7777/ping' -TimeoutSeconds 30
-    if ($launcherReady) {
-        Write-Log 'Launcher respondendo em http://127.0.0.1:7777' 'OK'
-        try {
-            $ping = Invoke-RestMethod -Uri 'http://127.0.0.1:7777/ping' -TimeoutSec 5
-            Write-Log "Launcher: admin=$($ping.admin), pid=$($ping.pid)" 'OK'
-        } catch {
-            Write-Log 'Não foi possível obter detalhes do launcher' 'WARN'
-        }
-    } else {
-        Write-Log 'Launcher não respondeu em 30s' 'ERROR'
-        Write-Log 'Tente iniciar manualmente: node v10\launcher.js' 'WARN'
-    }
-} else {
-    Write-Log "Launcher Node.js não encontrado: $launcherJs" 'ERROR'
-}
-
-# =====================================================================
-# 11 – Registrar tarefas agendadas (Launcher + Startup)
-# =====================================================================
-Write-Log 'Registrando tarefas agendadas...' 'STEP'
-
-# Tarefa do Launcher — reutiliza o script oficial (aponta para v10\launcher.js,
-# RunLevel Limited, trigger AtLogon).
 $registerScript = Join-Path $ProjectRoot 'scripts\Register-MestreTask.ps1'
+$taskOk = $false
+
 if (Test-Path $registerScript) {
     try {
         & $registerScript -InstallDir $ProjectRoot
-        if ($LASTEXITCODE -eq 0) {
+        # Confere a tarefa em si: $LASTEXITCODE pode ter sobrado de outro comando.
+        $t = Get-ScheduledTask -TaskName $launcherTask -ErrorAction SilentlyContinue
+        if ($t -and "$($t.Principal.RunLevel)" -eq 'Limited') {
+            $taskOk = $true
             Write-Log "Tarefa '$launcherTask' registrada (RunLevel Limited)." 'OK'
         } else {
-            Write-Log "Falha ao registrar '$launcherTask' (código $LASTEXITCODE)." 'ERROR'
+            Write-Log "Tarefa '$launcherTask' não ficou com RunLevel Limited." 'ERROR'
         }
     } catch {
         Write-Log "Falha ao registrar '$launcherTask': $_" 'ERROR'
@@ -616,6 +571,47 @@ if (Test-Path $registerScript) {
 } else {
     Write-Log "Register-MestreTask.ps1 não encontrado." 'ERROR'
 }
+
+Write-Log 'Iniciando Launcher (Node.js, usuário comum; admin só por UAC)...' 'STEP'
+
+if (-not (Test-Path $launcherJs)) {
+    Write-Log "Launcher Node.js não encontrado: $launcherJs" 'ERROR'
+} elseif (-not $taskOk) {
+    # Sem a tarefa Limited, não sobe o launcher a partir deste processo elevado.
+    Write-Log 'Launcher NÃO iniciado: sem a tarefa Limited ele subiria como administrador.' 'ERROR'
+    Write-Log 'Feche esta janela e abra o Mestre pelo Iniciar-Mestre.bat (sem "Executar como administrador").' 'WARN'
+} else {
+    try {
+        Start-ScheduledTask -TaskName $launcherTask -ErrorAction Stop
+        Write-Log "Tarefa '$launcherTask' disparada." 'INFO'
+    } catch {
+        Write-Log "Falha ao disparar a tarefa: $_" 'ERROR'
+        Write-Log 'Abra o Mestre pelo Iniciar-Mestre.bat (sem "Executar como administrador").' 'WARN'
+    }
+
+    $launcherReady = Wait-Http -Url 'http://127.0.0.1:7777/ping' -TimeoutSeconds 30
+    if ($launcherReady) {
+        Write-Log 'Launcher respondendo em http://127.0.0.1:7777' 'OK'
+        try {
+            $ping = Invoke-RestMethod -Uri 'http://127.0.0.1:7777/ping' -TimeoutSec 5
+            if ($ping.admin) {
+                Write-Log "Launcher está como ADMINISTRADOR (pid=$($ping.pid)). Esperado: usuário comum. Reinicie pela tarefa." 'WARN'
+            } else {
+                Write-Log "Launcher como usuário comum, pid=$($ping.pid)" 'OK'
+            }
+        } catch {
+            Write-Log 'Não foi possível obter detalhes do launcher' 'WARN'
+        }
+    } else {
+        Write-Log 'Launcher não respondeu em 30s' 'ERROR'
+        Write-Log 'Abra o Mestre pelo Iniciar-Mestre.bat (sem "Executar como administrador").' 'WARN'
+    }
+}
+
+# =====================================================================
+# 11 – Registrar tarefa de Startup
+# =====================================================================
+Write-Log 'Registrando tarefa de Startup...' 'STEP'
 
 # Tarefa de Startup (usuário, sem Admin) — garante Ollama + pré-aquecimento
 # + re-sobe o launcher se morreu. Mesma lógica do install.ps1.

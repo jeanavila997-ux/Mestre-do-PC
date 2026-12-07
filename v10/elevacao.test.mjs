@@ -87,3 +87,20 @@ test("Windows: o PowerShell entende o script do UAC e o da janela de admin", { s
     assert.equal(r.status, 0, r.stdout + r.stderr);
   }
 });
+
+test("ativador registra a tarefa Limited antes de subir o launcher e nunca o sobe direto elevado", async () => {
+  const s = await readFile(join(here, "..", "scripts", "ativar-atualizar-tudo.ps1"), "utf8");
+  const registro = s.indexOf("& $registerScript -InstallDir $ProjectRoot");
+  const inicio = s.indexOf("Start-ScheduledTask -TaskName $launcherTask");
+  assert.ok(registro > 0 && inicio > 0, "registro e início da tarefa precisam existir");
+  assert.ok(registro < inicio, "a tarefa Limited tem de ser registrada antes de subir o launcher");
+  assert.match(s, /\$t\.Principal\.RunLevel\)" -eq 'Limited'/);
+  // O ativador roda elevado: subir o node daqui daria admin ao launcher.
+  assert.doesNotMatch(s, /Start-Process -FilePath \$nodeExe/);
+});
+
+test("aviso de permissão não manda abrir o Mestre como administrador", async () => {
+  const s = await readFile(join(here, "ps-job.js"), "utf8");
+  assert.doesNotMatch(s, /Inicie o Mestre do PC como administrador/);
+  assert.match(s, /Não abra o Mestre como administrador/);
+});

@@ -34,7 +34,13 @@ pwsh scripts\restart-launcher.ps1
 Invoke-RestMethod http://127.0.0.1:7777/ping   # deve mostrar admin = False
 ```
 
+Rodar `scripts\ativar-atualizar-tudo.ps1` também resolve: ele registra a tarefa Limited antes de subir o launcher e nunca sobe o launcher direto da janela de administrador.
+
 Para voltar ao modo antigo (não recomendado): troque `-RunLevel Limited` por `-RunLevel Highest` em `scripts\Register-MestreTask.ps1` e rode os comandos acima. O launcher avisa no console e grava `launcher-elevado` no log de auditoria quando roda como admin.
+
+## Comandos de admin ainda sem marcação
+
+Algumas operações precisam de admin mas não estão marcadas `requerAdmin` no catálogo (ex.: firewall, reiniciar serviço, trocar DNS). Sem a marcação elas falham por permissão e o painel avisa para marcar o comando. A marcação é uma edição em `v10/allowed-operations.json` e depende da sua confirmação.
 
 ## Detalhes técnicos
 
