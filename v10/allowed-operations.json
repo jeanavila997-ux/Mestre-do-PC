@@ -1,6 +1,14 @@
 {
   "operations": [
     {
+      "id": "instalacao_inicial",
+      "title": "Instalação Inicial do Mestre do PC",
+      "category": "Instalação",
+      "destructive": false,
+      "command": "if (-not $env:MESTRE_PROJETO_PATH) { Write-Host \"MESTRE_PROJETO_PATH nao definido.\" -ForegroundColor Red; exit 1 }; & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $env:MESTRE_PROJETO_PATH 'install.ps1')",
+      "description": "Instalação inicial: Node.js (se ausente), dependências do MCP, tarefa agendada e atalhos."
+    },
+    {
       "id": "listar_atualizacoes_winget",
       "title": "Listar Atualizações do Winget",
       "category": "Atualizações",
