@@ -5,6 +5,7 @@
 
 import { applySavedDesign, hasAutoDesignPermission, openToolsWindow } from "./tools-actions.js";
 import { askMestreAI, runOperation } from "./mestre-api.js";
+import { ITENS_MENU_IMAGEM, acaoDoMenuImagem, montarPedidoImagem } from "./imagem-core.js";
 
 // Menu de contexto enxuto: 3 ações de um clique + 1 submenu com o painel.
 // Todas as ferramentas e as 30 ops de administração continuam no popup/painel.
@@ -69,6 +70,10 @@ chrome.runtime.onInstalled.addListener(async () => {
   for (const t of FERRAMENTAS_MENU) {
     chrome.contextMenus.create({ id: "mestre-tool-" + t.id, parentId: "mestre-ferramentas", title: t.title, contexts: ["page", "selection"] });
   }
+  chrome.contextMenus.create({ id: "mestre-img", title: "🖼️ Mestre do PC: Imagem", contexts: ["image"] });
+  for (const item of ITENS_MENU_IMAGEM) {
+    chrome.contextMenus.create({ id: item.id, parentId: "mestre-img", title: item.title, contexts: ["image"] });
+  }
   chrome.contextMenus.create({
     id: "mestre-admin-painel",
     parentId: "mestre-ferramentas",
@@ -88,6 +93,19 @@ chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
 chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   try {
     const menuId = String(info.menuItemId);
+    const acaoImagem = acaoDoMenuImagem(menuId);
+    if (acaoImagem) {
+      const pedido = montarPedidoImagem(acaoImagem, info, tab);
+      if (!pedido) {
+        await notify("Mestre do PC - Imagem", "Tipo de imagem não suportado (use PNG, JPG, WebP, GIF ou BMP).");
+        return;
+      }
+      // Dados (podem ser MBs em data: URLs) vão por storage.session, não por query string.
+      const id = crypto.randomUUID();
+      await chrome.storage.session.set({ ["pendingImagem:" + id]: pedido });
+      await chrome.tabs.create({ url: chrome.runtime.getURL("imagem.html?id=" + id) });
+      return;
+    }
     if (menuId === "mestre-admin-painel") {
       await openToolsWindow("admin", tab);
       return;

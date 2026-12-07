@@ -225,8 +225,8 @@
         </div>
         <div class="stats-grid">
           <div class="stat-card">
-            <div class="stat-number">301</div>
-            <div class="stat-label">Operações MCP</div>
+            <div class="stat-number">486</div>
+            <div class="stat-label">Operações na whitelist</div>
           </div>
           <div class="stat-card">
             <div class="stat-number">29</div>
@@ -292,6 +292,106 @@
             <div class="feature-desc">
               <span class="code-inline">rede-dashboard.js</span> com validação de origem e sem
               <span class="code-inline">trust_remote_code</span> no Prompt Guard.
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Semana de 28/11 a 07/12 -->
+      <div class="section" style="border-color: var(--accent);">
+        <div class="section-header">
+          <span class="section-icon">🛡️</span>
+          <h2 class="section-title">PRs mesclados de 28/11 a 07/12 <span class="new-badge">NOVO</span></h2>
+        </div>
+        <div class="feature-grid">
+          <div class="feature-card" style="border-color: var(--accent);">
+            <div class="feature-title">
+              <span>🛡️</span>
+              Segurança do launcher
+            </div>
+            <div class="feature-desc">
+              Aspas tipográficas bloqueadas e token de sessão endurecido: o token só é injetado no HTML com checagens de origem mais estritas, e <span class="code-inline">/session-bootstrap</span> responde 410 (PR #96). Upload ao VirusTotal exige aprovação humana (PR #108). Backup do registro, admin obrigatório e parâmetros com '-' (PR #88).
+            </div>
+          </div>
+          <div class="feature-card" style="border-color: var(--accent);">
+            <div class="feature-title">
+              <span>🧱</span>
+              Metacaracteres de shell (nesta PR)
+            </div>
+            <div class="feature-desc">
+              <span class="code-inline">validateParam</span> recusa <span class="code-inline">$ ` | &lt; &gt; '</span> em todos os parâmetros de template. <span class="code-inline">&amp;</span> e <span class="code-inline">;</span> continuam permitidos, porque as allowlists de URL e de tarefa precisam deles. <span class="code-inline">resolve()</span> usa função no <span class="code-inline">replace</span>, então <span class="code-inline">$&amp;</span> e <span class="code-inline">$'</span> vindos do usuário não são interpretados (351d932).
+            </div>
+          </div>
+          <div class="feature-card" style="border-color: var(--accent);">
+            <div class="feature-title">
+              <span>🔍</span>
+              Pipeline de segurança
+            </div>
+            <div class="feature-desc">
+              Workflow gratuito com CodeQL, Gitleaks, dependency-review e npm audit (PR #105). CodeQL duplicado removido: o corpo do PR #107 diz que o code scanning já roda pelo default setup do GitHub.
+            </div>
+          </div>
+          <div class="feature-card" style="border-color: var(--accent);">
+            <div class="feature-title">
+              <span>🧩</span>
+              Extensão do navegador
+            </div>
+            <div class="feature-desc">
+              Chat com sugestão de habilidades (#101), acervo de habilidades com copiar e regerar (#102), chat no painel lateral (#103), streaming com botão parar e import/export do acervo (#104). Correções: <span class="code-inline">llm-providers.js</span> no pacote (#99) e ID fixo no manifest com allowlist de origem automática (#100).
+            </div>
+          </div>
+          <div class="feature-card" style="border-color: var(--accent);">
+            <div class="feature-title">
+              <span>🖼️</span>
+              Menu de imagem e OCR (nesta PR, extensão 1.9.0)
+            </div>
+            <div class="feature-desc">
+              Menu de contexto de imagem (95cd8f7); <span class="code-inline">imagem.html</span> com OCR local, tradução e memória (3fb8360); OCR com tesseract.js em worker injetável (11b1848); carregador com fallback pela aba e downscale (44504fb); lógica pura das ações de imagem (488a81a).
+            </div>
+          </div>
+          <div class="feature-card" style="border-color: var(--accent);">
+            <div class="feature-title">
+              <span>🎯</span>
+              Skill Ranking de oportunidade (nesta PR)
+            </div>
+            <div class="feature-desc">
+              Pontua candidatos em dor, monetização, brecha e MVP, em escala de 0 a 10. CLI: <span class="code-inline">node v10/ranking-oportunidade.js candidatos.json [top]</span>. Fica fora da whitelist (62d72b9).
+            </div>
+          </div>
+          <div class="feature-card" style="border-color: var(--accent);">
+            <div class="feature-title">
+              <span>📊</span>
+              Painel e relatórios
+            </div>
+            <div class="feature-desc">
+              Testes passam no runner Windows do Actions (#85); comandos mostram o resultado real (#86); SEM DADOS em vez de CRÍTICO falso na rede (#87); tela inicial em 5 abas (#89); relatório de bateria do Acer Nitro (#93); watchdog do launcher e cache SWR no <span class="code-inline">/status</span> (#94).
+            </div>
+          </div>
+          <div class="feature-card" style="border-color: var(--accent);">
+            <div class="feature-title">
+              <span>🧠</span>
+              Personas, memória e dependências
+            </div>
+            <div class="feature-desc">
+              Personas com editor maior e selo de sync (#91); memória sqlite unificada (#95); alertas do Dependabot remediados na v10 (#98); skill controlar-navegador-extensao (#92).
+            </div>
+          </div>
+          <div class="feature-card" style="border-color: var(--accent);">
+            <div class="feature-title">
+              <span>🛠️</span>
+              Correções diretas na main
+            </div>
+            <div class="feature-desc">
+              <span class="code-inline">admin_*</span> sincronizados com a extensão e 10 testes que falhavam (dcdded4); âncora do ativar-atualizar-tudo na raiz do repositório (dc14524); <span class="code-inline">startup.py</span> de demo sob demanda para Notepad++ (d675f43). Nenhum desses commits aparece na lista de PRs.
+            </div>
+          </div>
+          <div class="feature-card" style="border-color: var(--accent);">
+            <div class="feature-title">
+              <span>⏳</span>
+              Em revisão (abertos)
+            </div>
+            <div class="feature-desc">
+              #110: grava o IP real em X-Forwarded-For (ponte-lan). #111: launcher roda sem admin e pede UAC só nas operações que exigem admin.
             </div>
           </div>
         </div>
@@ -371,7 +471,7 @@
               Skills MCP Importáveis
             </div>
             <div class="feature-desc">
-              Todas as 301 operações MCP agora podem ser importadas como <strong>Skills</strong> no app Snippets & Skills.
+              As operações MCP podem ser importadas como <strong>Skills</strong> no app Snippets & Skills.
               Cada skill tem botão <strong>▶ Executar</strong> para rodar o comando direto do app.
             </div>
           </div>
@@ -700,6 +800,46 @@
         <div class="changelog">
           <div class="changelog-item">
             <span class="tag tag-fix">FIX</span>
+            <strong>07/12</strong> — <span class="code-inline">validateParam</span> bloqueia <span class="code-inline">$ ` | &lt; &gt; '</span> nos parâmetros (351d932)
+          </div>
+          <div class="changelog-item">
+            <span class="tag tag-fix">FIX</span>
+            <strong>07/12</strong> — <span class="code-inline">resolve()</span> não interpreta <span class="code-inline">$&amp;</span> e <span class="code-inline">$'</span> vindos do usuário (351d932)
+          </div>
+          <div class="changelog-item">
+            <span class="tag tag-new">NEW</span>
+            <strong>07/12</strong> — Skill ranking-oportunidade: módulo, CLI, 8 testes e SKILL.md (62d72b9)
+          </div>
+          <div class="changelog-item">
+            <span class="tag tag-new">NEW</span>
+            <strong>07/12</strong> — Menu de contexto de imagem e OCR local, extensão 1.9.0 (95cd8f7, 3fb8360, 11b1848, 44504fb, 488a81a)
+          </div>
+          <div class="changelog-item">
+            <span class="tag tag-fix">FIX</span>
+            <strong>PR #96</strong> — Aspas tipográficas bloqueadas e token de sessão endurecido; <span class="code-inline">/session-bootstrap</span> responde 410
+          </div>
+          <div class="changelog-item">
+            <span class="tag tag-fix">FIX</span>
+            <strong>PR #108</strong> — Upload ao VirusTotal exige aprovação humana; teste de memórias destravado no Windows
+          </div>
+          <div class="changelog-item">
+            <span class="tag tag-fix">FIX</span>
+            <strong>dcdded4</strong> — <span class="code-inline">admin_*</span> sincronizados com a extensão e 10 testes que falhavam (sem PR na lista)
+          </div>
+          <div class="changelog-item">
+            <span class="tag tag-fix">FIX</span>
+            <strong>dc14524</strong> — Âncora do ativar-atualizar-tudo aponta para a raiz do repositório (sem PR na lista)
+          </div>
+          <div class="changelog-item">
+            <span class="tag tag-new">NEW</span>
+            <strong>d675f43</strong> — <span class="code-inline">startup.py</span> de demo sob demanda para Notepad++ (sem PR na lista)
+          </div>
+          <div class="changelog-item">
+            <span class="tag tag-fix">REVISAR</span>
+            <strong>PR #109</strong> — Adiciona a operação <span class="code-inline">instalacao_inicial</span> à whitelist (executa <span class="code-inline">install.ps1</span> com <span class="code-inline">-ExecutionPolicy Bypass</span>) e um botão na aba Início. O corpo do PR não registra aprovação.
+          </div>
+          <div class="changelog-item">
+            <span class="tag tag-fix">FIX</span>
             <strong>V11.2</strong> — Isolamento de PSModulePath do PS 5.1 contra poluicao do PS 7 (MSIX)
           </div>
           <div class="changelog-item">
@@ -773,7 +913,7 @@
 
       <footer style="text-align: center; margin-top: 40px; padding-top: 20px; border-top: 1px solid var(--border); color: #8b949e;">
         <p><strong>Mestre do PC V11.2</strong> — Desenvolvido por JEAN</p>
-        <p style="font-size: 0.85rem; margin-top: 8px;">Versão 11.2.0 | Agosto 2026 | 301 operações MCP</p>
+        <p style="font-size: 0.85rem; margin-top: 8px;">Versão 11.2.0 | Agosto 2026 | 486 operações na whitelist</p>
       </footer>
     </div>
     <script>if("serviceWorker" in navigator){navigator.serviceWorker.register("/sw.js").catch(()=>{});}</script>

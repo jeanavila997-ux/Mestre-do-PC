@@ -87,3 +87,12 @@ test("buscas não aceitam aspas ASCII nem metacaracteres de PowerShell", () => {
     assert.ok(registry.resolve({ id: "busca_google", params: { termo } }).error, `busca_google aceitou ${termo}`);
   }
 });
+
+test("validateParam bloqueia metacaracteres de shell sem quebrar URLs", async () => {
+  const { validateParam } = await import("../operation-registry.js");
+  for (const c of ["$", "`", "|", "<", ">", "'"]) {
+    assert.equal(validateParam("x", `a${c}b`, ".*"), null, `aceitou ${c}`);
+  }
+  const url = "https://pt.wikipedia.org/wiki/Nelore?a=1&b=2;c#topo";
+  assert.equal(validateParam("url", url, "https?://.*"), url);
+});
