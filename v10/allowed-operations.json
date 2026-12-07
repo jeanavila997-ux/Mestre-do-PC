@@ -3342,7 +3342,7 @@
       "category": "Turbo PC",
       "destructive": true,
       "command": "if (-not $env:MESTRE_PROJETO_PATH) { Write-Host \"MESTRE_PROJETO_PATH nao definido.\" -ForegroundColor Red; exit 1 }; & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $env:MESTRE_PROJETO_PATH 'scripts\\turbo-pc.ps1') -Modo otimizar -Confirmar",
-      "description": "Limpa temporários (>24h), crash dumps antigos, miniaturas e caches pnpm/pip/uv; Alto desempenho na tomada; IA na RTX e navegadores no iGPU; Modo de Jogo; efeitos visuais para desempenho. Cria backup, desfazer.ps1 e rodar-como-admin.ps1 em Projetos\\_arquivo\\turbo-AAAAMMDD. Nunca esvazia a Lixeira nem apaga arquivos pessoais, modelos ou o cache npm."
+      "description": "Limpa temporários (>24h), crash dumps antigos, miniaturas e caches pnpm/pip/uv; Alto desempenho na tomada; IA na RTX e navegadores no iGPU; Modo de Jogo; efeitos visuais para desempenho. Compacta arquivos frios com ZIP verificado: logs e relatórios antigos (original apagado só após conferir o zip) e pastas de backup antigas (original mantido). A IA (qwen3.5:4b via Ollama local) classifica os candidatos; a memória vai com embedding (nomic-embed-text) para nota no vault, JSONL e /api/memorias. Cria backup, desfazer.ps1 e rodar-como-admin.ps1 em Projetos\\_arquivo\\turbo-AAAAMMDD. Nunca esvazia a Lixeira nem apaga arquivos pessoais, modelos ou o cache npm."
     },
     {
       "id": "turbo_pc_analisar",
