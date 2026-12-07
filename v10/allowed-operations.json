@@ -62,7 +62,8 @@
       "category": "Segurança",
       "destructive": false,
       "command": "Update-MpSignature -UpdateSource MicrosoftUpdateServer",
-      "description": "Atualiza Assinaturas do Windows Defender."
+      "description": "Atualiza Assinaturas do Windows Defender.",
+      "requerAdmin": true
     },
     {
       "id": "limpeza_rapida_completa",
@@ -483,7 +484,8 @@
       "category": "Disco",
       "destructive": false,
       "command": "chkdsk C: /f /r; Write-Host \"✅ CHKDSK agendado para o próximo boot!\" -ForegroundColor Green",
-      "description": "CHKDSK Verificação Rápida."
+      "description": "CHKDSK Verificação Rápida.",
+      "requerAdmin": true
     },
     {
       "id": "otimizar_desfragmentar_disco",
@@ -491,7 +493,8 @@
       "category": "Disco",
       "destructive": false,
       "command": "Optimize-Volume -DriveLetter C -Defrag -Verbose",
-      "description": "Otimizar / Desfragmentar Disco."
+      "description": "Otimizar / Desfragmentar Disco.",
+      "requerAdmin": true
     },
     {
       "id": "trim_ssd",
@@ -499,7 +502,8 @@
       "category": "Outros",
       "destructive": false,
       "command": "Optimize-Volume -DriveLetter C -ReTrim -Verbose; Write-Host \"✅ TRIM executado!\" -ForegroundColor Green",
-      "description": "Trim SSD."
+      "description": "Trim SSD.",
+      "requerAdmin": true
     },
     {
       "id": "verificar_saude_do_disco_smart",
@@ -555,7 +559,8 @@
       "category": "Outros",
       "destructive": false,
       "command": "ipconfig /flushdns; ipconfig /release; ipconfig /renew; Write-Host \"✅ IP renovado!\" -ForegroundColor Green",
-      "description": "Faz o flush do DNS e renova o endereço IP da máquina."
+      "description": "Faz o flush do DNS e renova o endereço IP da máquina.",
+      "requerAdmin": true
     },
     {
       "id": "resetar_pilha_tcp_ip",
@@ -899,7 +904,8 @@
       "category": "Outros",
       "destructive": false,
       "command": "shutdown /r /fw /t 5; Write-Host \"🔄 Reiniciando para UEFI em 5s...\" -ForegroundColor Cyan",
-      "description": "Reinicia para BIOS/UEFI."
+      "description": "Reinicia para BIOS/UEFI.",
+      "requerAdmin": true
     },
     {
       "id": "git_status_do_projeto",
@@ -995,7 +1001,8 @@
       "category": "Privacidade",
       "destructive": true,
       "command": "Get-AppxPackage -AllUsers Microsoft.549981C3F5F10 | Remove-AppxPackage -EA 0; Write-Host \"✅ Cortana removida!\" -ForegroundColor Green",
-      "description": "Remove Cortana."
+      "description": "Remove Cortana.",
+      "requerAdmin": true
     },
     {
       "id": "remover_aplicativos_padrao_desnecessarios",
@@ -1035,7 +1042,8 @@
       "category": "Privacidade",
       "destructive": false,
       "command": "sc stop DiagTrack; sc config DiagTrack start= disabled; sc stop dmwappushservice; sc config dmwappushservice start= disabled; Write-Host \"✅ Telemetria desativada!\" -ForegroundColor Green",
-      "description": "Remove Telemetria da Microsoft."
+      "description": "Remove Telemetria da Microsoft.",
+      "requerAdmin": true
     },
     {
       "id": "listar_todos_os_apps_instalados",
@@ -1043,7 +1051,8 @@
       "category": "Outros",
       "destructive": false,
       "command": "Get-AppxPackage -AllUsers | Select-Object Name,PackageFullName | Sort-Object Name | Format-Table -AutoSize",
-      "description": "Lista Todos os Apps Instalados."
+      "description": "Lista Todos os Apps Instalados.",
+      "requerAdmin": true
     },
     {
       "id": "verificar_status_do_windows_defender",
@@ -1059,7 +1068,8 @@
       "category": "Defender",
       "destructive": false,
       "command": "Update-MpSignature; Write-Host \"✅ Definições atualizadas!\" -ForegroundColor Green",
-      "description": "Atualiza Definições do Defender."
+      "description": "Atualiza Definições do Defender.",
+      "requerAdmin": true
     },
     {
       "id": "scan_rapido_com_defender",
@@ -1067,7 +1077,8 @@
       "category": "Defender",
       "destructive": false,
       "command": "Start-MpScan -ScanType QuickScan; Write-Host \"✅ Scan rápido iniciado!\" -ForegroundColor Green",
-      "description": "Executa um scan rápido no Defender."
+      "description": "Executa um scan rápido no Defender.",
+      "requerAdmin": true
     },
     {
       "id": "scan_completo_com_defender",
@@ -1075,7 +1086,8 @@
       "category": "Defender",
       "destructive": false,
       "command": "Start-MpScan -ScanType FullScan; Write-Host \"✅ Scan completo iniciado!\" -ForegroundColor Green",
-      "description": "Scan Completo com Defender."
+      "description": "Scan Completo com Defender.",
+      "requerAdmin": true
     },
     {
       "id": "verificar_firewall_do_windows",
@@ -1091,7 +1103,8 @@
       "category": "Outros",
       "destructive": false,
       "command": "Set-NetFirewallProfile -Profile Domain,Public,Private -Enabled True; Write-Host \"✅ Firewall ativado!\" -ForegroundColor Green",
-      "description": "Ativar Firewall em todos os perfis."
+      "description": "Ativar Firewall em todos os perfis.",
+      "requerAdmin": true
     },
     {
       "id": "ver_regras_de_firewall_ativas",
@@ -1115,7 +1128,8 @@
       "category": "Limpeza",
       "destructive": false,
       "command": "Set-DnsClientServerAddress -InterfaceIndex ((Get-NetAdapter | Where-Object Status -eq \"Up\").InterfaceIndex) -ServerAddresses \"1.1.1.1\",\"1.0.0.1\"; Write-Host \"✅ DNS Cloudflare definido!\" -ForegroundColor Green",
-      "description": "DNS Cloudflare Seguro."
+      "description": "DNS Cloudflare Seguro.",
+      "requerAdmin": true
     },
     {
       "id": "dns_google_8_8_8_8",
@@ -1123,7 +1137,8 @@
       "category": "Limpeza",
       "destructive": false,
       "command": "Set-DnsClientServerAddress -InterfaceIndex ((Get-NetAdapter | Where-Object Status -eq \"Up\").InterfaceIndex) -ServerAddresses \"8.8.8.8\",\"8.8.4.4\"; Write-Host \"✅ DNS Google definido!\" -ForegroundColor Green",
-      "description": "DNS Google."
+      "description": "DNS Google.",
+      "requerAdmin": true
     },
     {
       "id": "dns_opendns_familia",
@@ -1131,7 +1146,8 @@
       "category": "Limpeza",
       "destructive": false,
       "command": "Set-DnsClientServerAddress -InterfaceIndex ((Get-NetAdapter | Where-Object Status -eq \"Up\").InterfaceIndex) -ServerAddresses \"208.67.222.123\",\"208.67.220.123\"; Write-Host \"✅ DNS OpenDNS Family definido!\" -ForegroundColor Green",
-      "description": "DNS OpenDNS."
+      "description": "DNS OpenDNS.",
+      "requerAdmin": true
     },
     {
       "id": "restaurar_dns_automatico_dhcp",
@@ -1139,7 +1155,8 @@
       "category": "Limpeza",
       "destructive": false,
       "command": "Set-DnsClientServerAddress -InterfaceIndex ((Get-NetAdapter | Where-Object Status -eq \"Up\").InterfaceIndex) -ResetServerAddresses; Write-Host \"✅ DNS automático restaurado!\" -ForegroundColor Green",
-      "description": "Restaura DNS Automático."
+      "description": "Restaura DNS Automático.",
+      "requerAdmin": true
     },
     {
       "id": "bloquear_telemetria_microsoft_no_hosts",
@@ -1163,7 +1180,8 @@
       "category": "Destrutiva",
       "destructive": true,
       "command": "Disable-NetAdapterBinding -Name \"*\" -ComponentID ms_tcpip6 -EA 0; Write-Host \"✅ IPv6 desativado!\" -ForegroundColor Green",
-      "description": "Desativa IPv6."
+      "description": "Desativa IPv6.",
+      "requerAdmin": true
     },
     {
       "id": "verificar_vpn_proxy_ativo",
@@ -1308,7 +1326,8 @@
       "category": "Outros",
       "destructive": false,
       "command": "Get-AppxPackage -AllUsers | Select-Object Name,PackageFullName | Sort-Object Name | Export-Csv '$env:USERPROFILE\\Desktop\\apps-instalados.csv' -NoTypeInformation; Write-Host '✅ Lista exportada para a Área de Trabalho!' -ForegroundColor Green",
-      "description": "Exporta Lista de Apps Instalados."
+      "description": "Exporta Lista de Apps Instalados.",
+      "requerAdmin": true
     },
     {
       "id": "backup_de_hosts",
@@ -2481,7 +2500,8 @@
       "category": "Segurança",
       "destructive": true,
       "command": "Set-ExecutionPolicy AllSigned -Scope LocalMachine -Force; Write-Host '✅ PowerShell restrito a scripts assinados!' -ForegroundColor Green",
-      "description": "Ativar Bloqueio de Script Powershell."
+      "description": "Ativar Bloqueio de Script Powershell.",
+      "requerAdmin": true
     },
     {
       "id": "velocidade_de_download_teste_rapido",
@@ -3784,7 +3804,8 @@
       "category": "Backup",
       "destructive": false,
       "command": "vssadmin list shadows; vssadmin list shadowstorage",
-      "description": "Lista as cópias de sombra (pontos de restauração) e o espaço reservado para elas."
+      "description": "Lista as cópias de sombra (pontos de restauração) e o espaço reservado para elas.",
+      "requerAdmin": true
     },
     {
       "id": "listar_backups_registro",
@@ -3928,7 +3949,8 @@
       "category": "Administração Local",
       "destructive": true,
       "command": "netsh winsock reset; netsh interface ip reset; ipconfig /flushdns; Write-Host 'Reset concluído. Reinicie o PC para aplicar.' -ForegroundColor Green",
-      "description": "Zera a pilha Winsock e TCP/IP (resolve internet intermitente/corrompida). Pede reinício após rodar. Exige confirmação."
+      "description": "Zera a pilha Winsock e TCP/IP (resolve internet intermitente/corrompida). Pede reinício após rodar. Exige confirmação.",
+      "requerAdmin": true
     },
     {
       "id": "adm_local_limpar_winsxs",
@@ -3936,7 +3958,8 @@
       "category": "Administração Local",
       "destructive": true,
       "command": "Dism /Online /Cleanup-Image /StartComponentCleanup /NoRestart",
-      "description": "Remove pacotes de atualização substituídos, liberando GBs na pasta WinSxS. Não permite desinstalar updates depois. Exige confirmação."
+      "description": "Remove pacotes de atualização substituídos, liberando GBs na pasta WinSxS. Não permite desinstalar updates depois. Exige confirmação.",
+      "requerAdmin": true
     },
     {
       "id": "perf_inventario",
@@ -4510,7 +4533,8 @@
         "dono": "^[a-zA-Z0-9._\\-]{1,64}$",
         "grupo": "^[a-zA-Z0-9._\\-]{1,64}$"
       },
-      "description": "chown user:group."
+      "description": "chown user:group.",
+      "requerAdmin": true
     },
     {
       "id": "chown_user_only",
@@ -4522,7 +4546,8 @@
         "caminho": "^[a-zA-Z0-9\\\\._:\\-\\/ ]{1,260}$",
         "dono": "^[a-zA-Z0-9._\\-]{1,64}$"
       },
-      "description": "chown user."
+      "description": "chown user.",
+      "requerAdmin": true
     },
     {
       "id": "verificar_permissoes_icacls",
@@ -4649,7 +4674,8 @@
       "params": {
         "caminho": "^[a-zA-Z0-9\\\\._:\\-\\/ ]{1,260}$"
       },
-      "description": "Alterar Proprietário do Arquivo."
+      "description": "Alterar Proprietário do Arquivo.",
+      "requerAdmin": true
     },
     {
       "id": "aplicar_permissoes_recursivas",
@@ -4733,7 +4759,8 @@
       "category": "Rede",
       "destructive": false,
       "command": "ipconfig /flushdns; ipconfig /release; Start-Sleep -Seconds 2; ipconfig /renew; Write-Host '✅ DNS flush e IP renovado!' -ForegroundColor Green",
-      "description": "Flush DNS + Renovar IP."
+      "description": "Flush DNS + Renovar IP.",
+      "requerAdmin": true
     },
     {
       "id": "rede_arp_cache",
@@ -4941,7 +4968,8 @@
       "category": "UWP",
       "destructive": false,
       "command": "Get-AppxPackage -AllUsers | Select-Object Name,Version,Architecture,InstallLocation | Sort-Object Name | Format-Table -AutoSize -Wrap",
-      "description": "Lista Todos os Apps UWP."
+      "description": "Lista Todos os Apps UWP.",
+      "requerAdmin": true
     },
     {
       "id": "uwp_reinstalar_todos_apps_padrao",
@@ -4949,7 +4977,8 @@
       "category": "UWP",
       "destructive": true,
       "command": "Get-AppxPackage -AllUsers | Foreach { Add-AppxPackage -DisableDevelopmentMode -Register \"$($_.InstallLocation)\\AppXManifest.xml\" -ErrorAction SilentlyContinue }; Write-Host \"✅ Apps UWP reinstalados!\" -ForegroundColor Green",
-      "description": "Reinstalar Todos Apps Padrão."
+      "description": "Reinstalar Todos Apps Padrão.",
+      "requerAdmin": true
     },
     {
       "id": "uwp_reset_app_especifico",
@@ -4981,7 +5010,8 @@
       "category": "SSD",
       "destructive": false,
       "command": "$drives = Get-PhysicalDisk | Where-Object {$_.MediaType -eq 'SSD' -or $_.MediaType -eq 'Unspecified'}; foreach($drive in $drives) { $driveLetter = (Get-Partition -DiskNumber $drive.DeviceId | Where-Object {$_.DriveLetter}).DriveLetter; if($driveLetter) { Write-Host \"Otimizando drive $driveLetter...\" -ForegroundColor Yellow; Optimize-Volume -DriveLetter $driveLetter -ReTrim -Verbose } }; Write-Host \"✅ TRIM executado nos SSDs!\" -ForegroundColor Green",
-      "description": "Otimizar TRIM."
+      "description": "Otimizar TRIM.",
+      "requerAdmin": true
     },
     {
       "id": "ssd_verificar_saude_completa",
@@ -5038,7 +5068,8 @@
       "category": "Tarefas",
       "destructive": true,
       "command": "$taskName = 'MestrePC-LimpezaDiaria'; $script = 'Remove-Item \"$env:TEMP\\*\" -Recurse -Force -EA 0; Clear-RecycleBin -Force -EA 0'; $action = New-ScheduledTaskAction -Execute 'PowerShell.exe' -Argument \"-NoProfile -WindowStyle Hidden -Command \\\"$script\\\"\"; $trigger = New-ScheduledTaskTrigger -Daily -At 3am; $principal = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -RunLevel Highest; Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Principal $principal -Force; Write-Host \"✅ Tarefa '$taskName' agendada diariamente às 03:00!\" -ForegroundColor Green",
-      "description": "Agendar Limpeza Diária Automática."
+      "description": "Agendar Limpeza Diária Automática.",
+      "requerAdmin": true
     },
     {
       "id": "webhook_enviar_status_para_discord",
@@ -5228,7 +5259,8 @@
       "params": {
         "caminho_arquivo": "^[a-zA-Z0-9\\\\._:\\-\\/ ]{1,260}$"
       },
-      "description": "Alterar Proprietário para Administradores."
+      "description": "Alterar Proprietário para Administradores.",
+      "requerAdmin": true
     },
     {
       "id": "listar_arquivos_sem_dono",
@@ -5619,7 +5651,8 @@
       "params": {
         "usuario": "^[a-zA-Z0-9_. -]{1,24}$"
       },
-      "description": "Concede permissão de administrador a uma conta local existente. Exige confirmação antes de executar."
+      "description": "Concede permissão de administrador a uma conta local existente. Exige confirmação antes de executar.",
+      "requerAdmin": true
     },
     {
       "id": "adm_local_remover_admin",
@@ -5663,7 +5696,8 @@
       "params": {
         "servico": "^[a-zA-Z0-9_.-]{1,64}$"
       },
-      "description": "Reinicia um serviço do Windows pelo nome interno (ex.: Spooler, WSearch). Exige confirmação antes de executar."
+      "description": "Reinicia um serviço do Windows pelo nome interno (ex.: Spooler, WSearch). Exige confirmação antes de executar.",
+      "requerAdmin": true
     },
     {
       "id": "adm_local_liberar_porta",
@@ -5675,7 +5709,8 @@
         "porta": "^[0-9]{1,5}$",
         "nome": "^[a-zA-Z0-9 _-]{1,32}$"
       },
-      "description": "Cria uma regra que permite tráfego TCP de entrada numa porta (ex.: servidor de teste). Exige confirmação antes de executar."
+      "description": "Cria uma regra que permite tráfego TCP de entrada numa porta (ex.: servidor de teste). Exige confirmação antes de executar.",
+      "requerAdmin": true
     },
     {
       "id": "adm_local_bloquear_site_hosts",
@@ -5697,7 +5732,8 @@
       "params": {
         "letra": "^[a-zA-Z]$"
       },
-      "description": "Desfragmenta/otimiza uma unidade HDD/SSD (em SSD o Windows executa manutenção TRIM). Exige confirmação antes de executar."
+      "description": "Desfragmenta/otimiza uma unidade HDD/SSD (em SSD o Windows executa manutenção TRIM). Exige confirmação antes de executar.",
+      "requerAdmin": true
     },
     {
       "id": "perf_previsao",
@@ -5796,7 +5832,8 @@
         "caminho": "^[a-zA-Z]:(\\\\[a-zA-Z0-9 _-]{1,64}(\\.[a-zA-Z0-9_-]{1,10})?){1,12}$",
         "conta": "^[a-zA-Z0-9_. -]{1,24}$"
       },
-      "description": "Dá ao grupo Administradores e à conta escolhida acesso total (leitura/escrita) a uma pasta pertencente a outro usuário — necessária para ler arquivos de perfis antigos. Exige confirmação."
+      "description": "Dá ao grupo Administradores e à conta escolhida acesso total (leitura/escrita) a uma pasta pertencente a outro usuário — necessária para ler arquivos de perfis antigos. Exige confirmação.",
+      "requerAdmin": true
     },
     {
       "id": "perf_excluir_perfil_disco",
@@ -5816,7 +5853,8 @@
       "params": {
         "conta": "^[a-zA-Z0-9_. -]{1,24}$"
       },
-      "description": "Remove a conta local do Windows (o perfil no disco fica preservado para transferência). Use só após integrar os dados. Exige confirmação."
+      "description": "Remove a conta local do Windows (o perfil no disco fica preservado para transferência). Use só após integrar os dados. Exige confirmação.",
+      "requerAdmin": true
     },
     {
       "id": "busca_google",
