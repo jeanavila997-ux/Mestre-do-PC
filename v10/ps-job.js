@@ -67,7 +67,7 @@ const EPILOGO = [
   "  $__mestreAdmin = $false",
   "  try { $__mestreAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator) } catch { }",
   "  $__mestrePermissao = @($Error | Where-Object { $_.CategoryInfo.Category -eq 'PermissionDenied' -or $_.Exception -is [System.UnauthorizedAccessException] -or \"$_\" -match 'requires elevation|requer eleva|\\b740\\b|Acesso negado|Access is denied' }).Count -gt 0",
-  "  if ($__mestrePermissao -and -not $__mestreAdmin) { Write-Host '[MESTRE] Este comando precisa de administrador. Inicie o Mestre do PC como administrador e rode de novo.' -ForegroundColor Yellow }",
+  "  if ($__mestrePermissao -and -not $__mestreAdmin) { Write-Host '[MESTRE] Este comando precisa de administrador, mas ainda não está marcado para pedir o UAC (requerAdmin no catálogo). Não abra o Mestre como administrador: peça para marcar este comando.' -ForegroundColor Yellow }",
   `  if ($__mestreErros -lt 0) { exit ${CODIGO_SAIDA.FALHOU} }`,
   `  if ($null -ne $__mestreNativo -and $__mestreNativo -ne 0) { Write-Host ("[MESTRE] O programa terminou com código $__mestreNativo.") -ForegroundColor Red; exit ${CODIGO_SAIDA.FALHOU} }`,
   `  Write-Host ("[MESTRE] Concluído com $__mestreErros erro(s). Veja as linhas [ERRO] acima.") -ForegroundColor Yellow`,
