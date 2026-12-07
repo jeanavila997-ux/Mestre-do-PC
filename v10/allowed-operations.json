@@ -3345,6 +3345,14 @@
       "description": "Limpa temporários (>24h), crash dumps antigos, miniaturas e caches pnpm/pip/uv; Alto desempenho na tomada; IA na RTX e navegadores no iGPU; Modo de Jogo; efeitos visuais para desempenho. Cria backup, desfazer.ps1 e rodar-como-admin.ps1 em Projetos\\_arquivo\\turbo-AAAAMMDD. Nunca esvazia a Lixeira nem apaga arquivos pessoais, modelos ou o cache npm."
     },
     {
+      "id": "turbo_pc_analisar",
+      "title": "Turbo PC: analisar com IA (só leitura)",
+      "category": "Turbo PC",
+      "destructive": false,
+      "command": "if (-not $env:MESTRE_PROJETO_PATH) { Write-Host \"MESTRE_PROJETO_PATH nao definido.\" -ForegroundColor Red; exit 1 }; & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $env:MESTRE_PROJETO_PATH 'scripts\\turbo-pc.ps1') -Modo analisar",
+      "description": "Coleta candidatos de limpeza/compactação (backups antigos do Turbo e do Mestre, logs, relatórios do WER) e pede ao modelo local (qwen3.5:4b via Ollama) para classificar cada um como limpar/compactar/manter. Devolve o plano em JSON pt-BR e registra a análise na memória do Mestre (nota no vault com embedding nomic-embed-text). Nada é apagado ou modificado."
+    },
+    {
       "id": "admin_reiniciar_mestre",
       "title": "Reiniciar o Mestre do PC",
       "category": "Administração",

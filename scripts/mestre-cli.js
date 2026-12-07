@@ -160,7 +160,7 @@ async function executarIA(args) {
 
 function lerArgumentosTurbo(lista) {
   const [modo = "diagnostico", ...resto] = lista;
-  if (modo !== "diagnostico" && modo !== "otimizar") throw new Error(`Modo do turbo inválido: ${modo}. Use diagnostico ou otimizar.`);
+  if (modo !== "diagnostico" && modo !== "analisar" && modo !== "otimizar") throw new Error(`Modo do turbo inválido: ${modo}. Use diagnostico, analisar ou otimizar.`);
   const opcoes = { modo, confirmar: false };
   for (const atual of resto) {
     if (atual === "--confirmar") opcoes.confirmar = true;

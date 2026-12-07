@@ -3,16 +3,25 @@
   Turbo PC — revisão e melhoria do Windows pelo Mestre do PC.
 .DESCRIPTION
   -Modo diagnostico : somente leitura. Devolve JSON com rótulos em pt-BR.
+  -Modo analisar    : somente leitura. IA (Ollama local) classifica candidatos de limpeza e
+                      compactação (backups antigos, logs, relatórios do WER) e a análise vai
+                      para a memória do Mestre (nota no vault + embedding nomic-embed-text).
   -Modo otimizar    : exige -Confirmar. Cria backup + desfazer.ps1 + rodar-como-admin.ps1
                       + relatório na pasta de backup. Nunca esvazia a Lixeira, nunca apaga
                       Downloads/Documentos/Desktop nem modelos do Ollama, não mexe no cache npm.
+                      Inclui: compactação de arquivos frios (ZIP verificado antes de apagar
+                      o original), compreensão por IA e memória persistida com embedding.
 #>
 [CmdletBinding()]
 param(
-  [ValidateSet('diagnostico','otimizar')][string]$Modo = 'diagnostico',
+  [ValidateSet('diagnostico','analisar','otimizar')][string]$Modo = 'diagnostico',
   [switch]$Confirmar,
   [string]$PastaBackup,
-  [switch]$SemTamanhos
+  [switch]$SemTamanhos,
+  [switch]$SemIa,
+  [switch]$SemMemoria,
+  # Compacta e DELETA a pasta original já verificada (backups antigos). Padrão: mantém o original.
+  [switch]$ApagarOriginaisCompactados
 )
 
 $ErrorActionPreference = 'Continue'
@@ -40,6 +49,206 @@ function Get-TamanhoGB([string]$Caminho) {
     $s = (Get-ChildItem -LiteralPath $Caminho -Recurse -Force -File -ErrorAction SilentlyContinue | Measure-Object Length -Sum).Sum
     return [math]::Round(([double]$s) / 1GB, 2)
   } catch { return 'sem_acesso' }
+}
+
+function Add-Type-Zip {
+  try { Add-Type -AssemblyName System.IO.Compression.FileSystem -ErrorAction Stop } catch {}
+}
+
+function Get-CandidatosCompactacao {
+  # Fontes seguras (allowlist): nunca Downloads/Documentos/Desktop nem dados pessoais.
+  # A IA decide sobre metadados; os caminhos ficam só neste script, resolvidos pelo id.
+  $projeto = Join-Path $env:USERPROFILE 'Programas\Mestre-do-PC'
+  if ($env:MESTRE_PROJETO_PATH) { $projeto = $env:MESTRE_PROJETO_PATH }
+  $fontes = @(
+    @{ tipo = 'pastas_de_backup_turbo'; caminho = (Join-Path $env:USERPROFILE 'Projetos\_arquivo'); filtro = 'turbo-*'; idadeMinima = 30; regeneravel = $false }
+    @{ tipo = 'backups_mestre'; caminho = (Join-Path $env:USERPROFILE 'MestrePC-Backups'); filtro = '*'; idadeMinima = 90; regeneravel = $false }
+    @{ tipo = 'logs_mestre'; caminho = (Join-Path $projeto 'logs'); filtro = '*.log,*.txt'; idadeMinima = 90; regeneravel = $true }
+    @{ tipo = 'relatorios_wer'; caminho = (Join-Path $env:LOCALAPPDATA 'Microsoft\Windows\WER\ReportArchive'); filtro = '*'; idadeMinima = 90; regeneravel = $true }
+  )
+  $out = @(); $id = 0
+  foreach ($f in $fontes) {
+    if (-not (Test-Path -LiteralPath $f.caminho)) { continue }
+    if ($f.filtro -eq '*.log,*.txt') {
+      $filtros = $f.filtro.Split(',')
+      foreach ($fl in $filtros) {
+        Get-ChildItem -LiteralPath $f.caminho -Force -File -Filter $fl -ErrorAction SilentlyContinue |
+          Where-Object { $_.LastWriteTime -lt (Get-Date).AddDays(-$f.idadeMinima) } | ForEach-Object {
+            $id++
+            $out += [ordered]@{ id = $id; tipo = $f.tipo; nome = $_.Name; caminho = $_.FullName; idade_dias = [int]((Get-Date) - $_.LastWriteTime).TotalDays; mb = [math]::Round($_.Length / 1MB, 2); regeneravel = $f.regeneravel }
+          }
+      }
+    } else {
+      Get-ChildItem -LiteralPath $f.caminho -Force -Directory -Filter $f.filtro -ErrorAction SilentlyContinue |
+        Where-Object { $_.LastWriteTime -lt (Get-Date).AddDays(-$f.idadeMinima) } | ForEach-Object {
+          $mb = Get-TamanhoGB $_.FullName
+          if ($mb -isnot [double] -or $mb -le 0) { return }
+          $id++
+          $out += [ordered]@{ id = $id; tipo = $f.tipo; nome = $_.Name; caminho = $_.FullName; idade_dias = [int]((Get-Date) - $_.LastWriteTime).TotalDays; mb = [math]::Round($mb, 2); regeneravel = $f.regeneravel }
+        }
+    }
+    if ($out.Count -ge 60) { break }
+  }
+  return $out
+}
+
+function Invoke-Compreensao([object[]]$Candidatos) {
+  # IA de compreensão (Ollama local): recebe apenas metadados (nome, tipo, idade, tamanho),
+  # nunca o conteúdo dos arquivos. Devolve decisões por id; qualquer falha cai na heurística.
+  $url = $env:MESTRE_OLLAMA_URL; if (-not $url) { $url = 'http://127.0.0.1:11434' }
+  $modelo = $env:MESTRE_TURBO_MODEL; if (-not $modelo) { $modelo = 'qwen3.5:4b' }
+  $lista = @($Candidatos | Select-Object -First 40 | ForEach-Object { [ordered]@{ id = $_.id; tipo = $_.tipo; nome = $_.nome; dias = $_.idade_dias; mb = $_.mb } })
+  $prompt = "Voce classifica itens de manutencao do Windows em pt-BR. Regras: 'limpar' so para logs, temporarios e dados regeneraveis; 'compactar' para dados antigos que devem ficar arquivados (backups, relatorios); 'manter' se houver qualquer duvida ou arquivo pessoal (.pdf, .epub, .docx, foto, video). Responda APENAS JSON com o formato {\"decisoes\":[{\"id\":1,\"acao\":\"limpar|compactar|manter\",\"motivo\":\"ate 60 caracteres\",\"risco\":\"baixo|medio|alto\"}]} para cada item da lista. Lista: " + ($lista | ConvertTo-Json -Depth 3 -Compress)
+  try {
+    Add-Type -AssemblyName System.Web -ErrorAction SilentlyContinue
+    $corpo = [ordered]@{ model = $modelo; messages = @(@{ role = 'user'; content = $prompt }); stream = $false; format = 'json'; keep_alive = '5m'; options = [ordered]@{ temperature = 0; num_ctx = 2048; num_predict = 1024 } }
+    $bytes = [Text.Encoding]::UTF8.GetBytes(($corpo | ConvertTo-Json -Depth 8 -Compress))
+    $resp = Invoke-RestMethod -Uri "$url/api/chat" -Method Post -Body $bytes -ContentType 'application/json; charset=utf-8' -TimeoutSec 300
+    $decisoesIa = ($resp.message.content | ConvertFrom-Json).decisoes
+    $mapa = @{}
+    foreach ($d in $decisoesIa) {
+      if (-not ($Candidatos | Where-Object { $_.id -eq $d.id })) { continue }
+      if ($d.acao -notin 'limpar','compactar','manter') { continue }
+      $mapa[[int]$d.id] = [ordered]@{ acao = [string]$d.acao; motivo = ([string]$d.motivo).Substring(0, [Math]::Min(60, ([string]$d.motivo).Length)); risco = ([string]$d.risco).Substring(0, [Math]::Min(10, ([string]$d.risco).Length)) }
+    }
+    return @{ mapa = $mapa; modelo = $modelo; usada = ($mapa.Count -gt 0) }
+  } catch {
+    return @{ mapa = @{}; modelo = $modelo; usada = $false; falha = ($_.Exception.Message).Substring(0, [Math]::Min(150, ($_.Exception.Message).Length)) }
+  }
+}
+
+function Resolve-acaoItem($Candidato, $Decisoes, $IaUsada) {
+  $acao = $null
+  if ($IaUsada -and $Decisoes.ContainsKey($Candidato.id)) { $acao = [string]$Decisoes[$Candidato.id].acao }
+  if (-not $acao) {
+    # Heurística quando a IA não se pronunciou sobre o item (ou está offline)
+    if ($Candidato.tipo -in 'logs_mestre','relatorios_wer') { $acao = 'compactar' }
+    elseif ($Candidato.idade_dias -ge 180) { $acao = 'compactar' }
+    else { $acao = 'manter' }
+  }
+  if ($acao -eq 'limpar' -and -not $Candidato.regeneravel) { $acao = 'manter' } # nunca 'limpara' dado não regenerável
+  if ($acao -notin 'limpar','compactar') { $acao = 'manter' }
+  return $acao
+}
+
+function Invoke-Compactacao($Candidatos, $Decisoes, $IaUsada) {
+  # Compacta com ZIP e só apaga o original depois de conferir as entradas do arquivo.
+  Add-Type-Zip
+  $resultados = New-Object System.Collections.ArrayList
+  $carimbo = Get-Date -Format 'yyyyMMdd-HHmmss'
+  foreach ($grupo in @('logs_mestre','relatorios_wer','pastas_de_backup_turbo','backups_mestre')) {
+    $itens = @($Candidatos | Where-Object { $_.tipo -eq $grupo })
+    if (-not $itens.Count) { continue }
+    $arquivos = @{}
+    foreach ($it in $itens) {
+      $acao = Resolve-acaoItem $it $Decisoes $IaUsada
+      $dec = if ($Decisoes.ContainsKey($it.id)) { $Decisoes[$it.id] } else { $null }
+      if ($acao -eq 'manter') { [void]$resultados.Add([ordered]@{ item = $it.nome; acao = 'manter'; motivo = if ($dec) { $dec.motivo } else { 'idade ou regra' } }); continue }
+      $arquivos[$it.id] = $it
+    }
+    if (-not $arquivos.Count) { continue }
+    if ($grupo -in 'logs_mestre','relatorios_wer') {
+      # Regeneráveis: um ZIP por grupo/carimbo; originais apagados só se o ZIP guardar todos
+      $pares = @($arquivos.Values | ForEach-Object { ,$_ })
+      $zip = Join-Path ($pares[0].caminho | Split-Path) ($grupo + "-$carimbo.zip")
+      $nomes = @($pares | ForEach-Object { $_.nome })
+      try {
+        $origemBytes = 0L
+        foreach ($p in $pares) { $origemBytes += (Get-Item -LiteralPath $p.caminho).Length }
+        if (Test-Path -LiteralPath $zip -PathType Leaf) { $origemBytes = 0; [void]$resultados.Add([ordered]@{ item = $zip | Split-Path -Leaf; acao = 'pulou'; motivo = 'zip deste carimbo já existe' }); continue }
+        Compress-Archive -Path @($pares | ForEach-Object { $_.caminho }) -DestinationPath $zip -CompressionLevel Optimal -Force -ErrorAction Stop
+        $zipOk = Test-ZipIntegro $zip $nomes $nomes.Count
+        if (-not $zipOk) { throw 'conteúdo do zip não confer' }
+        foreach ($p in $pares) { Remove-Item -LiteralPath $p.caminho -Force -ErrorAction SilentlyContinue }
+        $zipMB = [math]::Round((Get-Item -LiteralPath $zip).Length / 1MB, 2)
+        Add-Liberado "Compactado: $grupo" (($origemBytes / 1MB) - $zipMB) "$($pares.Count) itens -> $(Split-Path $zip -Leaf)"
+        [void]$resultados.Add([ordered]@{ item = $zip | Split-Path -Leaf; acao = 'compactar'; conteudo = $pares.Count; mb_originais = [math]::Round($origemBytes / 1MB, 2); mb_zip = $zipMB; apagados_apos_verificar = $pares.Count })
+      } catch { [void]$resultados.Add([ordered]@{ item = $grupo; acao = 'pulou'; motivo = ($_.Exception.Message).Substring(0, [Math]::Min(90, ($_.Exception.Message).Length)) }) }
+    } else {
+      foreach ($p in $arquivos.Values) {
+        $dec = if ($Decisoes.ContainsKey($p.id)) { $Decisoes[$p.id] } else { $null }
+        $zip = [IO.Path]::ChangeExtension($p.caminho, '.zip')
+        if (Test-Path -LiteralPath $zip -PathType Leaf) { [void]$resultados.Add([ordered]@{ item = $p.nome; acao = 'pulou'; motivo = 'zip já existe' }); continue }
+        try {
+          $arquivosAntes = @(Get-ChildItem -LiteralPath $p.caminho -Recurse -Force -File -ErrorAction SilentlyContinue)
+          Compress-Archive -Path $p.caminho -DestinationPath $zip -CompressionLevel Optimal -Force -ErrorAction Stop
+          $zipOk = Test-ZipIntegro $zip @($arquivosAntes.Name) $arquivosAntes.Count
+          if (-not $zipOk) { throw 'conteúdo do zip não confer' }
+          $zipMB = [math]::Round((Get-Item -LiteralPath $zip).Length / 1MB, 2)
+          if ($ApagarOriginaisCompactados) {
+            Remove-Item -LiteralPath $p.caminho -Recurse -Force -ErrorAction SilentlyContinue
+            Add-Liberado "Compactado: $($p.nome)" (($p.mb * 1MB) / 1MB - $zipMB) "+deletou original (ApagarOriginaisCompactados)"
+            $apagou = $true
+          } else { Add-Liberado "Compactado: $($p.nome)" $p.mb "original mantido; apague-o depois se quiser os $([math]::Round($p.mb - $zipMB, 2)) GB de volta"; $apagou = $false }
+          [void]$resultados.Add([ordered]@{ item = $p.nome; acao = 'compactar'; mb_originais = $p.mb; mb_zip = $zipMB; zip = ($zip | Split-Path -Leaf); original_apagado = $apagou; motivo = if ($dec) { $dec.motivo } else { 'heurística' } })
+        } catch { [void]$resultados.Add([ordered]@{ item = $p.nome; acao = 'pulou'; motivo = ($_.Exception.Message).Substring(0, [Math]::Min(90, ($_.Exception.Message).Length)) }) }
+      }
+    }
+  }
+  return $resultados
+}
+
+function Test-ZipIntegro([string]$Zip, [string[]]$NomesEsperados, [int]$Minimo = 1) {
+  # Prova de escrita antes de apagar qualquer original: abre o ZIP e confere o conteúdo.
+  try {
+    $arquivo = [IO.Compression.ZipFile]::OpenRead($Zip)
+    try {
+      if ($arquivo.Entries.Count -lt $Minimo) { return $false }
+      if ($NomesEsperados) {
+        $presentes = @($arquivo.Entries | ForEach-Object { $_.Name })
+        $caminhos = @($arquivo.Entries | ForEach-Object { $_.FullName })
+        foreach ($n in @($NomesEsperados | Where-Object { $_ })) {
+          if (($presentes -contains $n) -or (@($caminhos | Where-Object { $_.Contains((string)$n) }).Count -gt 0)) { continue }
+          return $false
+        }
+      }
+      return $true
+    } finally { $arquivo.Dispose() }
+  } catch { return $false }
+}
+
+function Add-MemoriaTurbo([string]$Titulo, [string]$Texto) {
+  # Memória do Turbo PC: (1) nota .md no vault (o sync com embedding do Mestre indexa),
+  # (2) JSONL com o vetor gerado pelo nomic-embed-text e (3) /api/memorias quando há token.
+  $url = $env:MESTRE_OLLAMA_URL; if (-not $url) { $url = 'http://127.0.0.1:11434' }
+  $modeloEmb = $env:MESTRE_EMBED_MODEL; if (-not $modeloEmb) { $modeloEmb = 'nomic-embed-text' }
+  $saida = [ordered]@{ nota_md = $null; jsonl = $null; embedding_ok = $false; api_memorias = $null; erro_nota = $null }
+  $projeto = Join-Path $env:USERPROFILE 'Programas\Mestre-do-PC'
+  if ($env:MESTRE_PROJETO_PATH) { $projeto = $env:MESTRE_PROJETO_PATH }
+  try {
+    $pastaNota = Join-Path $env:USERPROFILE 'Projetos\Memoria Turbo do PC'
+    New-Item -ItemType Directory -Path $pastaNota -Force | Out-Null
+    $nota = Join-Path $pastaNota ($Titulo + '.md')
+    Write-Utf8Bom $nota ("# $Titulo`r`n`r`n$Texto`r`n")
+    $saida.nota_md = $nota
+  } catch { $saida.erro_nota = ($_.Exception.Message).Substring(0, [Math]::Min(120, ($_.Exception.Message).Length)) }
+  try {
+    $pastaJsonl = Join-Path $env:USERPROFILE 'Projetos\_arquivo'
+    New-Item -ItemType Directory -Path $pastaJsonl -Force | Out-Null
+    $jsonl = Join-Path $pastaJsonl 'turbo-memoria.jsonl'
+    $registro = [ordered]@{ timestamp = (Get-Date).ToString('s'); titulo = $Titulo; texto = $Texto; modelo_embedding = $modeloEmb; embedding = $null }
+    try {
+      $bytes = [Text.Encoding]::UTF8.GetBytes(([ordered]@{ model = $modeloEmb; input = [string]$Texto } | ConvertTo-Json -Depth 3 -Compress))
+      $r = Invoke-RestMethod -Uri "$url/api/embed" -Method Post -Body $bytes -ContentType 'application/json; charset=utf-8' -TimeoutSec 120
+      $registro.embedding = @($r.embeddings[0])
+      $saida.embedding_ok = $true
+    } catch { $registro.erro_embedding = ($_.Exception.Message).Substring(0, [Math]::Min(120, ($_.Exception.Message).Length)) }
+    Add-Content -Path $jsonl -Value ($registro | ConvertTo-Json -Depth 4 -Compress) -Encoding UTF8
+    $saida.jsonl = $jsonl
+  } catch { }
+  try {
+    $token = $env:MESTRE_LOCAL_MCP_TOKEN
+    if (-not $token -and (Test-Path (Join-Path $projeto '.env.local'))) {
+      $linha = (Get-Content (Join-Path $projeto '.env.local') | Where-Object { $_ -match '^MESTRE_LOCAL_MCP_TOKEN=' } | Select-Object -First 1)
+      if ($linha) { $token = $linha.Substring('MESTRE_LOCAL_MCP_TOKEN='.Length).Trim() }
+    }
+    if ($token) {
+      $corpo = [Text.Encoding]::UTF8.GetBytes(([ordered]@{ titulo = $Titulo; conteudo = $Texto } | ConvertTo-Json -Depth 3 -Compress))
+      Invoke-RestMethod -Uri 'http://127.0.0.1:7777/api/memorias' -Method Post -Body $corpo -ContentType 'application/json; charset=utf-8' -Headers @{ 'X-Mestre-Client' = 'mcp'; 'x-mestre-mcp-token' = $token } -TimeoutSec 10 | Out-Null
+      $saida.api_memorias = 'memória registrada no Mestre (inativa; ative na interface se quiser)' }
+    else { $saida.api_memorias = 'token ausente: memória só no vault e no JSONL' }
+  } catch { $saida.api_memorias = 'API do launcher inacessível: ' + ($_.Exception.Message).Substring(0, [Math]::Min(100, ($_.Exception.Message).Length)) }
+  return $saida
 }
 
 function Get-Pastas {
@@ -233,7 +442,9 @@ function Invoke-Otimizar {
         'Limpar %TEMP% (arquivos com mais de 24h, pula os em uso)', 'Limpar crash dumps com mais de 7 dias e miniaturas',
         'pnpm store prune, pip cache purge, uv cache prune (npm não)', 'Plano Alto desempenho na tomada',
         'Preferência de GPU: IA na RTX, navegadores/Electron no iGPU', 'Modo de Jogo ligado; efeitos visuais para desempenho com fontes suaves',
-        'Desativar só inicializações claramente dispensáveis (reversível)', 'Gerar desfazer.ps1 e rodar-como-admin.ps1') }
+        'Desativar só inicializações claramente dispensáveis (reversível)', 'Compreensão por IA (qwen3.5:4b via Ollama local) sobre candidatos de limpeza/compactação',
+        'Compactar com ZIP verificado: logs e relatórios antigos (apaga original só após conferir o zip) e pastas de backup antigas (original mantido por padrão)',
+        'Registrar memória: nota no vault, JSONL com embedding (nomic-embed-text) e /api/memorias do Mestre', 'Gerar desfazer.ps1 e rodar-como-admin.ps1') }
   }
   $admin = Test-Admin
   if (-not $PastaBackup) { $PastaBackup = Join-Path $env:USERPROFILE ("Projetos\_arquivo\turbo-" + (Get-Date -Format 'yyyyMMdd')) }
@@ -344,7 +555,21 @@ function Invoke-Otimizar {
   foreach ($t in $st.tarefas_no_logon) { if ($t.nome -notmatch $Protegidos) { $duvidosos += "$($t.nome) [tarefa no logon]" } }
   [void]$script:Aplicado.Add($(if ($desat) { 'Inicialização desativada (reversível): ' + ($desat -join ', ') } else { 'Inicialização: nada claramente dispensável estava ativo' }))
 
-  # 7) Arquivos de backup/desfazer/admin
+  # 7) Compreensão por IA (Ollama local) + compactação de arquivos frios, com ZIP verificado
+  $candidatos = @(Get-CandidatosCompactacao)
+  $bloqueados = @($candidatos | Where-Object { $_.caminho -match '\\(Downloads|Documents|Desktop|Pictures|Videos|Music)\\|\.ollama' })
+  if ($bloqueados.Count) {
+    $candidatos = @($candidatos | Where-Object { -not $bloqueados.Contains($_) })
+    [void]$script:Pendente.Add("Candidatos bloqueados por proteção de dados pessoais: $($bloqueados.Count)")
+  }
+  $ia = @{ mapa = @{}; modelo = ''; usada = $false }
+  if ($candidatos.Count -and -not $SemIa) { $ia = Invoke-Compreensao $candidatos }
+  $compactados = @()
+  if ($candidatos.Count) { $compactados = @(Invoke-Compactacao $candidatos $ia.Mapa $ia.usada) }
+  $resumoIa = if ($ia.usada) { "IA ativa: $($ia.modelo) ($($ia.Mapa.Count) decisões)" } else { 'IA offline — heurística por idade' }
+  [void]$script:Aplicado.Add("Compactação/limpeza fria: $(@($compactados | Where-Object { $_.acao -eq 'compactar' }).Count) compactado(s), $(@($compactados | Where-Object { $_.acao -eq 'manter' }).Count) mantido(s); $resumoIa")
+
+  # 8) Arquivos de backup/desfazer/admin
   $estadoPath = Join-Path $PastaBackup 'estado-anterior.json'
   ConvertTo-Json -InputObject @($script:Estado) -Depth 6 | Set-Content -Path $estadoPath -Encoding UTF8
   $desfazer = @'
@@ -417,8 +642,19 @@ Write-Host ("Liberado no C: {0:N2} GB" -f (((Get-PSDrive C).Free - $d0) / 1GB)) 
       "Apps em segundo plano: $($diagCompleto.windows.apps_em_segundo_plano)",
       "Windows Search/SysMain mantidos (ajudam no SSD e na busca)"
     ) + @($diagCompleto.avisos)
-    nunca_feito = @('Lixeira não foi esvaziada', 'Downloads/Documentos/Desktop intocados', 'Modelos do Ollama intocados', 'Cache npm intocado', 'PC não reiniciado')
+    nunca_feito = @('Lixeira não foi esvaziada', 'Downloads/Documentos/Desktop intocados', 'Modelos do Ollama intocados', 'Cache npm intocado', 'PC não reiniciado', 'A IA nunca apaga por conta própria: só o script executa, após confirmação')
   }
+  
+  # Memória do Turbo PC: nota no vault (indexada com embedding pelo sync) + JSONL com vetor + API do Mestre
+  if (-not $SemMemoria) {
+    $totalCompact = @($compactados | Where-Object { $_.acao -eq 'compactar' }).Count
+    $memTexto = "Turbo PC (otimizar) em $(Get-Date -Format 'dd/MM/yyyy HH:mm'). Liberado: $([math]::Round((($script:Liberado.Values | ForEach-Object { $_.gb }) | Measure-Object -Sum).Sum, 2)) GB. " +
+      "IA: $resumoIa. Compactação: $totalCompact de $($candidatos.Count) candidatos (logs/relatórios WER apagados após zip verificado; pastas de backup compactadas com original" +
+      $(if ($ApagarOriginaisCompactados) { ' apagado' } else { ' mantido' }) + "). Backup/desfazer em: $PastaBackup. Lixeira e arquivos pessoais intocados."
+    $res.memoria = Add-MemoriaTurbo ("Turbo PC " + (Get-Date -Format 'yyyy-MM-dd')) $memTexto
+  }
+  $res.candidatos_compactacao = $candidatos.Count
+  $res.compactacao = $compactados
   $res | ConvertTo-Json -Depth 8 | Set-Content -Path (Join-Path $PastaBackup 'relatorio.json') -Encoding UTF8
   $md = @("# Turbo PC — $(Get-Date -Format 'dd/MM/yyyy HH:mm')", '',
     "| | Antes | Depois |", "|---|---|---|",
@@ -439,6 +675,45 @@ if ($Modo -eq 'diagnostico') {
   $saida | ConvertTo-Json -Depth 8
   exit 0
 }
+$analisarBloqueios = { param($lista) @($lista | Where-Object { $_.caminho -match '\\(Downloads|Documents|Desktop|Pictures|Videos|Music)\\|\.ollama' }) }
+
+if ($Modo -eq 'analisar') {
+  # Somente leitura: coleta candidatos, roda a IA de compreensão e devolve o plano. Nada é apagado.
+  $candidatos = @(Get-CandidatosCompactacao)
+  $bloqueados = @(& $analisarBloqueios $candidatos)
+  $candidatos = @($candidatos | Where-Object { -not $bloqueados.Contains($_) })
+  $ia = @{ mapa = @{}; modelo = ''; usada = $false }
+  if ($candidatos.Count -and -not $SemIa) { $ia = Invoke-Compreensao $candidatos }
+  $plano = @()
+  foreach ($c in $candidatos) {
+    $acao = Resolve-acaoItem $c $ia.Mapa $ia.usada
+    $dec = if ($ia.Mapa.ContainsKey($c.id)) { $ia.Mapa[$c.id] } else { $null }
+    $apagar = $false
+    if ($acao -in 'limpar','compactar' -and $c.regeneravel) { $apagar = $true }
+    elseif ($acao -in 'limpar','compactar') { $apagar = [bool]$ApagarOriginaisCompactados }
+    $plano += [ordered]@{ id = $c.id; tipo = $c.tipo; nome = $c.nome; idade_dias = $c.idade_dias; mb = $c.mb; acao_prevista = $acao; apagar_original = $apagar; motivo = if ($dec) { $dec.motivo } else { 'heurística/idade' }; risco = if ($dec) { $dec.risco } else { $null } }
+  }
+  $leve = Get-Diagnostico -Leve
+  $resumoIa = if ($ia.usada) { "IA $($ia.modelo)" } else { 'heurística (IA offline)' }
+  $saida = [ordered]@{
+    ok = $true
+    modo = 'analisar'
+    data_hora = (Get-Date).ToString('yyyy-MM-dd HH:mm:ss')
+    ram_livre_gb = $leve.memoria.ram_livre_gb
+    disco_livre_gb = $leve.disco_c.livre_gb
+    ia = [ordered]@{ modelo = $ia.modelo; usada = $ia.usada }
+    candidatos_contagem = $candidatos.Count
+    candidatos_bloqueados_por_protecao = $bloqueados.Count
+    plano = $plano
+    nota = 'Análise somente para leitura: nada foi apagado ou compactado. O modo otimizar (com confirmação) aplica o plano.'
+  }
+  if (-not $SemMemoria) {
+    $saida.memoria = Add-MemoriaTurbo ("Turbo PC análise " + (Get-Date -Format 'yyyy-MM-dd')) "Análise Turbo PC ($resumoIa) em $(Get-Date -Format 'dd/MM/yyyy HH:mm'): $($candidatos.Count) candidatos de limpeza/compactação mapeados; nada aplicado."
+  }
+  $saida | ConvertTo-Json -Depth 8
+  exit 0
+}
+
 $out = Invoke-Otimizar
 $out | ConvertTo-Json -Depth 8
 if (-not $out.ok) { exit 2 }

@@ -21,6 +21,7 @@ const TIMEOUT_MS = 10 * 60 * 1000;
 
 export const TURBO_TOOL_CLASSES = Object.freeze({
   mestre_turbo_diagnostico: "read",
+  mestre_turbo_analisar: "read",
   mestre_turbo_otimizar: "destructive",
 });
 
@@ -45,9 +46,16 @@ export function turboToolsDefinition() {
       inputSchema: { type: "object", properties: {} },
     },
     {
+      name: "mestre_turbo_analisar",
+      description:
+        "Turbo PC — análise com IA (SOMENTE LEITURA): coleta candidatos de limpeza/compactação (backups antigos do Mestre, logs, relatórios do WER), pede ao modelo local (qwen3.5:4b via Ollama) para classificar cada um como limpar/compactar/manter e devolve o plano em JSON pt-BR. Nada é apagado; a análise vai para a memória do Mestre (nota no vault + embedding nomic-embed-text).",
+      annotations: { readOnlyHint: true, destructiveHint: false },
+      inputSchema: { type: "object", properties: {} },
+    },
+    {
       name: "mestre_turbo_otimizar",
       description:
-        "Turbo PC — aplica otimizações seguras e reversíveis (limpeza de temporários/caches, energia, GPU por app, efeitos visuais, inicialização). EXIGE confirmar=true depois do 'sim' do usuário; sem isso só mostra o que faria. Cria backup e desfazer.ps1. Nunca esvazia a Lixeira nem apaga arquivos pessoais ou modelos.",
+        "Turbo PC — aplica otimizações seguras e reversíveis (limpeza de temporários/caches, energia, GPU por app, efeitos visuais, inicialização) + compactação de arquivos frios com ZIP verificado (logs/relatórios antigos; pastas de backup com original mantido) + IA de compreensão + memória persistida com embedding. EXIGE confirmar=true depois do 'sim' do usuário; sem isso só mostra o que faria. Cria backup e desfazer.ps1. Nunca esvazia a Lixeira nem apaga arquivos pessoais ou modelos.",
       annotations: { readOnlyHint: false, destructiveHint: true },
       inputSchema: {
         type: "object",
@@ -68,7 +76,9 @@ export function confirmacaoExplicita(valor) {
 }
 
 export function buildTurboArgs(modo, { confirmar = false, pastaBackup = "" } = {}) {
-  if (modo !== "diagnostico" && modo !== "otimizar") throw new Error(`Modo inválido: ${modo}`);
+  if (modo !== "diagnostico" && modo !== "analisar" && modo !== "otimizar") {
+    throw new Error(`Modo inválido: ${modo} (use diagnostico, analisar ou otimizar)`);
+  }
   const args = ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", TURBO_SCRIPT, "-Modo", modo];
   if (modo === "otimizar") {
     if (!confirmar) throw new Error("O modo otimizar exige confirmação explícita.");
@@ -102,6 +112,7 @@ export function runTurboScript(modo, opts = {}, spawn = nodeSpawn) {
 
 export async function callTurboTool(name, args = {}, spawn = nodeSpawn) {
   if (name === "mestre_turbo_diagnostico") return await runTurboScript("diagnostico", {}, spawn);
+  if (name === "mestre_turbo_analisar") return await runTurboScript("analisar", {}, spawn);
   if (name === "mestre_turbo_otimizar") {
     if (!confirmacaoExplicita(args.confirmar)) {
       return {
