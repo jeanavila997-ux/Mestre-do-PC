@@ -35,7 +35,10 @@ param(
     'apps-inicializacao',
     'defender-status',
     'defender-verificacao-rapida',
-    'limpar-temp-idade',
+    'limpar-temp-sem-lixeira',
+    'reiniciar-explorer',
+    'suspender-pc',
+    'hibernar-pc',
     'reiniciar-pc',
     'desligar-pc',
     'cancelar-desligamento'
@@ -62,7 +65,7 @@ $Elevadas = @{
   'reiniciar-spooler'           = 'reiniciar o serviço Spooler'
   'renovar-rede'                = 'limpar DNS e renovar o IP'
   'defender-verificacao-rapida' = 'verificação rápida do Defender'
-  'limpar-temp-idade'           = 'apagar itens de Temp com mais de 24 h (usuário e Windows); não toca na Lixeira'
+  'limpar-temp-sem-lixeira'     = 'apagar itens de Temp com mais de 24 h (usuário e Windows); não toca na Lixeira'
 }
 
 function Test-Admin {
@@ -210,7 +213,14 @@ switch ($Action) {
   }
   'flush-dns' { Write-Titulo 'Limpar cache DNS'; ipconfig /flushdns }
 
-  'limpar-temp-idade' {
+  'reiniciar-explorer' {
+    Write-Titulo 'Reiniciar o Windows Explorer'
+    Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue
+    Start-Process explorer
+    Write-Host 'Explorer reiniciado (barra de tarefas e janelas do Explorador piscam; programas não fecham).' -ForegroundColor Green
+  }
+
+  'limpar-temp-sem-lixeira' {
     # Apaga SOMENTE items com mais de 24 h em %TEMP% e C:\Windows\Temp.
     # Não toca na Lixeira nem em arquivos pessoais (política do admin-tools).
     Write-Titulo 'Limpar temporários com mais de 24 h (sem tocar na Lixeira)'
@@ -271,6 +281,16 @@ switch ($Action) {
     Start-MpScan -ScanType QuickScan
     Get-MpComputerStatus | Select-Object QuickScanEndTime, AntivirusSignatureLastUpdated | Format-List
     Get-MpThreatDetection -ErrorAction SilentlyContinue | Select-Object -Last 5 InitialDetectionTime, ThreatID, ActionSuccess | Format-Table -AutoSize
+  }
+
+  'suspender-pc' {
+    Write-Titulo 'Suspender o PC'
+    Add-Type -AssemblyName System.Windows.Forms
+    [System.Windows.Forms.Application]::SetSuspendState('Suspend', $false, $false)
+  }
+  'hibernar-pc' {
+    Write-Titulo 'Hibernar o PC'
+    shutdown.exe /h
   }
 
   'reiniciar-pc' {

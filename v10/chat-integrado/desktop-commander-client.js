@@ -4,6 +4,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import { z } from "zod";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const PROJECT_DIR = join(__dirname, "..");
@@ -14,6 +15,14 @@ const TOOL_PREFIX = "desktop__";
 const CONNECT_TIMEOUT_MS = 20000;
 const CALL_TIMEOUT_MS = 120000;
 const MAX_TEXT_RESULT_CHARS = 120000;
+
+// Desktop Commander 0.3.x publica inputSchema sem "type": "object" (JSON Schema
+// com $schema/properties); o ListToolsResultSchema do SDK (zod) recusa e derruba
+// o catálogo inteiro. Validamos por conta própria, tolerante.
+const LenientToolSchema = z.looseObject({ name: z.string() });
+const LenientListToolsResultSchema = z.looseObject({
+  tools: z.array(LenientToolSchema).default([]),
+});
 
 let client = null;
 let transport = null;
@@ -155,7 +164,11 @@ export async function listDesktopCommanderTools({ refresh = false } = {}) {
   if (toolsCache.length && !refresh) return toolsCache;
   const activeClient = await connectDesktopCommander();
   try {
-    const response = await withTimeout(activeClient.listTools(), CONNECT_TIMEOUT_MS, "Catálogo do Desktop Commander");
+    const response = await withTimeout(
+      activeClient.request({ method: "tools/list", params: {} }, LenientListToolsResultSchema),
+      CONNECT_TIMEOUT_MS,
+      "Catálogo do Desktop Commander",
+    );
     toolsCache = (response.tools || []).map(normalizeTool);
     return toolsCache;
   } catch (error) {

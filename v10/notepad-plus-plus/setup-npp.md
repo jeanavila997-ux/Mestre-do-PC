@@ -60,6 +60,16 @@ Ao pressionar o atalho, um menu aparece com as opções:
 - O token (`MESTRE_NPP_TOKEN`) é obrigatório. Sem ele, o endpoint retorna `501`.
 - Não compartilhe seu token nem o deixe em repositórios públicos.
 
+## Startup sob demanda (opcional)
+O plugin tem modo LAZY: `startup.py` só roda na primeira execução de script da sessão. Copie `v10/notepad-plus-plus/startup.py` junto do `MestreDoPC.py` para `plugins\PythonScript\scripts\`:
+
+- Sem `MESTRE_NPP_DEMO=1` ele não faz nada (comandos ficam no menu `Scripts > MestreDoPC`).
+- Com `MESTRE_NPP_DEMO=1` (ex.: iniciando o NPP por um launcher próprio), na inicialização do PythonScript ele chama `/npp` com `explain_code` e grava a resposta em `%TEMP%\mestre-npp-demo.md`.
+
+## Instalação portátil usada nesta máquina
+- Notepad++ x64 + PythonScript 3.0.27 em `C:\Users\jeanc\Programas\Notepad++` (fora do repositório).
+- Verificação de bloqueio: se `PythonScript.dll` sumir da pasta ou `LoadLibraryEx` falhar com erro **4551** ("Uma política de Controle de Aplicativo bloqueou este arquivo"), é o **Smart App Control** bloqueando a DLL não assinada. Com `(Get-MpComputerStatus).SmartAppControlState` em `Off`, o plugin carrega normalmente.
+
 ## Solução de problemas
 - **"Integração Notepad++ não configurada"**: defina `MESTRE_NPP_TOKEN` e reinicie o launcher.
 - **"Cliente não autorizado"**: verifique se o token no script coincide com o do launcher.

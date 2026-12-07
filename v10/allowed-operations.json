@@ -1,6 +1,14 @@
 {
   "operations": [
     {
+      "id": "instalacao_inicial",
+      "title": "Instalação Inicial do Mestre do PC",
+      "category": "Instalação",
+      "destructive": false,
+      "command": "if (-not $env:MESTRE_PROJETO_PATH) { Write-Host \"MESTRE_PROJETO_PATH nao definido.\" -ForegroundColor Red; exit 1 }; & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $env:MESTRE_PROJETO_PATH 'install.ps1')",
+      "description": "Instalação inicial: Node.js (se ausente), dependências do MCP, tarefa agendada e atalhos."
+    },
+    {
       "id": "listar_atualizacoes_winget",
       "title": "Listar Atualizações do Winget",
       "category": "Atualizações",
@@ -73,7 +81,7 @@
       "classe": "execucao",
       "elevado": true,
       "confirmacao": "simples",
-      "command": "if (-not $env:MESTRE_PROJETO_PATH) { Write-Host \"MESTRE_PROJETO_PATH nao definido.\" -ForegroundColor Red; exit 1 }; & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $env:MESTRE_PROJETO_PATH 'scripts\\admin-tools.ps1') -Action limpar-temp-idade",
+      "command": "if (-not $env:MESTRE_PROJETO_PATH) { Write-Host \"MESTRE_PROJETO_PATH nao definido.\" -ForegroundColor Red; exit 1 }; & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $env:MESTRE_PROJETO_PATH 'scripts\\admin-tools.ps1') -Action limpar-temp-sem-lixeira",
       "description": "Janela de administrador (UAC): apaga só arquivos e pastas com mais de 24 h em %TEMP% e C:\\Windows\\Temp. NÃO toca na Lixeira nem em arquivos pessoais."
     },
     {
@@ -3573,33 +3581,33 @@
       "id": "admin_reiniciar_explorer",
       "title": "Reiniciar o Windows Explorer",
       "category": "Administração",
-      "destructive": false,
+      "destructive": true,
       "classe": "execucao",
       "elevado": false,
       "confirmacao": "simples",
-      "command": "Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue; Start-Process explorer; Write-Host \"✅ Explorer reiniciado.\" -ForegroundColor Green",
+      "command": "if (-not $env:MESTRE_PROJETO_PATH) { Write-Host \"MESTRE_PROJETO_PATH nao definido.\" -ForegroundColor Red; exit 1 }; & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $env:MESTRE_PROJETO_PATH 'scripts\\admin-tools.ps1') -Action reiniciar-explorer",
       "description": "Fecha e reabre o explorer.exe. A barra de tarefas e janelas do Explorador de Arquivos piscam; os programas abertos não fecham. Serve quando a barra travou."
     },
     {
       "id": "admin_suspender_pc",
       "title": "Suspender o PC",
       "category": "Administração",
-      "destructive": false,
+      "destructive": true,
       "classe": "execucao",
       "elevado": false,
       "confirmacao": "simples",
-      "command": "Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.Application]::SetSuspendState('Suspend',$false,$false)",
+      "command": "if (-not $env:MESTRE_PROJETO_PATH) { Write-Host \"MESTRE_PROJETO_PATH nao definido.\" -ForegroundColor Red; exit 1 }; & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $env:MESTRE_PROJETO_PATH 'scripts\\admin-tools.ps1') -Action suspender-pc",
       "description": "Coloca o PC em suspensão. Volta com o teclado, mouse ou botão de ligar."
     },
     {
       "id": "admin_hibernar_pc",
       "title": "Hibernar o PC",
       "category": "Administração",
-      "destructive": false,
+      "destructive": true,
       "classe": "execucao",
       "elevado": false,
       "confirmacao": "simples",
-      "command": "shutdown /h",
+      "command": "if (-not $env:MESTRE_PROJETO_PATH) { Write-Host \"MESTRE_PROJETO_PATH nao definido.\" -ForegroundColor Red; exit 1 }; & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $env:MESTRE_PROJETO_PATH 'scripts\\admin-tools.ps1') -Action hibernar-pc",
       "description": "Hiberna o PC (salva a sessão no disco e desliga). Só funciona se a hibernação estiver ativada."
     },
     {

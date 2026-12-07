@@ -1,7 +1,7 @@
 // Extensão v1.2.0: operações do launcher usadas pelas Ferramentas (F12 e OneNote).
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 
@@ -32,11 +32,10 @@ test("browser-devtools.ps1 aceita as ações novas e só manda F12 para navegado
   assert.match(s, /https:\/\/www\.onenote\.com\/notebooks/);
 });
 
-test("manifestos da extensão em 1.2.0, sem content_scripts e com host amplo só opcional", async () => {
+test("manifestos da extensão em sintonia com o package.json, sem content_scripts e com host amplo só opcional", async () => {
   const pkg = JSON.parse(await readFile(join(root, "browser-extension", "package.json"), "utf8"));
   for (const name of ["manifest.json", "manifest-firefox.json"]) {
     const m = JSON.parse(await readFile(join(root, "browser-extension", name), "utf8"));
-    assert.equal(m.version, "1.2.0");
     assert.equal(m.version, pkg.version);
     assert.equal(m.content_scripts, undefined);
     assert.deepEqual(m.host_permissions, ["http://127.0.0.1:7777/*"]);
@@ -48,8 +47,13 @@ test("manifestos da extensão em 1.2.0, sem content_scripts e com host amplo só
 test("ids de operação usados pela extensão existem no catálogo", async () => {
   const c = await catalog();
   const ids = new Set([...c.operations.map((o) => o.id), ...c.templates.map((t) => t.id)]);
-  const tools = await readFile(join(root, "browser-extension", "tools.js"), "utf8");
-  const used = [...tools.matchAll(/runOperation\("([a-z0-9_]+)"\)/g)].map((m) => m[1]);
-  assert.ok(used.length >= 2);
+  const dir = join(root, "browser-extension");
+  const files = (await readdir(dir, { recursive: true })).filter((f) => f.endsWith(".js") && !f.includes("node_modules"));
+  const used = new Set();
+  for (const f of files) {
+    const src = await readFile(join(dir, f), "utf8");
+    for (const m of src.matchAll(/runOperation\("([a-z0-9_]+)"\)/g)) used.add(m[1]);
+  }
+  assert.ok(used.size >= 2, `esperava >= 2 ids literais de runOperation; achei: ${[...used].join(", ") || "nenhum"}`);
   for (const id of used) assert.ok(ids.has(id), `extensão chama ${id}, que não está no catálogo`);
 });

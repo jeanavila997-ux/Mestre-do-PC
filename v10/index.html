@@ -1107,6 +1107,7 @@
           <div id="mcpStatus" class="status-divider"><span id="mcpStatusIcon">⚪</span> MCP: <span id="mcpStatusText">Indisponível</span></div>
           <div id="ollamaStatus" class="status-divider"><span id="ollamaStatusIcon">⚪</span> Ollama: <span id="ollamaStatusText">Verificando...</span></div>
           <div id="modelProfileStatus" class="status-divider" title="Perfil de modelo ativo no MCP"><span id="modelProfileIcon">🤖</span> Perfil: <span id="modelProfileText">-</span></div>
+          <button class="btn-verify" onclick="instalacaoInicial()" title="Instalação inicial: Node.js (se ausente), dependências do MCP, tarefa agendada e atalhos">🛠️ Instalação</button>
           <button class="btn-verify" onclick="refreshAll()">↻ Verificar</button>
           <button class="btn-verify" id="modoLivreBtn" type="button" onclick="toggleModoLivre()" title="Opt-in: PowerShell fora da whitelist. Só liga com a sua confirmação.">🔒 Modo Livre</button>
         </div>
@@ -2100,6 +2101,14 @@
         atualizarModoLivre();
       }
       async function refreshAll() { await checkServer(); await loadDashboard(); await atualizarModoLivre(); }
+      // ===== Instalação inicial (botão da aba Início) =====
+      function instalacaoInicial() {
+        const id = "instalacao_inicial";
+        const op = opsById.get(id);
+        if (!op) { showToast("Instalação fora do catálogo — recarregue a página (Ctrl+F5).", "#f85149"); return; }
+        if (op.enabled === false) { showToast("⏸ Comando desativado no catálogo", "#f0a800"); return; }
+        executeCmd(op.title || "Instalação Inicial", { id });
+      }
       function sleep(ms) { return new Promise((resolve) => setTimeout(resolve, ms)); }
       // ===== dispatchCommand() (padrão V7) =====
       async function dispatchCommand(code, options = {}) {
