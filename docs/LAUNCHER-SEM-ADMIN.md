@@ -13,7 +13,7 @@ Os ~650 comandos que não precisam de admin funcionam igual, sem janela nova.
 ## Como fica no dia a dia
 
 - Comando comum: igual a antes, o resultado aparece no painel.
-- Comando de admin (41 hoje: SFC, DISM, limpar Temp do Windows, firewall, serviços...):
+- Comando de admin (79 hoje: SFC, DISM, limpar Temp do Windows, firewall, serviços, DNS...):
   1. o painel mostra 🛡️ "Janela de administrador aberta (UAC)";
   2. o Windows pede o UAC ("Windows PowerShell quer fazer alterações");
   3. a janela mostra o nome do comando no título e o resultado;
@@ -38,9 +38,9 @@ Rodar `scripts\ativar-atualizar-tudo.ps1` também resolve: ele registra a tarefa
 
 Para voltar ao modo antigo (não recomendado): troque `-RunLevel Limited` por `-RunLevel Highest` em `scripts\Register-MestreTask.ps1` e rode os comandos acima. O launcher avisa no console e grava `launcher-elevado` no log de auditoria quando roda como admin.
 
-## Comandos de admin ainda sem marcação
+## Quais comandos pedem UAC
 
-Algumas operações precisam de admin mas não estão marcadas `requerAdmin` no catálogo (ex.: firewall, reiniciar serviço, trocar DNS). Sem a marcação elas falham por permissão e o painel avisa para marcar o comando. A marcação é uma edição em `v10/allowed-operations.json` e depende da sua confirmação.
+79 comandos têm `requerAdmin` no catálogo: os 41 originais e 38 marcados na revisão de 07/12/2026 (firewall, serviços, DNS, Defender, disco, rede, contas, posse de arquivo e as listas de apps de todos os usuários). Ficaram sem marcação, de propósito, os de permissão de arquivo (`chmod_*`, `conceder_*`, herança) e de tarefas agendadas: nos arquivos e tarefas do usuário funcionam sem admin. Em pastas do sistema eles falham e o painel avisa.
 
 ## Detalhes técnicos
 
