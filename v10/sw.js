@@ -48,6 +48,12 @@ self.addEventListener("fetch", (event) => {
   if (req.method !== "GET") return;
   const url = new URL(req.url);
 
+  // Documentos/HTML vão direto para a rede: o token de sessão muda a cada
+  // execução do launcher, e HTML cacheado fica sem sessão (403 em toda API).
+  if (req.mode === "navigate" || url.pathname === "/" || url.pathname.endsWith(".html")) {
+    return;
+  }
+
   // Endpoints de API e tempo real sempre vão direto para a rede (network-first sem cachear dados mutáveis)
   if (
     url.pathname.startsWith("/api/") ||
