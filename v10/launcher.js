@@ -31,6 +31,7 @@ import { handleMcpHttpEndpoint } from "./chat-integrado/grokbot-bridge.js";
 import { isAllowedWebOrigin, isNppOrigin, isTrustedClientOrigin, parseExtraOrigins } from "./security/origin-policy.js";
 import { createSessionToken, sameToken, shouldInjectSession, injectSessionBootstrap } from "./security/session-gate.js";
 import { createApprovalStore } from "./security/approvals.js";
+import { precisaUac, comandoComUac } from "./elevacao.js";
 import { launchConfirmedTerminal, mensagemFalhaAgentesCli, resolveShell } from "./terminal-launch.js";
 import { isLocalMcpEnabled, validateLocalMcpToken, ensureLocalMcpToken, isLegacyMcpAllowed } from "../mcp-server/auth/local-token.js";
 
@@ -234,13 +235,11 @@ function detectarElevacao() {
   });
 }
 
-// Operação marcada com requerAdmin no catálogo não roda sem elevação: antes ela
-// rodava, falhava no meio e (com o ✅ no fim do comando) aparecia como sucesso.
-const MSG_PRECISA_ADMIN = "Este comando precisa de administrador. Feche o Mestre do PC e abra pelo atalho como administrador (ou use a versão do comando em Administração, que pede o UAC).";
-function precisaAdmin(operationId) {
-  const op = operationId ? registry.getById(operationId) : null;
-  return !!(op && op.requerAdmin === true && !isElevated);
-}
+// Operação marcada com requerAdmin no catálogo: com o launcher sem admin (o
+// normal), runPowerShell abre uma janela com UAC só para ela (v10/elevacao.js).
+// Antes ela era recusada aqui e o usuário precisava subir o launcher inteiro
+// como administrador, o que dava admin a qualquer programa que conseguisse o
+// token de sessão.
 
 let registry = await loadOperationRegistry(join(__dirname, "allowed-operations.json"));
 let allowedOperations = registry.operations;
@@ -535,10 +534,14 @@ function runPowerShell(cmd, meta = {}) {
     resultado: null,
   };
   jobs.set(id, job);
-  // Só as operações de admin-tools.ps1 (elevado: true no catálogo) podem
-  // terminar como "aberto em janela de administrador".
-  const elevado = !!(meta.id && registry.getById(meta.id)?.elevado === true);
-  const comando = envolverComando(cmd);
+  // Só as operações de admin-tools.ps1 (elevado: true no catálogo) e as
+  // requerAdmin que passam pelo UAC podem terminar como "aberto em janela de
+  // administrador".
+  const op = meta.id ? registry.getById(meta.id) : null;
+  // requerAdmin com o launcher sem admin: pede o UAC só para esta operação.
+  const viaUac = precisaUac(op, isElevated);
+  const elevado = viaUac || op?.elevado === true;
+  const comando = envolverComando(viaUac ? comandoComUac(cmd, op.title || op.id) : cmd);
   if (comando.length > LIMITE_LINHA_COMANDO) {
     job.state = "completed";
     job.exitCode = -1;
@@ -738,7 +741,6 @@ async function runAllowedOperation(operationId, params = {}) {
   if (!op) throw new Error("Operação não encontrada: " + operationId);
   const resolved = resolveCommand({ id: operationId, params });
   if (resolved.error) throw new Error(resolved.error);
-  if (precisaAdmin(operationId)) throw new Error(MSG_PRECISA_ADMIN);
   const id = runPowerShell(resolved.cmd, { id: operationId, destructive: !!op.destructive });
   return new Promise((resolve, reject) => {
     const timer = setInterval(() => {
@@ -1125,9 +1127,6 @@ const server = http.createServer(async (req, res) => {
       const resolved = resolveCommand(body);
       if (resolved.error) {
         return sendJson(res, 403, { success: false, output: resolved.error }, allowedOrigin);
-      }
-      if (precisaAdmin(resolved.id)) {
-        return sendJson(res, 403, { success: false, output: MSG_PRECISA_ADMIN, state: "needs_admin", requerAdmin: true }, allowedOrigin);
       }
       if (resolved.destructive) {
         const client = headerValue(req, "x-mestre-client");
@@ -1557,7 +1556,11 @@ server.listen(PORT, HOST, async () => {
   console.log("Sessão do dashboard: token aleatório desta execução (não é gravado em disco).");
   console.log(`Operações cadastradas: ${allowedOperations.length}; templates: ${allowedTemplates.length}`);
   isElevated = await detectarElevacao();
-  console.log(`Elevação: ${isElevated ? "Administrador" : "usuário comum (comandos administrativos vão falhar)"}`);
+  console.log(`Elevação: ${isElevated ? "Administrador" : "usuário comum (comandos de admin pedem o UAC um a um)"}`);
+  if (isElevated) {
+    console.warn("[SEGURANÇA] O launcher está rodando como administrador. Qualquer programa deste usuário que consiga o token de sessão roda comandos como admin sem UAC. Registre a tarefa de novo com scripts\\Register-MestreTask.ps1 (agora RunLevel Limited) e reinicie o launcher.");
+    try { await auditLog(AuditLevel.SECURITY, "launcher-elevado", { msg: "launcher rodando como administrador" }); } catch { /* segue */ }
+  }
   console.log(`Ollama proxy -> ${OLLAMA_URL}`);
   console.log(`Extensão do navegador: ${EXTENSION_TOKEN ? "habilitada" : "desabilitada (defina MESTRE_EXTENSION_TOKEN)"}`);
   console.log(`Notepad++: ${NPP_TOKEN ? "habilitado" : "desabilitado (defina MESTRE_NPP_TOKEN)"}`);

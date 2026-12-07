@@ -55,7 +55,7 @@ The desktop shortcut **only opens the app**. After opening the shortcut, activat
 
 ### Production/scheduled activation
 
-For a background launcher that survives logoffs, register the scheduled task `MestreDoPC_Admin_Launcher` with `RunLevel Highest`. The helper `mcp-server\start-launcher.ps1` starts the Node.js launcher manually for development.
+For a background launcher that survives logoffs, register the scheduled task `MestreDoPC_Admin_Launcher` with `RunLevel Limited` (`scripts\Register-MestreTask.ps1`). The launcher runs as a normal user; operations flagged `requerAdmin` open a UAC window one at a time (`v10/elevacao.js`). The helper `mcp-server\start-launcher.ps1` starts the Node.js launcher manually for development.
 
 ## Build, test, and lint
 
