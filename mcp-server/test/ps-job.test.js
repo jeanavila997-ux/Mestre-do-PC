@@ -82,7 +82,7 @@ test("admin-tools.ps1 sai com 10 depois de abrir a janela de administrador", asy
 test("launcher usa o envelope e expõe o resultado no /run-status", async () => {
   const s = await readFile(join(root, "v10", "launcher.js"), "utf8");
   assert.match(s, /from "\.\/ps-job\.js"/);
-  assert.match(s, /const comando = envolverComando\(cmd\)/);
+  assert.match(s, /const comando = envolverComando\(viaUac \? comandoComUac\(cmd, op\.title \|\| op\.id\) : cmd\)/);
   assert.match(s, /"-Command", comando\]/);
   assert.match(s, /job\.resultado = resultadoDoCodigo\(code, \{ elevado \}\)/);
   assert.match(s, /job\.success = job\.resultado === RESULTADO\.OK/);

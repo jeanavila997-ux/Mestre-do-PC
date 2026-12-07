@@ -77,13 +77,15 @@ test("parâmetro que começa com '-' é recusado (injeção de argumento)", asyn
   assert.ok(!reg.resolve({ id: "encerrar_processo", params: { nome: "notepad" } }).error);
 });
 
-test("launcher bloqueia comando requerAdmin sem elevação e detecta admin pelo whoami", async () => {
+test("launcher roda requerAdmin pelo UAC quando não é admin e detecta admin pelo whoami", async () => {
   const s = await readFile(join(root, "v10", "launcher.js"), "utf8");
   assert.match(s, /spawn\("whoami", \["\/groups"\]/);
   assert.match(s, /S-1-16-\(12288\|16384\)/);
-  assert.match(s, /op\.requerAdmin === true && !isElevated/);
-  assert.match(s, /if \(precisaAdmin\(resolved\.id\)\) \{\s*return sendJson\(res, 403, \{ success: false, output: MSG_PRECISA_ADMIN, state: "needs_admin"/);
-  assert.match(s, /if \(precisaAdmin\(operationId\)\) throw new Error\(MSG_PRECISA_ADMIN\)/);
+  assert.match(s, /import \{ precisaUac, comandoComUac \} from "\.\/elevacao\.js"/);
+  assert.match(s, /const viaUac = precisaUac\(op, isElevated\)/);
+  assert.match(s, /envolverComando\(viaUac \? comandoComUac\(cmd, op\.title \|\| op\.id\) : cmd\)/);
+  // Não recusa mais com 403 "needs_admin": quem resolve é a janela com UAC.
+  assert.doesNotMatch(s, /state: "needs_admin"/);
 });
 
 test("install.ps1 exige o admin-tools.ps1", async () => {

@@ -6,7 +6,7 @@
     Script de ativação/atualização completo. Alinhado com a arquitetura V10:
 
     - Launcher primário: Node.js (v10\launcher.js) na porta 7777, elevado via
-      tarefa agendada MestreDoPC_Admin_Launcher (RunLevel Highest).
+      tarefa agendada MestreDoPC_Admin_Launcher (RunLevel Limited; admin só por UAC).
     - MCP Server: mcp-server\index.js (stdio), testado com `npm test`.
     - Ollama: local em 127.0.0.1:11434 (ou cloud via OLLAMA_API_KEY).
 
@@ -543,7 +543,7 @@ Start-Sleep -Seconds 2
 # =====================================================================
 # 10 – Iniciar launcher elevado (Node.js, porta 7777)
 # =====================================================================
-Write-Log 'Iniciando Launcher (Node.js, elevado)...' 'STEP'
+Write-Log 'Iniciando Launcher (Node.js, usuário comum; admin só por UAC)...' 'STEP'
 
 $launcherJs = Join-Path $ProjectRoot 'v10\launcher.js'
 $launcherTask = 'MestreDoPC_Admin_Launcher'
@@ -552,7 +552,7 @@ if (Test-Path $launcherJs) {
     $task = Get-ScheduledTask -TaskName $launcherTask -ErrorAction SilentlyContinue
 
     if ($task) {
-        # Caminho preferido: a tarefa roda com RunLevel Highest (elevação garantida).
+        # Caminho preferido: a tarefa agendada (RunLevel Limited; admin só por UAC por operação).
         try {
             Start-ScheduledTask -TaskName $launcherTask -ErrorAction Stop
             Write-Log "Tarefa '$launcherTask' disparada." 'INFO'
@@ -566,8 +566,8 @@ if (Test-Path $launcherJs) {
                 -WindowStyle Hidden -ErrorAction Stop
         }
     } else {
-        # Fallback: sem tarefa registrada, inicia direto (pode faltar elevação).
-        Write-Log "Tarefa '$launcherTask' não registrada — iniciando direto (sem elevação garantida)." 'WARN'
+        # Fallback: sem tarefa registrada, inicia direto como usuário comum.
+        Write-Log "Tarefa '$launcherTask' não registrada — iniciando direto." 'WARN'
         . (Join-Path $ProjectRoot 'scripts\Resolve-MestreNode.ps1')
         $nodeExe = Resolve-MestreNode
         if (-not $nodeExe) { throw 'Node.js não encontrado no PATH nem em %LOCALAPPDATA%\Programs\nodejs.' }
@@ -600,13 +600,13 @@ if (Test-Path $launcherJs) {
 Write-Log 'Registrando tarefas agendadas...' 'STEP'
 
 # Tarefa do Launcher — reutiliza o script oficial (aponta para v10\launcher.js,
-# RunLevel Highest, trigger AtLogon).
+# RunLevel Limited, trigger AtLogon).
 $registerScript = Join-Path $ProjectRoot 'scripts\Register-MestreTask.ps1'
 if (Test-Path $registerScript) {
     try {
         & $registerScript -InstallDir $ProjectRoot
         if ($LASTEXITCODE -eq 0) {
-            Write-Log "Tarefa '$launcherTask' registrada (RunLevel Highest)." 'OK'
+            Write-Log "Tarefa '$launcherTask' registrada (RunLevel Limited)." 'OK'
         } else {
             Write-Log "Falha ao registrar '$launcherTask' (código $LASTEXITCODE)." 'ERROR'
         }
