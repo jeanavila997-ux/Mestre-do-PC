@@ -25,9 +25,9 @@ export async function getSettings() {
   return settings;
 }
 
-function localUrl(value) {
+function localUrl(value, { allowSearch = false } = {}) {
   const url = new URL(value);
-  if (url.protocol !== "http:" || url.hostname !== "127.0.0.1" || url.username || url.password || url.search || url.hash) {
+  if (url.protocol !== "http:" || url.hostname !== "127.0.0.1" || url.username || url.password || (!allowSearch && url.search) || url.hash) {
     throw new Error("Use HTTP em 127.0.0.1, sem credenciais, consulta ou fragmento.");
   }
   return url;
@@ -40,6 +40,8 @@ export function localBaseUrl(value) {
 }
 
 export async function fetchLocal(value, options = {}, timeoutMs = 8000) {
-  const url = localUrl(value);
+  // A origem vem das configurações (validada em localBaseUrl); os caminhos e a
+  // query (ex.: /run-status?id=, /api/web-search?q=) são construídos pelo app.
+  const url = localUrl(value, { allowSearch: true });
   return fetch(url.href, { ...options, redirect: "error", signal: AbortSignal.timeout(timeoutMs) });
 }

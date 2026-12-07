@@ -103,6 +103,23 @@
         "num_predict": 1024
       }
     },
+    "github-review": {
+      "label": "Mestre GitHub",
+      "description": "Revisão local de código, diffs e PRs selecionados no navegador; somente leitura, com achados baseados em evidência.",
+      "model": "jeanavila997/mestre-github-coder",
+      "fallbackModel": "qwen2.5-coder:3b-instruct",
+      "recommended": {
+        "minRamGB": 4,
+        "gpuRecommended": false
+      },
+      "options": {
+        "num_ctx": 8192,
+        "temperature": 0.15,
+        "top_p": 0.9,
+        "top_k": 30,
+        "num_predict": 1536
+      }
+    },
     "transcription": {
       "label": "Transcrição",
       "description": "Especializado em transcrição de áudio speech-to-text. Use para converter notas de voz em texto.",
@@ -146,6 +163,14 @@
         "minRamGB": 4,
         "gpuRecommended": false,
         "bestFor": ["Chat diário", "Código PowerShell", "Uso contínuo"]
+      },
+      {
+        "name": "jeanavila997/mestre-github-coder",
+        "type": "github-review",
+        "size": "~1.93 GB",
+        "minRamGB": 4,
+        "gpuRecommended": false,
+        "bestFor": ["Revisão de código selecionado", "Diffs e PRs do GitHub", "Revisão local via Ollama"]
       }
     ],
     "cloud": [

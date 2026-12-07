@@ -113,11 +113,11 @@ async function consumirStream(res, formato, onDelta, rotulo = "IA") {
   return texto;
 }
 
-export async function chatWithAI(mensagens, { model, providerId } = {}) {
+export async function chatWithAI(mensagens, { model, providerId, options, localOnly = false } = {}) {
   const lista = Array.isArray(mensagens) ? mensagens : [];
   if (!lista.length) throw new Error("Nada para enviar à IA.");
   const settings = await getSettings();
-  const ativo = await resolverProvedor(providerId);
+  const ativo = localOnly ? null : await resolverProvedor(providerId);
   if (ativo && ativo.tipo === "openai") {
     if (!await requestHostPermission(ativo.baseUrl)) {
       throw new Error(`Permissão para falar com ${ativo.nome} não foi concedida.`);
@@ -129,7 +129,7 @@ export async function chatWithAI(mensagens, { model, providerId } = {}) {
   const res = await fetchLocal(settings.launcherUrl + "/ollama/chat", {
     method: "POST",
     headers: headers(settings),
-    body: JSON.stringify({ model: modelo, messages: lista, stream: false, keep_alive: "5m" }),
+    body: JSON.stringify({ model: modelo, messages: lista, stream: false, keep_alive: "5m", ...(options ? { options } : {}) }),
   }, 180000);
   let data = {};
   try { data = await res.json(); } catch { /* corpo vazio ou não-JSON */ }
