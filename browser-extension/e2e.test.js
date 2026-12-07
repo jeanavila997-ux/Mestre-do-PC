@@ -42,7 +42,9 @@ test("Chrome: migracao, consentimento, opcoes e comando simulado", { timeout: 45
         ? { accepted: true, jobId: "simulated-job" }
         : request.url().includes("/run-status")
           ? { state: "completed", success: true, output: "saida simulada do job simulated-job" }
-          : { version: "test", models: [] };
+          : request.url().endsWith("/ollama/chat")
+            ? { message: { content: "revisao simulada do Mestre GitHub" } }
+            : { version: "test", models: [] };
       void request.respond({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
     });
     await page.goto(base + "/popup.html");
@@ -56,6 +58,35 @@ test("Chrome: migracao, consentimento, opcoes e comando simulado", { timeout: 45
     assert.equal(JSON.parse(run.data).id, "diagnostico_completo");
     assert.ok(await page.$("#secFerramentas") && await page.$("#secAdmin"));
     assert.ok((await page.$$("#adminButtons button[data-op]")).length >= 20);
+
+    await page.$eval("#btnRevisarGithub", (button) => button.click());
+    await page.waitForFunction(() => document.querySelector("#message").textContent.includes("Autorize"), { polling: 250 });
+    assert.equal(requests.some((request) => request.url.endsWith("/ollama/chat")), false);
+    await page.evaluate(async () => {
+      await chrome.storage.local.set({ allowPageAnalysis: true });
+      Object.defineProperty(chrome.scripting, "executeScript", {
+        configurable: true,
+        value: async () => [{ result: {
+          title: "E2E review fixture",
+          url: "https://github.com/owner/repo/pull/1",
+          selection: "// Mestre do PC V10\nfunction sum(a, b) { return a + b; }",
+        } }],
+      });
+      document.querySelector("#message").textContent = "";
+    });
+    await page.$eval("#btnRevisarGithub", (button) => button.click());
+    await page.waitForFunction(() => document.querySelector("#message").textContent.trim().length > 0, { polling: 250 });
+    const reviewMessage = await page.$eval("#message", (message) => message.textContent);
+    assert.match(reviewMessage, /revisao simulada/, `revisão inesperada: ${reviewMessage}`);
+    const review = requests.find((request) => request.url.endsWith("/ollama/chat"));
+    assert.ok(review);
+    assert.equal(review.token, "e2e-token");
+    const reviewBody = JSON.parse(review.data);
+    assert.equal(reviewBody.model, "jeanavila997/mestre-github-coder");
+    assert.equal(reviewBody.options.num_ctx, 8192);
+    assert.equal(reviewBody.options.num_predict, 1536);
+    assert.equal(reviewBody.messages[0].role, "user");
+    assert.match(reviewBody.messages[0].content, /Mestre do PC V10/);
 
     // Painel: reiniciar o PC só libera o botão com caixa marcada + palavra exata.
     await page.goto(base + "/tools.html?view=admin&op=admin_reiniciar_pc");
