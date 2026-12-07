@@ -15,6 +15,30 @@ test("filtra skills pelo texto digitado depois de /", () => {
   assert.deepEqual(filterSkills(skills, "rede").map((skill) => skill.id), ["diagnostico-rede"]);
 });
 
+test("não limita a 8 e prioriza correspondências mais fortes", () => {
+  const many = Array.from({ length: 12 }, (_, i) => ({ id: `skill-${i}`, title: `Skill ${i}` }));
+  assert.equal(filterSkills(many, "").length, 12);
+  assert.equal(filterSkills(many, "", 3).length, 3);
+
+  const ranked = filterSkills([
+    { id: "xax", title: "contém no id" },
+    { id: "ab", title: "prefixo de id" },
+    { id: "zzz", title: "alpha" },
+    { id: "a", title: "exata" },
+  ], "a");
+  assert.deepEqual(ranked.map((skill) => skill.id), ["a", "ab", "zzz", "xax"]);
+});
+
+test("busca multi-palavra exige todos os tokens e ignora acentos", () => {
+  const skills = [
+    { id: "limpeza-rapida", title: "Limpeza rápida completa", tags: ["ram"] },
+    { id: "limpeza", title: "Limpeza" },
+    { id: "checa-ram", title: "Checa RAM", tags: ["temp"] },
+  ];
+  assert.deepEqual(filterSkills(skills, "limpeza rápida").map((s) => s.id), ["limpeza-rapida"]);
+  assert.deepEqual(filterSkills(skills, "limpeza").map((s) => s.id), ["limpeza", "limpeza-rapida"]);
+});
+
 test("expande um atalho de skill para contexto do chat", () => {
   const skills = [{ id: "diagnostico-rede", title: "Diagnóstico de rede", body: "Analise conectividade." }];
 

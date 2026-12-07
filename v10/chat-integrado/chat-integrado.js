@@ -38,6 +38,10 @@ const TEXT_EXTENSIONS = new Set([
 
 const HISTORY_MESSAGE_LIMIT = 80;
 const HISTORY_CHAR_BUDGET = 48000;
+const SKILL_MENU_COMMAND_LIMIT = 60;
+const SKILL_MENU_KNOWLEDGE_LIMIT = 30;
+let skillMenuRenderFrame = 0;
+let skillMenuLastQuery = null;
 
 /**
  * Seleciona as mensagens mais recentes para a API, com teto de contagem e de caracteres.
@@ -136,6 +140,7 @@ const state = {
   attachments: [],
   skills: [],
   selectedSkillIndex: 0,
+  skillSuggestions: [],
   toolMetadata: {},
   desktopCommander: null,
 };
@@ -385,6 +390,8 @@ async function loadSkills() {
   } catch {
     state.skills = [];
   }
+  // Se o usuário já digitou "/" antes do catálogo chegar, reabre a paleta.
+  if ($("promptInput").value.startsWith("/")) renderSkillsMenu({ force: true, scroll: false });
   const visibleSkills = state.skills.filter((skill) => skill.kind !== "tool");
   $("btnSkills").querySelector("span").textContent = `Skills (${visibleSkills.length})`;
   $("skillsCount").textContent = String(visibleSkills.length);
@@ -459,7 +466,69 @@ function refreshAria() {
 
 function hideSkillsMenu() {
   $("skillsMenu").classList.remove("show");
+  const input = $("promptInput");
+  if (input) {
+    input.setAttribute("aria-expanded", "false");
+    input.removeAttribute("aria-activedescendant");
+  }
+  state.skillSuggestions = [];
   state.selectedSkillIndex = 0;
+  skillMenuLastQuery = null;
+}
+
+// Palette permanece aberta enquanto o texto começa com "/". Espaços entram na
+// busca (multi-palavra); args digitados depois do comando seguem no texto.
+function skillMenuQuery() {
+  const value = $("promptInput").value;
+  if (!value.startsWith("/") || value.includes("\n")) return null;
+  return value.slice(1);
+}
+
+function scheduleRenderSkillsMenu(force = false) {
+  if (skillMenuRenderFrame) return;
+  skillMenuRenderFrame = requestAnimationFrame(() => {
+    skillMenuRenderFrame = 0;
+    renderSkillsMenu({ force, scroll: false });
+  });
+}
+
+function skillGroupLabel(label, count) {
+  const node = document.createElement("div");
+  node.className = "skill-group-label";
+  node.setAttribute("role", "presentation");
+  node.setAttribute("aria-label", `${label}: ${count}`);
+  const name = document.createElement("span");
+  name.textContent = label;
+  const total = document.createElement("span");
+  total.textContent = String(count);
+  node.append(name, total);
+  return node;
+}
+
+function skillOption(skill, index) {
+  const item = document.createElement("button");
+  item.type = "button";
+  item.id = `skill-option-${index}`;
+  item.className = `skill-suggestion${skill.kind === "tool" ? " is-command" : ""}${index === state.selectedSkillIndex ? " selected" : ""}`;
+  item.setAttribute("role", "option");
+  item.setAttribute("aria-selected", String(index === state.selectedSkillIndex));
+
+  const main = document.createElement("span");
+  main.className = "skill-suggestion-main";
+  const title = document.createElement("span");
+  title.className = "skill-suggestion-title";
+  title.textContent = `/${skill.id}`;
+  const detail = document.createElement("small");
+  detail.textContent = skill.title || skill.description || skill.category || "skill";
+  main.append(title, detail);
+
+  const badge = document.createElement("span");
+  badge.className = "skill-suggestion-badge";
+  badge.textContent = skill.category || (skill.kind === "tool" ? "MCP" : "Skill");
+
+  item.append(main, badge);
+  item.addEventListener("click", () => chooseSkill(skill));
+  return item;
 }
 
 async function ensureSkillBody(skill) {
@@ -481,34 +550,69 @@ function chooseSkill(skill) {
   void ensureSkillBody(skill);
 }
 
-function renderSkillsMenu() {
-  const input = $("promptInput");
+function renderSkillsMenu(options = {}) {
+  const { force = false, scroll = true } = options;
   const menu = $("skillsMenu");
-  const value = input.value;
-  if (!value.startsWith("/") || value.includes("\n") || value.slice(1).includes(" ")) {
+  const query = skillMenuQuery();
+  if (query === null) {
     hideSkillsMenu();
     return;
   }
 
-  const suggestions = filterSkills(state.skills, value.slice(1));
+  // Mesmo texto e menu aberto: evita reconstruir o DOM a cada tecla.
+  if (!force && skillMenuLastQuery === query && menu.classList.contains("show") && state.skillSuggestions.length) return;
+  skillMenuLastQuery = query;
+
+  const matches = filterSkills(state.skills, query);
+  const commands = matches.filter((skill) => skill.kind === "tool");
+  const knowledge = matches.filter((skill) => skill.kind !== "tool");
+  const shownCommands = commands.slice(0, SKILL_MENU_COMMAND_LIMIT);
+  const shownKnowledge = knowledge.slice(0, SKILL_MENU_KNOWLEDGE_LIMIT);
+  const shown = [...shownCommands, ...shownKnowledge];
+
+  state.skillSuggestions = shown;
+  state.selectedSkillIndex = shown.length ? Math.min(state.selectedSkillIndex, shown.length - 1) : 0;
+
   menu.innerHTML = "";
-  if (!suggestions.length) {
-    hideSkillsMenu();
+  if (!shown.length) {
+    const empty = document.createElement("div");
+    empty.className = "skills-menu-empty";
+    empty.setAttribute("role", "presentation");
+    empty.textContent = query ? `Nenhum comando ou skill para “${query}”.` : "Nenhum comando ou skill disponível.";
+    menu.appendChild(empty);
+    menu.classList.add("show");
     return;
   }
-  state.selectedSkillIndex = Math.min(state.selectedSkillIndex, suggestions.length - 1);
-  suggestions.forEach((skill, index) => {
-    const item = document.createElement("button");
-    item.type = "button";
-    item.className = `skill-suggestion${index === state.selectedSkillIndex ? " selected" : ""}`;
-    item.setAttribute("role", "option");
-    item.innerHTML = `<span class="skill-suggestion-title"></span><small></small>`;
-    item.querySelector(".skill-suggestion-title").textContent = `/${skill.id}`;
-    item.querySelector("small").textContent = skill.title || skill.category || "skill";
-    item.addEventListener("click", () => chooseSkill(skill));
-    menu.appendChild(item);
-  });
+
+  if (shownCommands.length) {
+    menu.appendChild(skillGroupLabel("Comandos MCP", commands.length));
+    shownCommands.forEach((skill, index) => menu.appendChild(skillOption(skill, index)));
+  }
+  if (shownKnowledge.length) {
+    menu.appendChild(skillGroupLabel("Skills", knowledge.length));
+    shownKnowledge.forEach((skill, index) => menu.appendChild(skillOption(skill, shownCommands.length + index)));
+  }
+
+  const footer = document.createElement("div");
+  footer.className = "skills-menu-footer";
+  footer.setAttribute("role", "presentation");
+  const hidden = matches.length - shown.length;
+  const hasArguments = query.trim().split(/\s+/).filter(Boolean).length > 1;
+  footer.textContent = hidden > 0
+    ? `${shown.length} de ${matches.length} — digite para filtrar`
+    : hasArguments
+      ? `${shown.length} resultado(s) — Enter envia · Esc fechar`
+      : `${shown.length} resultado(s) — ↑↓ navegar · Enter inserir · Esc fechar`;
+  menu.appendChild(footer);
   menu.classList.add("show");
+
+  const input = $("promptInput");
+  input.setAttribute("aria-controls", "skillsMenu");
+  input.setAttribute("aria-expanded", "true");
+  input.setAttribute("aria-activedescendant", `skill-option-${state.selectedSkillIndex}`);
+
+  const selected = menu.querySelector(`#skill-option-${state.selectedSkillIndex}`);
+  if (selected && scroll) selected.scrollIntoView({ block: "nearest" });
 }
 
 function escapeHtml(text) {
@@ -2403,25 +2507,44 @@ export async function initChatIntegrado() {
   // Send on Enter
   $("promptInput").addEventListener("input", () => {
     state.selectedSkillIndex = 0;
-    renderSkillsMenu();
+    scheduleRenderSkillsMenu();
   });
   $("promptInput").addEventListener("keydown", (e) => {
     const skillsMenu = $("skillsMenu");
-    const suggestionsVisible = skillsMenu.classList.contains("show");
-    if (suggestionsVisible && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
-      e.preventDefault();
-      const count = skillsMenu.querySelectorAll(".skill-suggestion").length;
-      state.selectedSkillIndex = (state.selectedSkillIndex + (e.key === "ArrowDown" ? 1 : -1) + count) % count;
-      renderSkillsMenu();
-      return;
+    const visible = skillsMenu.classList.contains("show");
+    const count = state.skillSuggestions.length;
+
+    if (visible && count) {
+      const last = count - 1;
+      let next = null;
+      if (e.key === "ArrowDown") next = state.selectedSkillIndex >= last ? 0 : state.selectedSkillIndex + 1;
+      else if (e.key === "ArrowUp") next = state.selectedSkillIndex <= 0 ? last : state.selectedSkillIndex - 1;
+      else if (e.key === "PageDown") next = Math.min(last, state.selectedSkillIndex + 8);
+      else if (e.key === "PageUp") next = Math.max(0, state.selectedSkillIndex - 8);
+      else if (e.key === "Home") next = 0;
+      else if (e.key === "End") next = last;
+      if (next !== null) {
+        e.preventDefault();
+        state.selectedSkillIndex = next;
+        renderSkillsMenu();
+        return;
+      }
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        const typed = $("promptInput").value.slice(1);
+        if (typed.trim().split(/\s+/).filter(Boolean).length > 1) {
+          // Com argumentos: a skill já está no texto — envia direto.
+          sendMessage();
+          return;
+        }
+        const skill = state.skillSuggestions[state.selectedSkillIndex];
+        if (skill) chooseSkill(skill);
+        return;
+      }
     }
-    if (suggestionsVisible && e.key === "Enter" && !e.shiftKey) {
+
+    if (e.key === "Escape" && visible) {
       e.preventDefault();
-      const skill = filterSkills(state.skills, $("promptInput").value.slice(1))[state.selectedSkillIndex];
-      if (skill) chooseSkill(skill);
-      return;
-    }
-    if (e.key === "Escape") {
       hideSkillsMenu();
       return;
     }
@@ -2441,6 +2564,14 @@ export async function initChatIntegrado() {
   $("itemImport").addEventListener("click", () => {
     closeAllMenus();
     $("fileInput").click();
+  });
+  $("itemCommands").addEventListener("click", () => {
+    closeAllMenus();
+    const input = $("promptInput");
+    input.value = "/";
+    input.focus();
+    input.setSelectionRange(1, 1);
+    renderSkillsMenu({ force: true, scroll: false });
   });
   $("fileInput").addEventListener("change", (e) => {
     importFiles(e.currentTarget.files);
@@ -2493,6 +2624,12 @@ export async function initChatIntegrado() {
   $("btnModelSelect").addEventListener("keydown", (e) => {
     if (e.key === "Enter" || e.key === " " || e.key === "ArrowDown") { e.preventDefault(); e.stopPropagation(); openModelsMenu(); }
   });
+  for (const pillId of ["btnConnectors", "btnSkills"]) {
+    const pill = $(pillId);
+    pill.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pill.click(); }
+    });
+  }
   $("modelsMenu").addEventListener("click", (e) => e.stopPropagation());
 
   $("btnMemories").addEventListener("click", (e) => {

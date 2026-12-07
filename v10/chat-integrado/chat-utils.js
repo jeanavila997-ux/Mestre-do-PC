@@ -5,16 +5,38 @@ function normalize(value) {
     .toLowerCase();
 }
 
-export function filterSkills(skills, query, limit = 8) {
-  const normalizedQuery = normalize(query).trim();
+export function filterSkills(skills, query, limit = Infinity) {
   const list = Array.isArray(skills) ? skills : [];
-  return list
-    .filter((skill) => {
-      if (!normalizedQuery) return true;
-      return [skill.id, skill.title, skill.category, ...(skill.tags || [])]
-        .some((value) => normalize(value).includes(normalizedQuery));
-    })
-    .slice(0, limit);
+  const tokens = normalize(query).trim().split(/\s+/).filter(Boolean);
+  const ranked = [];
+
+  for (let index = 0; index < list.length; index++) {
+    const skill = list[index];
+    const id = normalize(skill.id);
+    const title = normalize(skill.title);
+    const category = normalize(skill.category);
+    const tags = (skill.tags || []).map(normalize);
+
+    let score = 0;
+    let matched = true;
+    for (const token of tokens) {
+      let best = -1;
+      if (id === token) best = 0;
+      else if (id.startsWith(token)) best = 1;
+      else if (title.startsWith(token)) best = 2;
+      else if (id.includes(token)) best = 3;
+      else if (title.includes(token) || category.includes(token) || tags.some((tag) => tag.includes(token))) best = 4;
+      if (best < 0) { matched = false; break; }
+      // O token mais "difícil" domina o score (menor = melhor).
+      score = Math.max(score, best);
+    }
+    if (!matched) continue;
+    ranked.push({ skill, score, index });
+  }
+
+  ranked.sort((a, b) => a.score - b.score || a.index - b.index);
+  const max = Number.isFinite(limit) ? Math.max(0, limit) : ranked.length;
+  return ranked.slice(0, max).map((entry) => entry.skill);
 }
 
 export function applySkillShortcut(text, skills) {

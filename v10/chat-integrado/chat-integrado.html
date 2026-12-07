@@ -220,15 +220,15 @@
 
     <div class="composer-box">
       <div class="active-memories" id="activeMemories"></div>
-      <textarea class="composer-input" id="promptInput" placeholder="Pergunte qualquer coisa, use / para uma skill ou 🔧 para ferramentas..." aria-label="Mensagem"></textarea>
+      <textarea class="composer-input" id="promptInput" placeholder="Pergunte qualquer coisa. Digite / para comandos e skills, ou use 🔧 para ferramentas..." aria-label="Mensagem" aria-controls="skillsMenu" aria-expanded="false" aria-autocomplete="list" aria-haspopup="listbox"></textarea>
       <input type="file" id="fileInput" multiple hidden accept=".txt,.md,.markdown,.csv,.json,.xml,.yaml,.yml,.ini,.conf,.env,.log,.ps1,.bat,.cmd,.html,.css,.js,.jsx,.ts,.tsx,.py,.java,.c,.cpp,.h,.hpp,.sql,.sh,.toml,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,image/*" />
       <div class="attachments-list" id="attachmentsList" aria-live="polite"></div>
-      <div class="skills-menu" id="skillsMenu" role="listbox" aria-label="Skills disponíveis"></div>
+      <div class="skills-menu" id="skillsMenu" role="listbox" aria-label="Comandos e skills disponíveis"></div>
       <div class="composer-toolbar">
         <div class="toolbar-left">
           <button class="icon-circle-btn" id="btnPlus" title="Opções" aria-label="Mais opções" aria-haspopup="true" aria-expanded="false">＋</button>
-          <div class="action-pill" id="btnConnectors" role="button" tabindex="0" aria-haspopup="true" aria-expanded="false"><span>🔧 Ferramentas (0)</span></div>
-          <div class="action-pill" id="btnSkills" role="button" tabindex="0" aria-haspopup="true" aria-expanded="false"><span>Skills (0)</span></div>
+          <div class="action-pill" id="btnConnectors" role="button" tabindex="0" aria-haspopup="true" aria-expanded="false" title="Painel de ferramentas do chat — clique para gerenciar"><span>🔧 Ferramentas (0)</span></div>
+          <div class="action-pill" id="btnSkills" role="button" tabindex="0" aria-haspopup="true" aria-expanded="false" title="Biblioteca de skills — no campo, digite / para filtrar comandos e skills"><span>Skills (0)</span></div>
           <div class="action-pill model-pill" id="btnModelSelect" role="button" tabindex="0" aria-haspopup="true" aria-expanded="false" title="Escolher modelo ou provedor"><span>Modelo · Auto</span></div>
         </div>
         <div class="toolbar-right">
@@ -239,6 +239,7 @@
       </div>
 
       <div class="popup-menu" id="plusMenu" style="bottom:60px;left:16px">
+        <div class="menu-item" id="itemCommands"><span>Comandos e skills</span><small>/</small></div>
         <div class="menu-item" id="itemImport"><span>📎 Importar arquivos</span><small>Ctrl+O</small></div>
         <div class="menu-item" id="itemTools"><span>🛠️ Ferramentas</span></div>
         <div class="menu-item" id="itemSkills"><span>Skills</span></div>

@@ -3990,6 +3990,46 @@
       "description": "Verifica se o vt-cli está instalado e no PATH. Pré-requisito: winget install --id VirusTotal.vt-cli -e --version 1.3.1 (ou rode scripts/install-prereqs.ps1 -Pacote vt-cli). Não consulta arquivos nem usa cota."
     },
     {
+      "id": "serpapi_account",
+      "title": "SerpApi: plano e cota da conta",
+      "category": "Blue Team",
+      "destructive": false,
+      "classe": "leitura",
+      "confirmacao": "nenhuma",
+      "command": "if (-not $env:MESTRE_PROJETO_PATH) { Write-Host '❌ MESTRE_PROJETO_PATH não definido.' -ForegroundColor Red; exit 1 }; & node (Join-Path $env:MESTRE_PROJETO_PATH 'scripts/serpapi.mjs') --account",
+      "description": "Consulta o plano, o saldo e o uso mensal da conta SerpApi (GET /account.json). Não consome cota. Requer SERPAPI_KEY em .env.local; veja docs/SERPAPI.md."
+    },
+    {
+      "id": "brand_monitor_run",
+      "title": "Monitor de marca: executar varredura",
+      "category": "Blue Team",
+      "destructive": false,
+      "classe": "leitura",
+      "confirmacao": "nenhuma",
+      "command": "if (-not $env:MESTRE_PROJETO_PATH) { Write-Host '❌ MESTRE_PROJETO_PATH não definido.' -ForegroundColor Red; exit 1 }; & node (Join-Path $env:MESTRE_PROJETO_PATH 'scripts/brand-monitor.mjs') run --quiet",
+      "description": "Executa a varredura do monitor de marca: índice Google, notícias, Certificate Transparency, DNS, TLS e headers. Compara com o snapshot anterior e grava v10/data/brand-monitor/latest.md. Consome 4 buscas da SerpApi."
+    },
+    {
+      "id": "brand_monitor_status",
+      "title": "Monitor de marca: último resultado",
+      "category": "Blue Team",
+      "destructive": false,
+      "classe": "leitura",
+      "confirmacao": "nenhuma",
+      "command": "if (-not $env:MESTRE_PROJETO_PATH) { Write-Host '❌ MESTRE_PROJETO_PATH não definido.' -ForegroundColor Red; exit 1 }; & node (Join-Path $env:MESTRE_PROJETO_PATH 'scripts/brand-monitor.mjs') status",
+      "description": "Mostra a última execução do monitor: score, alertas e caminho do snapshot. Não consome cota e não faz rede."
+    },
+    {
+      "id": "brand_monitor_report",
+      "title": "Monitor de marca: relatório completo",
+      "category": "Blue Team",
+      "destructive": false,
+      "classe": "leitura",
+      "confirmacao": "nenhuma",
+      "command": "if (-not $env:MESTRE_PROJETO_PATH) { Write-Host '❌ MESTRE_PROJETO_PATH não definido.' -ForegroundColor Red; exit 1 }; $r = Join-Path $env:MESTRE_PROJETO_PATH 'v10/data/brand-monitor/latest.md'; if (Test-Path -LiteralPath $r) { Get-Content -Raw -LiteralPath $r } else { Write-Host 'Nenhum relatório ainda. Rode brand_monitor_run.' -ForegroundColor Yellow }",
+      "description": "Lê o relatório Markdown da última varredura (alertas, achados, índice, DNS, postura e certificados). Não consome cota."
+    },
+    {
       "id": "wifi_netsh_interfaces",
       "title": "Wi-Fi: estado da interface atual",
       "category": "Rede",
@@ -6019,6 +6059,34 @@
       },
       "description": "DESATIVADA DE PROPÓSITO. Envia o arquivo inteiro ao VirusTotal, que passa a ser público e permanente no corpus — não há desfazer. Para ativar, habilite em /gerenciar-comandos.html e só depois de confirmar com o titular dos dados que o arquivo pode ser publicado. Para a maior parte dos casos, use a operação vt_file_lookup (hash-first).",
       "enabled": false
+    },
+    {
+      "id": "serpapi_search",
+      "title": "SerpApi: busca web (Google)",
+      "category": "Blue Team",
+      "destructive": false,
+      "classe": "leitura",
+      "confirmacao": "nenhuma",
+      "pattern": "if (-not $env:MESTRE_PROJETO_PATH) { Write-Host '❌ MESTRE_PROJETO_PATH não definido.' -ForegroundColor Red; exit 1 }; & node (Join-Path $env:MESTRE_PROJETO_PATH 'scripts/serpapi.mjs') --query '{{QUERY}}' --engine google --num 10 --gl br --hl pt-br",
+      "params": {
+        "query": "^[A-Za-z0-9À-ÖØ-öø-ÿ .,;:!?@\"#%&*()_+=/~^-]{1,300}$"
+      },
+      "description": "Pesquisa no Google via SerpApi e devolve JSON enxuto (título, link, snippet). Para OSINT/threat intel use operadores do Google (site:, inurl:, intitle:). A consulta é enviada à SerpApi/Google e consome 1 busca da cota.",
+      "enabled": true
+    },
+    {
+      "id": "serpapi_news",
+      "title": "SerpApi: notícias (Google News)",
+      "category": "Blue Team",
+      "destructive": false,
+      "classe": "leitura",
+      "confirmacao": "nenhuma",
+      "pattern": "if (-not $env:MESTRE_PROJETO_PATH) { Write-Host '❌ MESTRE_PROJETO_PATH não definido.' -ForegroundColor Red; exit 1 }; & node (Join-Path $env:MESTRE_PROJETO_PATH 'scripts/serpapi.mjs') --query '{{QUERY}}' --engine google_news --num 10 --gl br --hl pt-br",
+      "params": {
+        "query": "^[A-Za-z0-9À-ÖØ-öø-ÿ .,;:!?@\"#%&*()_+=/~^-]{1,300}$"
+      },
+      "description": "Pesquisa notícias no Google News via SerpApi (título, link, fonte, data). Útil para acompanhar campanhas, vazamentos e incidentes recentes. Consome 1 busca da cota.",
+      "enabled": true
     },
     {
       "id": "wifi_netsh_key_clear",

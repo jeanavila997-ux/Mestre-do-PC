@@ -1,0 +1,42 @@
+{
+  "brand": "vitrinedeapps",
+  "primaryDomains": [
+    "vitrinedeapps.cloud"
+  ],
+  "ownedDomains": [
+    "vitrinedeapps.cloud",
+    "vitrinedeapps.store",
+    "vitrinedeapps.com.br"
+  ],
+  "variantDomains": [
+    "vitrinedeapps.com",
+    "vitrinedeapps.net",
+    "vitrinedeapps.app",
+    "vitrinedeapps.store",
+    "vitrinedeapps.site",
+    "vitrinedeapps.online",
+    "vitrinedeapps.shop",
+    "vitrinedeapps.com.br"
+  ],
+  "serpQueries": [
+    {
+      "query": "site:vitrinedeapps.cloud"
+    },
+    {
+      "query": "\"vitrinedeapps.cloud\"",
+      "tbs": "li:1"
+    },
+    {
+      "query": "\"vitrinedeapps\"",
+      "tbs": "li:1"
+    }
+  ],
+  "newsQueries": [
+    {
+      "query": "\"vitrinedeapps\""
+    }
+  ],
+  "maxResultsPerQuery": 10,
+  "timeoutMs": 45000,
+  "keepSnapshots": 30
+}

@@ -29,6 +29,8 @@ Aplicativo local de diagnóstico, manutenção e automação do Windows com inte
 - **Diagnóstico Completo:** Análise em tempo real de memória RAM, disco, processos, rede e saúde do sistema.
 - **Limpeza e Reparo:** Automação de tarefas de manutenção, limpeza de arquivos temporários e otimização do Windows.
 - **Servidor MCP Integrado:** Mais de 490 ferramentas publicadas via protocolo MCP (`stdio` e `HTTP-SSE`) para assistentes como Claude Code, VS Code, Codex e Google Antigravity SDK.
+- **Busca Web e Threat Intel (SerpApi):** Tools `serpapi_search`, `serpapi_news` e `serpapi_account` para OSINT, domínios parecidos e credenciais expostas indexadas. Chave gratuita (250 buscas/mês) em [docs/SERPAPI.md](docs/SERPAPI.md).
+- **Monitor de Marca:** Varredura diária de índice, notícias, Certificate Transparency, DNS, TLS e headers, com alertas por mudança e relatório em Markdown. Veja [docs/BRAND-MONITOR.md](docs/BRAND-MONITOR.md).
 - **Integração com IA (Ollama):** Suporte nativo a modelos locais e cloud (Qwen, Kimi, GLM, Gemma, etc.) para análise de logs e suporte interativo.
 - **Execução Segura:** Controle estrito via whitelist (`v10/allowed-operations.json`), validação de tokens e auditoria com logs.
 
