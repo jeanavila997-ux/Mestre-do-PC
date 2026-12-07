@@ -1,4 +1,4 @@
-#Requires -Version 5.1
+﻿#Requires -Version 5.1
 <#
 .SYNOPSIS
   Sincroniza esta pasta (fonte oficial, em Programas\Mestre-do-PC) com a cópia
