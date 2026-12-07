@@ -66,7 +66,11 @@ param(
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 
-$ProjectRoot = $PSScriptRoot
+# O script pode rodar da raiz ou de scripts\ — ancora sempre na raiz do repositório.
+$ProjectRoot = Split-Path -Parent $PSScriptRoot
+if (-not (Test-Path (Join-Path $ProjectRoot 'v10\launcher.js'))) {
+    $ProjectRoot = $PSScriptRoot  # fallback: raiz (layout antigo)
+}
 $LogDir = Join-Path $ProjectRoot 'logs'
 $LogFile = Join-Path $LogDir 'ativar-atualizar.log'
 $StartTime = Get-Date
