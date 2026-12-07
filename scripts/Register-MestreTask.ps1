@@ -32,8 +32,11 @@ $action = New-ScheduledTaskAction `
 
 $trigger = New-ScheduledTaskTrigger -AtLogon -User $userId
 
-# RunLevel Highest permite que o launcher Node.js execute subprocessos PowerShell com privilégios elevados.
-$principal = New-ScheduledTaskPrincipal -UserId $userId -LogonType Interactive -RunLevel Highest
+# RunLevel Limited: o launcher roda como usuário comum. Operações que precisam de
+# administrador abrem uma janela com UAC só para elas (v10/elevacao.js). Com Highest,
+# qualquer programa do usuário que pegasse o token de sessão rodava comandos como admin.
+# O nome da tarefa continua MestreDoPC_Admin_Launcher para não quebrar instalações.
+$principal = New-ScheduledTaskPrincipal -UserId $userId -LogonType Interactive -RunLevel Limited
 
 $settings = New-ScheduledTaskSettingsSet `
     -AllowStartIfOnBatteries `
