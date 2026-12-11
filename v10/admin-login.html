@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Login do administrador — Mestre do PC</title>
+<style>
+  body { margin:0; min-height:100vh; display:grid; place-items:center; font:16px system-ui,"Segoe UI",sans-serif; background:#0f1117; color:#e6e9f2; }
+  .box { width:min(360px,90vw); background:#171b26; border:1px solid #252b3b; border-radius:14px; padding:28px; }
+  h1 { font-size:1.2rem; margin:0 0 6px; }
+  p { color:#9aa3b8; font-size:.9rem; margin:0 0 18px; }
+  label { display:block; font-size:.85rem; color:#9aa3b8; margin:12px 0 4px; }
+  input { width:100%; box-sizing:border-box; padding:10px 12px; border-radius:8px; border:1px solid #2f3648; background:#0f1117; color:#e6e9f2; font-size:1rem; }
+  button { margin-top:18px; width:100%; padding:11px; border:0; border-radius:8px; background:#7c9cff; color:#0f1117; font-weight:700; font-size:1rem; cursor:pointer; }
+  button:disabled { opacity:.6; cursor:wait; }
+  #msg { min-height:1.3em; margin-top:12px; font-size:.9rem; color:#f5b546; }
+  #msg.ok { color:#3ecf8e; }
+</style>
+</head>
+<body>
+<form class="box" id="f" autocomplete="off">
+  <h1>Login do administrador</h1>
+  <p>Acesso exclusivo do dono do Mestre do PC.</p>
+  <label for="senha">Senha</label>
+  <input id="senha" name="senha" type="password" required minlength="10" autofocus>
+  <button type="submit" id="btn">Entrar</button>
+  <div id="msg" role="status"></div>
+</form>
+<script>
+  const form = document.getElementById("f");
+  const msg = document.getElementById("msg");
+  const btn = document.getElementById("btn");
+
+  async function status() {
+    try {
+      const r = await fetch("/admin/status", { credentials: "same-origin" });
+      const j = await r.json();
+      if (j.logado) { location.replace("/"); return; }
+      if (!j.configurado) {
+        msg.textContent = "Conta ainda não criada. No terminal, rode: node v10\\admin-setup.js";
+        form.querySelector("button").disabled = true;
+      }
+    } catch { msg.textContent = "Launcher offline."; }
+  }
+
+  form.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    btn.disabled = true;
+    msg.className = "";
+    msg.textContent = "Verificando...";
+    try {
+      const r = await fetch("/admin/login", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ senha: document.getElementById("senha").value }),
+      });
+      const j = await r.json();
+      if (r.ok && j.ok) {
+        msg.className = "ok";
+        msg.textContent = "Entrou. Abrindo o Mestre...";
+        location.replace("/");
+        return;
+      }
+      msg.textContent = j.motivo || "Não foi possível entrar.";
+    } catch {
+      msg.textContent = "Falha de conexão com o launcher.";
+    }
+    btn.disabled = false;
+    document.getElementById("senha").select();
+  });
+
+  status();
+</script>
+</body>
+</html>

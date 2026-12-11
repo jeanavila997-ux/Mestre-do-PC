@@ -33,6 +33,8 @@ import { isAllowedWebOrigin, isNppOrigin, isTrustedClientOrigin, parseExtraOrigi
 import { createSessionToken, sameToken, shouldInjectSession, injectSessionBootstrap } from "./security/session-gate.js";
 import { createApprovalStore } from "./security/approvals.js";
 import { precisaUac, comandoComUac } from "./elevacao.js";
+import { silenciarInstalacao } from "./instalacao-silenciosa.js";
+import { criarAdminAuth, tokenDoCookie, cookieSessao, cookieSairSessao } from "./security/admin-auth.js";
 import { launchConfirmedTerminal, mensagemFalhaAgentesCli, resolveShell } from "./terminal-launch.js";
 import { isLocalMcpEnabled, validateLocalMcpToken, ensureLocalMcpToken, isLegacyMcpAllowed } from "../mcp-server/auth/local-token.js";
 
@@ -49,6 +51,9 @@ const SESSION_TOKEN = createSessionToken();
 const APPROVAL_TTL_MS = Math.min(120_000, Math.max(1, Number(process.env.MESTRE_APPROVAL_TTL_MS || 120_000)));
 const approvals = createApprovalStore({ ttlMs: APPROVAL_TTL_MS });
 const PROJECT_DIR = join(__dirname, "..");
+// Login do administrador (dono): exigido para ligar o Modo Livre e aprovar comandos.
+const adminAuth = criarAdminAuth({ arquivo: join(PROJECT_DIR, "data", "admin.json") });
+const ADMIN_TTL_SEG = 8 * 60 * 60;
 /**
  * Token da extensão do navegador. Prioridade: variável de ambiente
  * MESTRE_EXTENSION_TOKEN; se ausente, gera um token seguro na primeira execução
@@ -375,6 +380,18 @@ function loopbackDashboard(req) {
   return !origin || isAllowedWebOrigin(origin, BASE_URL);
 }
 
+/** Sessão de administrador válida (cookie HttpOnly emitido por /admin/login). */
+function adminLogado(req) {
+  return adminAuth.verificar(tokenDoCookie(req.headers.cookie || ""));
+}
+
+/** Responde 401 e devolve false quando não há login de administrador. */
+function exigirAdmin(req, res, allowedOrigin) {
+  if (adminLogado(req)) return true;
+  sendJson(res, 401, { success: false, state: "admin_login_required", reason: "Entre como administrador para continuar." }, allowedOrigin);
+  return false;
+}
+
 function isAuthorized(req) {
   const origin = req.headers.origin || "";
   const client = req.headers["x-mestre-client"] || "";
@@ -543,7 +560,9 @@ function runPowerShell(cmd, meta = {}) {
   // requerAdmin com o launcher sem admin: pede o UAC só para esta operação.
   const viaUac = precisaUac(op, isElevated);
   const elevado = viaUac || op?.elevado === true;
-  const comando = envolverComando(viaUac ? comandoComUac(cmd, op.title || op.id) : cmd);
+  // Instalações (winget) rodam sem janela de instalador; o resto segue igual.
+  const cmdExec = silenciarInstalacao(cmd);
+  const comando = envolverComando(viaUac ? comandoComUac(cmdExec, op.title || op.id) : cmdExec);
   if (comando.length > LIMITE_LINHA_COMANDO) {
     job.state = "completed";
     job.exitCode = -1;
@@ -1050,6 +1069,7 @@ const server = http.createServer(async (req, res) => {
       if (!isAuthorized(req)) return sendJson(res, 403, { ok: false, reason: "Cliente não autorizado." }, allowedOrigin);
       if (acao === "permitir" || acao === "negar") {
         if (client !== "v10-web") return sendJson(res, 403, { ok: false, reason: "Só a interface permite ou nega." }, allowedOrigin);
+        if (acao === "permitir" && !exigirAdmin(req, res, allowedOrigin)) return;
         const result = acao === "permitir" ? approvals.permit(id) : approvals.deny(id);
         return sendJson(res, result.ok ? 200 : 409, result, allowedOrigin);
       }
@@ -1170,6 +1190,41 @@ const server = http.createServer(async (req, res) => {
     }
 
     // Estado do Modo Livre (ligado/desligado). GET consulta, POST alterna.
+    if (path === "/admin-login.html" && req.method === "GET") {
+      try {
+        const html = await readFile(join(__dirname, "admin-login.html"), "utf8");
+        res.writeHead(200, {
+          "Content-Type": "text/html; charset=utf-8",
+          "Content-Security-Policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+          "X-Content-Type-Options": "nosniff",
+          "Referrer-Policy": "no-referrer",
+          "Cache-Control": "no-store",
+        });
+        return res.end(html);
+      } catch {
+        return sendJson(res, 404, { error: "admin-login.html não encontrado" }, allowedOrigin);
+      }
+    }
+    // Login do administrador. Só do próprio computador, na origem do launcher.
+    if (path === "/admin/status" && req.method === "GET") {
+      return sendJson(res, 200, { configurado: adminAuth.estaConfigurado(), logado: adminLogado(req) }, allowedOrigin);
+    }
+    if (path === "/admin/login" && req.method === "POST") {
+      if (!isDirectLoopback(req) || !isAllowedWebOrigin(headerValue(req, "origin") || BASE_URL, BASE_URL)) {
+        return sendJson(res, 403, { ok: false, motivo: "Login só pela própria interface local." }, allowedOrigin);
+      }
+      const body = await readBody(req, 4096);
+      const r = await adminAuth.entrar(body.senha);
+      if (!r.ok) return sendJson(res, 401, { ok: false, motivo: r.motivo }, allowedOrigin);
+      res.setHeader("Set-Cookie", cookieSessao(r.token, ADMIN_TTL_SEG));
+      await auditLog(AuditLevel.SECURITY, "admin_login", { sucesso: true }, "v10-web");
+      return sendJson(res, 200, { ok: true, expiraEm: r.expiraEm }, allowedOrigin);
+    }
+    if (path === "/admin/logout" && req.method === "POST") {
+      adminAuth.sair(tokenDoCookie(req.headers.cookie || ""));
+      res.setHeader("Set-Cookie", cookieSairSessao());
+      return sendJson(res, 200, { ok: true }, allowedOrigin);
+    }
     if (path === "/modo-livre" && req.method === "GET") {
       if (!isAuthorized(req)) return sendJson(res, 403, { enabled: false, reason: "Cliente não autorizado." }, allowedOrigin);
       return sendJson(res, 200, { enabled: isModoLivreActive(), expiresAt: modoLivreExpiresAt ? new Date(modoLivreExpiresAt).toISOString() : null }, allowedOrigin);
@@ -1178,6 +1233,7 @@ const server = http.createServer(async (req, res) => {
       if (!isAuthorized(req)) return sendJson(res, 403, { success: false, reason: "Cliente não autorizado." }, allowedOrigin);
       const body = await readBody(req, 4096);
       const client = headerValue(req, "x-mestre-client");
+      if (body.enabled === true && !exigirAdmin(req, res, allowedOrigin)) return;
       if (body.enabled === true) {
         if (client === "mcp") {
           if (!body.approvalId) {

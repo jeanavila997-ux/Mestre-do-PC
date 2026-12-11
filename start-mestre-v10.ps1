@@ -12,6 +12,11 @@ $ProgressPreference = "SilentlyContinue"
 
 $InstallDir = $PSScriptRoot
 $OllamaExe = "$env:LOCALAPPDATA\Programs\Ollama\ollama.exe"
+# Fallback: instalações em outro perfil (ex.: C:\Users\Jean) não são achadas pelo LOCALAPPDATA atual.
+if (-not (Test-Path $OllamaExe)) {
+    $OllamaExeAlt = "C:\Users\Jean\AppData\Local\Programs\Ollama\ollama.exe"
+    if (Test-Path $OllamaExeAlt) { $OllamaExe = $OllamaExeAlt }
+}
 # 127.0.0.1 em vez de localhost: "localhost" costuma resolver para ::1 (IPv6)
 # primeiro, e o Ollama escuta apenas em IPv4 — o probe estourava o TimeoutSec
 # de 2s e o script esperava ~100s antes de seguir. Mesmo endereco usado pelo

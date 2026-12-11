@@ -6090,8 +6090,7 @@
       "params": {
         "path": "^[A-Za-z]:\\\\[A-Za-z0-9À-ÖØ-öø-ÿ _.,()\\[\\]@#+=!%~\\\\-]{1,260}$"
       },
-      "description": "DESATIVADA DE PROPÓSITO. Envia o arquivo inteiro ao VirusTotal, que passa a ser público e permanente no corpus — não há desfazer. Para ativar, habilite em /gerenciar-comandos.html e só depois de confirmar com o titular dos dados que o arquivo pode ser publicado. Para a maior parte dos casos, use a operação vt_file_lookup (hash-first).",
-      "enabled": false
+      "description": "DESATIVADA DE PROPÓSITO. Envia o arquivo inteiro ao VirusTotal, que passa a ser público e permanente no corpus — não há desfazer. Para ativar, habilite em /gerenciar-comandos.html e só depois de confirmar com o titular dos dados que o arquivo pode ser publicado. Para a maior parte dos casos, use a operação vt_file_lookup (hash-first)."
     },
     {
       "id": "serpapi_search",
