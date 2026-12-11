@@ -40,6 +40,7 @@ import * as db from "./db.js";
 import { sincronizarAgora, getStatus as getSyncStatus, iniciarSyncAutomatico } from "./mysql-sync.js";
 import { auditLog, AuditLevel } from "../../mcp-server/audit-logger.js";
 import { loadOperationRegistry } from "../operation-registry.js";
+import { rankCategoryNames } from "../operation-usage.js";
 import { GROKBOT_TOOLS_METADATA, getGrokBotStatus, callGrokBotTool, syncGrokBotMemories, listGrokBotTasks, createGrokBotTask } from "./grokbot-bridge.js";
 import {
   callDesktopCommanderTool,
@@ -267,6 +268,28 @@ export async function handleApiRoute(req, res, url, ctx) {
     const skill = (await loadSkills()).find((s) => s.id === id);
     if (!skill) return fail(res, 404, { error: `skill não encontrada: ${id}` }, allowedOrigin), true;
     ok(res, { skill }, allowedOrigin);
+    return true;
+  }
+
+  // ── Contexto de PC/app para o chat (injetado antes do envio ao modelo) ──
+
+  if (path === "/api/pc-context" && method === "GET") {
+    if (!auth) return fail(res, 403, { error: "Não autorizado" }, allowedOrigin), true;
+    try {
+      const registry = await loadOperationRegistry();
+      const entries = [...registry.exactEntries, ...registry.parametrizedTemplates]
+        .filter((op) => op.enabled !== false);
+      const categorias = rankCategoryNames(entries.map((op) => op.category || "Sem categoria"), entries);
+      ok(res, {
+        whitelist: {
+          total: entries.length,
+          destrutivas: entries.filter((op) => op.destructive).length,
+          categorias,
+        },
+      }, allowedOrigin);
+    } catch (error) {
+      fail(res, 500, { error: "Falha ao montar contexto: " + error.message }, allowedOrigin);
+    }
     return true;
   }
 
@@ -545,6 +568,14 @@ export async function handleApiRoute(req, res, url, ctx) {
     return true;
   }
 
+  if (parts[2] === "conversas" && parts[3] && parts[4] === "favorita" && method === "POST") {
+    if (!auth) return fail(res, 403, { error: "Não autorizado" }, allowedOrigin), true;
+    const resultado = db.toggleConversaFavorita(parts[3]);
+    if (!resultado) return fail(res, 404, { error: "Conversa não encontrada" }, allowedOrigin), true;
+    ok(res, { success: true, ...resultado }, allowedOrigin);
+    return true;
+  }
+
   if (parts[2] === "conversas" && parts[3] && parts[4] === "msg" && method === "POST") {
     if (!auth) return fail(res, 403, { error: "Não autorizado" }, allowedOrigin), true;
     let body;
@@ -566,7 +597,7 @@ export async function handleApiRoute(req, res, url, ctx) {
     if (!auth) return fail(res, 403, { error: "Não autorizado" }, allowedOrigin), true;
     let body;
     try { body = await readBody(req); } catch { fail(res, 400, { error: "JSON inválido" }, allowedOrigin); return true; }
-    const mem = db.addMemoria(body.titulo, body.conteudo);
+    const mem = db.addMemoria(body.titulo, body.conteudo, body.ativa === true ? 1 : 0);
     fail(res, 201, mem, allowedOrigin);
     return true;
   }

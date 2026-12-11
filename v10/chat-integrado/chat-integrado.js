@@ -14,6 +14,7 @@
 import { applySkillShortcut, buildAttachmentContext, filterSkills } from "./chat-utils.js";
 import { fetchObsidianEvidence } from "./obsidian-chat.js";
 import { attachKokoroButton } from "./voice-output.js";
+import { getPcAppBlock } from "./pc-context.js";
 import { initUserLibraryUi } from "./user-library-ui.js";
 
 const BASE = ""; // mesma origem do launcher
@@ -70,6 +71,11 @@ TOM E CONTEXTO:
 - Quando o assunto for o PC Windows do JEAN, use seu superpoder: diagnóstico, PowerShell, ferramentas MCP e manutenção.
 - Seja claro e honesto. Humor leve quando couber; sem enrolação.
 - Prefira respostas úteis e acionáveis. Em problemas do PC, no máximo 3 ações por prioridade.
+
+APLICAÇÃO (Mestre do PC):
+- Você vive dentro do Mestre do PC — um app Windows (launcher Node em http://127.0.0.1:7777, whitelist em v10/allowed-operations.json + operation-registry.js) que executa PowerShell só via whitelist; UI em v10/index.html (abas Início/Comandos/Rede/Segurança/IA), PWA em v10/mobile/.
+- Antes de responder sobre o sistema, consulte o bloco "[CONTEXTO AUTOMÁTICO DO PC E DO APP]" (pode estar presente nesta conversa): ele traz versão do launcher, CPU/RAM/disco/uptime e as categorias de comandos priorizadas por uso real.
+- Comandos novos devem ser cadastrados em /gerenciar-comandos.html; você nunca executa nada fora da whitelist. Para o histórico/favoritos: conversa favorita = ⭐ na lista lateral; memória = 🧠 em cima da mensagem; habilidades = / (slash) no campo de mensagem.
 
 COMANDOS E SEGURANÇA (só quando sugerir execução no PC):
 1. Inclua o comando PowerShell exato entre \`\`\`powershell e \`\`\`.
@@ -834,6 +840,33 @@ function createMessageShell(role, createdAt) {
   return { row, body };
 }
 
+// ── Memorizar mensagem (salva como memória ativa do chat) ──────────
+
+async function memorizarMensagem(text) {
+  const clean = String(text || "").replace(/\s+/g, " ").trim();
+  const titulo = clean.length > 80 ? `${clean.slice(0, 79)}…` : (clean || "Memória do chat");
+  const mem = await apiPost("/api/memorias", { titulo, conteudo: clean, ativa: true });
+  if (!mem?.id) throw new Error(mem?.error || "Não foi possível memorizar.");
+  await loadMemorias();
+  tell("🧠 Memorizado — ativo nas próximas mensagens");
+}
+
+function attachMemoryButton(body, text) {
+  const actions = document.createElement("div");
+  actions.className = "message-actions";
+  const memBtn = document.createElement("button");
+  memBtn.type = "button";
+  memBtn.className = "msg-action-btn";
+  memBtn.textContent = "🧠";
+  memBtn.title = "Memorizar esta mensagem";
+  memBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    memorizarMensagem(text).catch((err) => tell(`Erro ao memorizar: ${err.message}`));
+  });
+  actions.appendChild(memBtn);
+  body.insertBefore(actions, body.firstChild);
+}
+
 function addMessage(text, role, extra = {}) {
   const container = $("messagesContainer");
   const shell = createMessageShell(role, extra.createdAt);
@@ -849,6 +882,8 @@ function addMessage(text, role, extra = {}) {
     body.textContent = text;
   }
   libraryUi.decorate(body, text, role);
+
+  if (role === "ai" && !extra.toolResult) attachMemoryButton(body, text);
 
   if (extra.toolName) {
     const meta = document.createElement("div");
@@ -940,8 +975,11 @@ async function streamOllamaReply(userText, libraryContext = null) {
   const useExternalProvider = !!externalProvider;
   // Memória automática somente no Ollama local; nunca enviar notas a provedores externos.
   const obsidianEvidence = useExternalProvider ? null : await fetchObsidianEvidence(userText, { post: apiPost });
+  // Contexto vivo do PC/app: só para modelos locais, nunca a provedores externos.
+  const pcAppBlock = useExternalProvider ? null : await getPcAppBlock({ authedGet: apiGet }).catch(() => null);
   const messages = [
     { role: "system", content: libraryContext?.systemPrompt || SYSTEM_PROMPT },
+    ...(!useExternalProvider && pcAppBlock ? [{ role: "system", content: pcAppBlock }] : []),
     ...(!useExternalProvider && libraryContext?.profileBlock ? [{ role: "system", content: libraryContext.profileBlock }] : []),
     ...(!useExternalProvider && (libraryContext.memoryBlock || libraryContext.episodesBlock || libraryContext.summaryBlock)
       ? [{
@@ -1368,6 +1406,7 @@ function finalizeStreamingMessage() {
     libraryUi.decorate(streamingBodyEl, finalText, "ai");
     attachKokoroButton(streamingBodyEl, finalText, { confirm: openModal, notify: notifyVoiceError });
   }
+  if (finalText) attachMemoryButton(streamingBodyEl, finalText);
   if (pendingTurnMeta) libraryUi.showTurnMeta(streamingBodyEl, pendingTurnMeta);
   pendingTurnMeta = null;
   streamingBodyEl = null;
@@ -1697,8 +1736,12 @@ function renderConversas() {
     list.appendChild(empty);
     return;
   }
-  for (const name of ["Hoje", "Ontem", "Anteriores"]) {
-    const items = filtered.filter((conv) => conversationBucket(conv) === name);
+  const favoritas = filtered.filter((conv) => conv.favorita);
+  const demais = filtered.filter((conv) => !conv.favorita);
+  const grupos = favoritas.length
+    ? [["⭐ Favoritas", favoritas], ...["Hoje", "Ontem", "Anteriores"].map((name) => [name, demais.filter((conv) => conversationBucket(conv) === name)])]
+    : ["Hoje", "Ontem", "Anteriores"].map((name) => [name, filtered.filter((conv) => conversationBucket(conv) === name)]);
+  for (const [name, items] of grupos) {
     if (!items.length) continue;
     const head = document.createElement("div");
     head.className = "conv-group";
@@ -1742,6 +1785,23 @@ function appendConversaItem(list, conv) {
       loadConversas();
     });
     item.appendChild(del);
+
+    const star = document.createElement("span");
+    star.className = "fav-btn" + (conv.favorita ? " is-fav" : "");
+    star.textContent = conv.favorita ? "★" : "☆";
+    star.title = conv.favorita ? "Remover dos favoritos" : "Favoritar conversa";
+    star.addEventListener("click", async (e) => {
+      e.stopPropagation();
+      const result = await apiPost(`/api/conversas/${conv.id}/favorita`, {});
+      const novo = result?.favorita ?? !conv.favorita;
+      conv.favorita = novo ? 1 : 0;
+      star.className = "fav-btn" + (conv.favorita ? " is-fav" : "");
+      star.textContent = conv.favorita ? "★" : "☆";
+      star.title = conv.favorita ? "Remover dos favoritos" : "Favoritar conversa";
+      tell(conv.favorita ? "⭐ Conversa favoritada" : "Conversa desfavoritada");
+      renderConversas();
+    });
+    item.appendChild(star);
 
     item.addEventListener("click", () => loadConversa(conv.id));
     list.appendChild(item);

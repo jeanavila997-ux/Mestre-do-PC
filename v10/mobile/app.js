@@ -25,9 +25,9 @@
   ];
   /** Comandos já no menu (Cmds → Atalhos), mesmo sem /operations. IDs = whitelist real. */
   const BUILTIN_OPS = [
-    { id: "liberar_memoria_ram_imediatamente", title: "Liberar Memória RAM Imediatamente", category: "Memória", description: "Libera RAM agora", destructive: false },
-    { id: "ver_uso_atual_de_ram", title: "Ver Uso Atual de RAM", category: "Memória", description: "Leitura rápida de memória", destructive: false },
-    { id: "listar_processos_por_uso_de_ram", title: "Listar Processos por Uso de RAM", category: "Memória", description: "Quem está comendo RAM", destructive: false },
+    { id: "liberar_memoria_ram_imediatamente", title: "Liberar Memória RAM Imediatamente", category: "Processos", description: "Libera RAM agora", destructive: false },
+    { id: "ver_uso_atual_de_ram", title: "Ver Uso Atual de RAM", category: "Processos", description: "Leitura rápida de memória", destructive: false },
+    { id: "listar_processos_por_uso_de_ram", title: "Listar Processos por Uso de RAM", category: "Processos", description: "Quem está comendo RAM", destructive: false },
     { id: "info_ram", title: "Informações da Memória RAM", category: "Hardware", description: "Detalhe dos módulos (whitelist demo)", destructive: false },
     { id: "relatorio_rapido_do_pc", title: "Relatório rápido do PC", category: "Outros", description: "Visão geral do sistema", destructive: false },
     { id: "listar_processos_ativos", title: "Listar Processos Ativos", category: "Processos", description: "Processos em execução", destructive: false },

@@ -7,14 +7,12 @@ $items = @()
 # Mapeamento direto de categorias do allowed-operations.json para categorias do app
 $directMap = @{
   'Limpeza'      = 'mcp-limpeza'
-  'MODELOS'      = 'mcp-modelos'
+  'Modelos'      = 'mcp-modelos'
   'Instalações'  = 'mcp-install'
   'Backup'       = 'mcp-backup'
-  'Bibliotecas'  = 'mcp-install'
   'Privacidade'  = 'mcp-privacidade'
-  'Memória'      = 'mcp-memoria'
   'Git'          = 'mcp-git'
-  'Performance'  = 'mcp-perf'
+  'Desempenho'   = 'mcp-perf'
   'Processos'    = 'mcp-perf'
   'Disco'        = 'mcp-disco'
   'Reparo'       = 'mcp-reparo'
@@ -26,7 +24,6 @@ $directMap = @{
   'Tarefas'      = 'mcp-sistema'
   'Dados'        = 'mcp-novos'
   'Análise'      = 'mcp-novos'
-  'Projeto'      = 'mcp-sistema'
   'Drivers'      = 'mcp-sistema'
   'Rede'         = 'mcp-rede'
 }

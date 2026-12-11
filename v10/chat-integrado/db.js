@@ -91,6 +91,13 @@ CREATE TABLE IF NOT EXISTS sync_meta (
 );
 `);
 
+// Migração: conversas favoritas (idempotente — ignora se a coluna já existe).
+try {
+  db.exec("ALTER TABLE conversas ADD COLUMN favorita INTEGER NOT NULL DEFAULT 0");
+} catch (err) {
+  if (!/duplicate column/i.test(err.message)) throw err;
+}
+
 // ── Helpers ─────────────────────────────────────────────────────────
 
 function uuid() {
@@ -112,12 +119,23 @@ export function criarConversa(titulo = "Nova conversa", modelo = null, perfil = 
 
 export function listarConversas(limite = 50) {
   return db.prepare(
-    "SELECT * FROM conversas ORDER BY atualizada_em DESC LIMIT ?"
+    "SELECT * FROM conversas ORDER BY favorita DESC, atualizada_em DESC LIMIT ?"
   ).all(limite);
 }
 
 export function getConversa(id) {
   return db.prepare("SELECT * FROM conversas WHERE id = ?").get(id);
+}
+
+/** Marca/desmarca uma conversa como favorita. Devolve o novo estado. */
+export function toggleConversaFavorita(id) {
+  const conv = getConversa(id);
+  if (!conv) return null;
+  const nova = conv.favorita ? 0 : 1;
+  db.prepare(
+    "UPDATE conversas SET favorita = ?, atualizada_em = atualizada_em WHERE id = ?"
+  ).run(nova, id);
+  return { id, favorita: !!nova };
 }
 
 export function atualizarConversa(id, { titulo, modelo, perfil }) {
@@ -168,12 +186,12 @@ export function getUltimasMensagens(conversaId, n = 20) {
 
 // ── Memórias ────────────────────────────────────────────────────────
 
-export function addMemoria(titulo, conteudo) {
+export function addMemoria(titulo, conteudo, ativa = 0) {
   const id = uuid();
   db.prepare(
-    "INSERT INTO memorias (id, titulo, conteudo) VALUES (?, ?, ?)"
-  ).run(id, titulo, conteudo);
-  return { id, titulo, conteudo, ativa: 0 };
+    "INSERT INTO memorias (id, titulo, conteudo, ativa) VALUES (?, ?, ?, ?)"
+  ).run(id, String(titulo || ""), String(conteudo || ""), ativa ? 1 : 0);
+  return { id, titulo, conteudo, ativa: ativa ? 1 : 0 };
 }
 
 export function listarMemorias() {

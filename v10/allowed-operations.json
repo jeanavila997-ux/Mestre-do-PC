@@ -3,7 +3,7 @@
     {
       "id": "instalacao_inicial",
       "title": "Instalação Inicial do Mestre do PC",
-      "category": "Instalação",
+      "category": "Instalações",
       "destructive": false,
       "command": "if (-not $env:MESTRE_PROJETO_PATH) { Write-Host \"MESTRE_PROJETO_PATH nao definido.\" -ForegroundColor Red; exit 1 }; & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $env:MESTRE_PROJETO_PATH 'install.ps1')",
       "description": "Instalação inicial: Node.js (se ausente), dependências do MCP, tarefa agendada e atalhos."
@@ -68,7 +68,7 @@
     {
       "id": "limpeza_rapida_completa",
       "title": "Limpeza Rápida Completa",
-      "category": "Outros",
+      "category": "Limpeza",
       "destructive": true,
       "command": "Remove-Item \"$env:TEMP\\*\" -Recurse -Force -EA 0; Remove-Item \"C:\\Windows\\Temp\\*\" -Recurse -Force -EA 0; Write-Host \"✅ Limpeza concluída! A Lixeira não foi tocada.\" -ForegroundColor Green",
       "description": "Limpa as pastas temporárias do usuário e do Windows. NÃO esvazia a Lixeira (use a operação própria da Lixeira se necessário).",
@@ -149,7 +149,7 @@
     {
       "id": "limpeza_profunda_tudo",
       "title": "Limpeza Profunda (tudo)",
-      "category": "Outros",
+      "category": "Limpeza",
       "destructive": true,
       "command": "Remove-Item \"$env:TEMP\\*\" -Recurse -Force -EA 0; Remove-Item \"C:\\Windows\\Temp\\*\" -Recurse -Force -EA 0; Remove-Item \"C:\\Windows\\Prefetch\\*\" -Force -EA 0; ipconfig /flushdns; Write-Host \"✅ Limpeza profunda concluída!\" -ForegroundColor Green",
       "description": "Limpa TEMP do usuário e do Windows, Prefetch e o cache DNS. NÃO toca na Lixeira — para esvaziá-la use o comando explícito 'Esvaziar Lixeira'.",
@@ -257,7 +257,7 @@
     {
       "id": "limpar_arquivos_desnecessarios_do_sistema",
       "title": "Limpar Arquivos Desnecessários do Sistema",
-      "category": "Outros",
+      "category": "Limpeza",
       "destructive": false,
       "command": "DISM /Online /Cleanup-Image /StartComponentCleanup",
       "description": "Limpa Arquivos Desnecessários do Sistema.",
@@ -290,7 +290,7 @@
     {
       "id": "liberar_memoria_ram_imediatamente",
       "title": "Liberar Memória RAM Imediatamente",
-      "category": "Memória",
+      "category": "Processos",
       "destructive": false,
       "command": "[System.GC]::Collect(); [System.GC]::WaitForPendingFinalizers(); Write-Host \"✅ RAM liberada!\" -ForegroundColor Green",
       "description": "Tenta liberar a memória RAM imediatamente usando o Garbage Collector do .NET."
@@ -298,7 +298,7 @@
     {
       "id": "ver_uso_atual_de_ram",
       "title": "Ver Uso Atual de RAM",
-      "category": "Memória",
+      "category": "Processos",
       "destructive": false,
       "command": "$ram = Get-CimInstance Win32_OperatingSystem; $livre = [math]::Round($ram.FreePhysicalMemory/1MB,2); $total = [math]::Round($ram.TotalVisibleMemorySize/1MB,2); Write-Host \"RAM Livre: $livre GB de $total GB\" -ForegroundColor Cyan",
       "description": "Ver Uso Atual de RAM."
@@ -306,7 +306,7 @@
     {
       "id": "listar_processos_por_uso_de_ram",
       "title": "Listar Processos por Uso de RAM",
-      "category": "Memória",
+      "category": "Processos",
       "destructive": false,
       "command": "Get-Process | Sort-Object WorkingSet64 -Descending | Select-Object -First 15 Name,@{N=\"RAM(MB)\";E={[math]::Round($_.WorkingSet64/1MB,2)}} | Format-Table -AutoSize",
       "description": "Lista os 15 processos que mais estão consumindo memória RAM no momento."
@@ -314,7 +314,7 @@
     {
       "id": "desativar_superfetch_sysmain",
       "title": "Desativar SuperFetch (SysMain)",
-      "category": "Outros",
+      "category": "Desempenho",
       "destructive": true,
       "command": "Set-Service -Name \"SysMain\" -StartupType Disabled; Stop-Service -Name \"SysMain\" -Force; Write-Host \"✅ SysMain desativado!\" -ForegroundColor Green",
       "description": "Desativa SuperFetch.",
@@ -323,7 +323,7 @@
     {
       "id": "reativar_superfetch_sysmain",
       "title": "Reativar SuperFetch (SysMain)",
-      "category": "Outros",
+      "category": "Desempenho",
       "destructive": false,
       "command": "Set-Service -Name \"SysMain\" -StartupType Automatic; Start-Service -Name \"SysMain\"; Write-Host \"✅ SysMain reativado!\" -ForegroundColor Green",
       "description": "Reativar SuperFetch.",
@@ -366,7 +366,7 @@
     {
       "id": "resetar_subsistema_de_audio",
       "title": "Resetar Subsistema de Áudio",
-      "category": "Destrutiva",
+      "category": "Reparo",
       "destructive": true,
       "command": "Stop-Service -Name AudioEndpointBuilder -Force -ErrorAction SilentlyContinue; Stop-Service -Name audiosrv -Force -ErrorAction SilentlyContinue; Get-PnpDevice -Class MEDIA | Where-Object { $_.FriendlyName -match 'Audio|Som|Realtek|NVIDIA|AMD|Intel' } | Disable-PnpDevice -Confirm:$false -ErrorAction SilentlyContinue; Start-Sleep -Seconds 3; Get-PnpDevice -Class MEDIA | Where-Object { $_.FriendlyName -match 'Audio|Som|Realtek|NVIDIA|AMD|Intel' } | Enable-PnpDevice -Confirm:$false -ErrorAction SilentlyContinue; Start-Service -Name AudioEndpointBuilder -ErrorAction SilentlyContinue; Start-Service -Name audiosrv -ErrorAction SilentlyContinue; Write-Host '✅ Subsistema de áudio resetado!' -ForegroundColor Green",
       "description": "Resetar Subsistema de Áudio.",
@@ -384,7 +384,7 @@
     {
       "id": "verificar_modo_de_memoria_virtual",
       "title": "Verificar Modo de Memória Virtual",
-      "category": "Memória",
+      "category": "Processos",
       "destructive": false,
       "command": "$cs = Get-ComputerInfo; Write-Host \"Paginação: $($cs.OsMaxProcessMemorySize) KB\" -ForegroundColor Cyan",
       "description": "Verifica Modo de Memória Virtual."
@@ -392,7 +392,7 @@
     {
       "id": "limpar_standby_memory_rammap",
       "title": "Limpar Standby Memory (RAMMap)",
-      "category": "Memória",
+      "category": "Processos",
       "destructive": false,
       "command": "Write-Host \"Baixe RAMMap da Sysinternals para limpar Standby Memory manualmente.\" -ForegroundColor Yellow",
       "description": "Limpa Standby Memory."
@@ -416,7 +416,7 @@
     {
       "id": "encerrar_todos_chrome",
       "title": "Encerrar Todos Chrome",
-      "category": "Outros",
+      "category": "Processos",
       "destructive": true,
       "command": "Stop-Process -Name \"chrome\" -Force -EA 0; Write-Host \"✅ Chrome encerrado!\" -ForegroundColor Green",
       "description": "Encerra Todos Chrome."
@@ -424,7 +424,7 @@
     {
       "id": "encerrar_todos_edge",
       "title": "Encerrar Todos Edge",
-      "category": "Outros",
+      "category": "Processos",
       "destructive": true,
       "command": "Stop-Process -Name \"msedge\" -Force -EA 0; Write-Host \"✅ Edge encerrado!\" -ForegroundColor Green",
       "description": "Encerra Todos Edge."
@@ -440,7 +440,7 @@
     {
       "id": "listar_startups_do_sistema",
       "title": "Listar Startups do Sistema",
-      "category": "Outros",
+      "category": "Inicialização",
       "destructive": false,
       "command": "Get-CimInstance Win32_StartupCommand | Select-Object Name,Command,User | Format-Table -AutoSize",
       "description": "Lista Startups do Sistema."
@@ -499,7 +499,7 @@
     {
       "id": "trim_ssd",
       "title": "Trim SSD",
-      "category": "Outros",
+      "category": "Disco",
       "destructive": false,
       "command": "Optimize-Volume -DriveLetter C -ReTrim -Verbose; Write-Host \"✅ TRIM executado!\" -ForegroundColor Green",
       "description": "Trim SSD.",
@@ -516,7 +516,7 @@
     {
       "id": "encontrar_pastas_gigantes_c",
       "title": "Encontrar Pastas Gigantes (C:)",
-      "category": "Outros",
+      "category": "Disco",
       "destructive": false,
       "command": "Get-ChildItem C: -Directory | ForEach-Object { $s=(Get-ChildItem $_.FullName -Recurse -EA 0 | Measure-Object -Property Length -Sum).Sum; [PSCustomObject]@{Pasta=$_.Name;GB=[math]::Round($s/1GB,2)} } | Sort-Object GB -Desc | Select-Object -First 15 | Format-Table",
       "description": "Encontrar Pastas Gigantes."
@@ -524,7 +524,7 @@
     {
       "id": "desativar_hibernacao_libera_espaco",
       "title": "Desativar Hibernação (libera espaço)",
-      "category": "Outros",
+      "category": "Sistema",
       "destructive": false,
       "command": "powercfg -h off; Write-Host \"✅ Hibernação desativada, hiberfil.sys removido!\" -ForegroundColor Green",
       "description": "Desativa Hibernação."
@@ -532,7 +532,7 @@
     {
       "id": "ativar_hibernacao",
       "title": "Ativar Hibernação",
-      "category": "Outros",
+      "category": "Sistema",
       "destructive": false,
       "command": "powercfg -h on; Write-Host \"✅ Hibernação ativada!\" -ForegroundColor Green",
       "description": "Ativar Hibernação."
@@ -540,7 +540,7 @@
     {
       "id": "diagnostico_de_rede_completo",
       "title": "Diagnóstico de Rede Completo",
-      "category": "Outros",
+      "category": "Rede",
       "destructive": false,
       "command": "ipconfig /all",
       "description": "Faz um diagnóstico mostrando informações completas da rede (ipconfig /all)."
@@ -548,7 +548,7 @@
     {
       "id": "testar_conectividade_com_a_internet",
       "title": "Testar Conectividade com a Internet",
-      "category": "Outros",
+      "category": "Rede",
       "destructive": false,
       "command": "Test-Connection -ComputerName 8.8.8.8 -Count 4 | Format-Table -AutoSize",
       "description": "Testar Conectividade com a Internet."
@@ -556,7 +556,7 @@
     {
       "id": "flush_e_renovar_ip",
       "title": "Flush e Renovar IP",
-      "category": "Outros",
+      "category": "Rede",
       "destructive": false,
       "command": "ipconfig /flushdns; ipconfig /release; ipconfig /renew; Write-Host \"✅ IP renovado!\" -ForegroundColor Green",
       "description": "Faz o flush do DNS e renova o endereço IP da máquina.",
@@ -565,7 +565,7 @@
     {
       "id": "resetar_pilha_tcp_ip",
       "title": "Resetar Pilha TCP/IP",
-      "category": "Outros",
+      "category": "Rede",
       "destructive": false,
       "command": "netsh int ip reset; netsh winsock reset; Write-Host \"✅ TCP/IP resetado! Reinicie o PC.\" -ForegroundColor Green",
       "description": "Resetar Pilha TCP/IP.",
@@ -574,7 +574,7 @@
     {
       "id": "ver_adaptadores_de_rede",
       "title": "Ver Adaptadores de Rede",
-      "category": "Outros",
+      "category": "Rede",
       "destructive": false,
       "command": "Get-NetAdapter | Select-Object Name,Status,LinkSpeed,MacAddress | Format-Table -AutoSize",
       "description": "Ver Adaptadores de Rede."
@@ -643,7 +643,7 @@
     {
       "id": "reparar_net_framework",
       "title": "Reparar .NET Framework",
-      "category": "Memória",
+      "category": "Processos",
       "destructive": false,
       "command": "DISM /Online /Enable-Feature /FeatureName:NetFx3 /All",
       "description": "Repara .NET Framework.",
@@ -652,7 +652,7 @@
     {
       "id": "verificar_erros_de_boot",
       "title": "Verificar Erros de Boot",
-      "category": "Outros",
+      "category": "Sistema",
       "destructive": false,
       "command": "bootrec /scanos; bootrec /fixmbr; bootrec /fixboot; bootrec /rebuildbcd",
       "description": "Verifica Erros de Boot."
@@ -684,7 +684,7 @@
     {
       "id": "relatorio_rapido_do_pc",
       "title": "Relatório rápido do PC",
-      "category": "Outros",
+      "category": "Sistema",
       "destructive": false,
       "command": "$os=Get-CimInstance Win32_OperatingSystem; $cpu=Get-CimInstance Win32_Processor | Select-Object -First 1; $disk=Get-PSDrive C; $ramLivre=[math]::Round($os.FreePhysicalMemory/1MB,2); $ramTotal=[math]::Round($os.TotalVisibleMemorySize/1MB,2); $diskLivre=[math]::Round($disk.Free/1GB,2); $diskTotal=[math]::Round(($disk.Used+$disk.Free)/1GB,2); $boot=$os.LastBootUpTime; $uptime=New-TimeSpan -Start $boot -End (Get-Date); Write-Host \"===== RELATORIO RAPIDO DO PC =====\" -ForegroundColor Cyan; Write-Host \"Computador: $env:COMPUTERNAME\"; Write-Host \"Windows: $($os.Caption) Build $($os.BuildNumber)\"; Write-Host \"CPU: $($cpu.Name)\"; Write-Host \"RAM: $ramLivre GB livre de $ramTotal GB\"; Write-Host \"Disco C: $diskLivre GB livre de $diskTotal GB\"; Write-Host \"Uptime: $($uptime.Days)d $($uptime.Hours)h\"; Write-Host \"\"; Write-Host \"Top 10 processos por RAM:\" -ForegroundColor Yellow; Get-Process | Sort-Object WorkingSet64 -Descending | Select-Object -First 10 Name,@{N=\"RAM(MB)\";E={[math]::Round($_.WorkingSet64/1MB,2)}} | Format-Table -AutoSize; Write-Host \"\"; if(Test-Connection 8.8.8.8 -Count 1 -Quiet){Write-Host \"Internet: OK\" -ForegroundColor Green}else{Write-Host \"Internet: SEM CONEXAO\" -ForegroundColor Red}",
       "description": "Gera um relatório rápido do PC com Windows, uptime, RAM, disco C, top 10 processos e internet."
@@ -708,7 +708,7 @@
     {
       "id": "abrir_pasta_do_projeto",
       "title": "Abrir pasta do projeto",
-      "category": "Outros",
+      "category": "Sistema",
       "destructive": false,
       "command": "$project=$env:MESTRE_PROJETO_PATH; if(-not $project){ throw \"MESTRE_PROJETO_PATH não definido.\" }; Start-Process $project; Write-Host \"Pasta do projeto aberta: $project\" -ForegroundColor Green",
       "description": "Abre pasta do projeto."
@@ -732,7 +732,7 @@
     {
       "id": "abrir_startup_do_usuario",
       "title": "Abrir Startup do usuário",
-      "category": "Outros",
+      "category": "Inicialização",
       "destructive": false,
       "command": "$startup=[Environment]::GetFolderPath(\"Startup\"); Start-Process $startup; Write-Host \"Startup aberto: $startup\" -ForegroundColor Green",
       "description": "Abre Startup do usuário."
@@ -748,7 +748,7 @@
     {
       "id": "checkup_geral_resumo_completo",
       "title": "Checkup Geral (Resumo Completo)",
-      "category": "Outros",
+      "category": "Sistema",
       "destructive": false,
       "command": "$os=Get-CimInstance Win32_OperatingSystem; $cpu=Get-CimInstance Win32_Processor; $disk=Get-PSDrive C; $ram=[math]::Round($os.FreePhysicalMemory/1MB,1); $totalRam=[math]::Round($os.TotalVisibleMemorySize/1MB,1); $diskFree=[math]::Round($disk.Free/1GB,1); $diskTotal=[math]::Round(($disk.Used+$disk.Free)/1GB,1); $up=$os.LastBootUpTime; $days=([datetime]::Now-$up).Days; Write-Host \"=== CHECKUP DO PC ===\" -ForegroundColor Cyan; Write-Host \"CPU: $($cpu.Name)\" -ForegroundColor White; Write-Host \"RAM: $ram GB livre de $totalRam GB\" -ForegroundColor $(if($ram -lt 2){\"Red\"}else{\"Green\"}); Write-Host \"Disco C: $diskFree GB livre de $diskTotal GB\" -ForegroundColor $(if($diskFree -lt 20){\"Red\"}else{\"Green\"}); Write-Host \"Uptime: $days dias\" -ForegroundColor $(if($days -gt 7){\"Yellow\"}else{\"Green\"}); Write-Host \"Windows: $($os.Caption) Build $($os.BuildNumber)\" -ForegroundColor White",
       "description": "Checkup Geral."
@@ -765,7 +765,7 @@
     {
       "id": "verificar_atualizacoes_pendentes",
       "title": "Verificar Atualizações Pendentes",
-      "category": "Outros",
+      "category": "Atualizações",
       "destructive": false,
       "command": "$updates = (New-Object -ComObject Microsoft.Update.Session).CreateUpdateSearcher().Search(\"IsInstalled=0\"); if($updates.Updates.Count -gt 0) { Write-Host \"$($updates.Updates.Count) atualizações pendentes:\" -ForegroundColor Yellow; $updates.Updates | ForEach-Object { Write-Host \"  - $($_.Title)\" } } else { Write-Host \"✅ Sistema atualizado!\" -ForegroundColor Green }",
       "description": "Verifica Atualizações Pendentes."
@@ -773,7 +773,7 @@
     {
       "id": "verificar_versao_da_bios_uefi",
       "title": "Verificar Versão da BIOS/UEFI",
-      "category": "Outros",
+      "category": "Sistema",
       "destructive": false,
       "command": "Get-CimInstance Win32_BIOS | Select-Object Manufacturer,Name,SMBIOSBIOSVersion,ReleaseDate | Format-List",
       "description": "Verifica Versão da BIOS/UEFI."
@@ -789,7 +789,7 @@
     {
       "id": "verificar_erros_recentes_do_sistema",
       "title": "Verificar Erros Recentes do Sistema",
-      "category": "Outros",
+      "category": "Sistema",
       "destructive": false,
       "command": "Get-WinEvent -FilterHashtable @{LogName=\"System\";Level=2;StartTime=(Get-Date).AddDays(-7)} -MaxEvents 15 -EA 0 | Select-Object TimeCreated,Id,Message | Format-Table -Wrap -AutoSize",
       "description": "Verifica Erros Recentes do Sistema."
@@ -821,7 +821,7 @@
     {
       "id": "historico_de_erros_do_sistema",
       "title": "Histórico de Erros do Sistema",
-      "category": "Outros",
+      "category": "Sistema",
       "destructive": false,
       "command": "Get-EventLog -LogName System -EntryType Error -Newest 20 | Select-Object TimeGenerated,Source,Message | Format-Table -AutoSize",
       "description": "Histórico de Erros do Sistema."
@@ -837,7 +837,7 @@
     {
       "id": "placa_de_video_gpu",
       "title": "Placa de Vídeo (GPU)",
-      "category": "Performance",
+      "category": "Desempenho",
       "destructive": false,
       "command": "Get-CimInstance Win32_VideoController | Select-Object Name,DriverVersion,@{N=\"VRAM(GB)\";E={[math]::Round($_.AdapterRAM/1GB,2)}} | Format-Table -AutoSize",
       "description": "Placa de Vídeo."
@@ -845,7 +845,7 @@
     {
       "id": "inventario_de_software_instalado",
       "title": "Inventário de Software Instalado",
-      "category": "Outros",
+      "category": "Sistema",
       "destructive": false,
       "command": "Get-CimInstance Win32_Product | Select-Object Name,Version | Sort-Object Name | Format-Table -AutoSize",
       "description": "Inventário de Software Instalado."
@@ -861,7 +861,7 @@
     {
       "id": "desligar_agora",
       "title": "Desligar Agora",
-      "category": "Destrutiva",
+      "category": "Sistema",
       "destructive": true,
       "command": "Stop-Computer -Force",
       "description": "Desligar Agora."
@@ -869,7 +869,7 @@
     {
       "id": "reiniciar_agora",
       "title": "Reiniciar Agora",
-      "category": "Destrutiva",
+      "category": "Sistema",
       "destructive": true,
       "command": "Restart-Computer -Force",
       "description": "Reinicia Agora."
@@ -877,7 +877,7 @@
     {
       "id": "desligar_em_60_segundos",
       "title": "Desligar em 60 segundos",
-      "category": "Outros",
+      "category": "Sistema",
       "destructive": false,
       "command": "shutdown /s /t 60; Write-Host \"⏱️ PC desligará em 60s. Use shutdown /a para cancelar.\" -ForegroundColor Yellow",
       "description": "Desligar em 60 segundos."
@@ -885,7 +885,7 @@
     {
       "id": "cancelar_desligamento_agendado",
       "title": "Cancelar Desligamento Agendado",
-      "category": "Outros",
+      "category": "Sistema",
       "destructive": false,
       "command": "shutdown /a; Write-Host \"✅ Desligamento cancelado!\" -ForegroundColor Green",
       "description": "Cancelar Desligamento Agendado."
@@ -893,7 +893,7 @@
     {
       "id": "desligar_em_30_minutos",
       "title": "Desligar em 30 minutos",
-      "category": "Outros",
+      "category": "Sistema",
       "destructive": false,
       "command": "shutdown /s /t 1800; Write-Host \"⏱️ PC desligará em 30 minutos.\" -ForegroundColor Yellow",
       "description": "Desligar em 30 minutos."
@@ -901,7 +901,7 @@
     {
       "id": "reiniciar_para_bios_uefi",
       "title": "Reiniciar para BIOS/UEFI",
-      "category": "Outros",
+      "category": "Sistema",
       "destructive": false,
       "command": "shutdown /r /fw /t 5; Write-Host \"🔄 Reiniciando para UEFI em 5s...\" -ForegroundColor Cyan",
       "description": "Reinicia para BIOS/UEFI.",
@@ -942,7 +942,7 @@
     {
       "id": "ver_branch_atual",
       "title": "Ver Branch Atual",
-      "category": "Outros",
+      "category": "Git",
       "destructive": false,
       "command": "Set-Location -LiteralPath $env:MESTRE_PROJETO_PATH; git branch -v",
       "description": "Ver Branch Atual."
@@ -966,7 +966,7 @@
     {
       "id": "clonar_repositorio",
       "title": "Clonar Repositório",
-      "category": "Outros",
+      "category": "Git",
       "destructive": false,
       "command": "git clone https://github.com/USUARIO/REPO.git \"C:\\Projetos\\REPO\"; Write-Host \"✅ Clonado!\" -ForegroundColor Green",
       "description": "Clonar Repositório."
@@ -990,7 +990,7 @@
     {
       "id": "remover_bloatware_xbox",
       "title": "Remover Bloatware Xbox",
-      "category": "Outros",
+      "category": "Limpeza",
       "destructive": true,
       "command": "Get-AppxPackage *xboxapp* | Remove-AppxPackage -EA 0; Get-AppxPackage *xboxidentityprovider* | Remove-AppxPackage -EA 0; Write-Host \"✅ Xbox apps removidos!\" -ForegroundColor Green",
       "description": "Remove Bloatware Xbox."
@@ -1007,7 +1007,7 @@
     {
       "id": "remover_aplicativos_padrao_desnecessarios",
       "title": "Remover Aplicativos Padrão Desnecessários",
-      "category": "Outros",
+      "category": "Limpeza",
       "destructive": true,
       "command": "\"Microsoft.3DBuilder\",\"Microsoft.BingNews\",\"Microsoft.BingWeather\",\"Microsoft.GetHelp\",\"Microsoft.Getstarted\",\"Microsoft.MixedReality.Portal\",\"Microsoft.SkypeApp\",\"Microsoft.Todos\",\"Microsoft.WindowsFeedbackHub\",\"Microsoft.ZuneMusic\",\"Microsoft.ZuneVideo\" | ForEach-Object { Get-AppxPackage $_ | Remove-AppxPackage -EA 0 }; Write-Host \"✅ Bloatware removido!\" -ForegroundColor Green",
       "description": "Remove Aplicativos Padrão Desnecessários."
@@ -1015,7 +1015,7 @@
     {
       "id": "desativar_anuncios_na_tela_de_bloqueio",
       "title": "Desativar Anúncios na Tela de Bloqueio",
-      "category": "Outros",
+      "category": "Privacidade",
       "destructive": true,
       "command": "$bk = Join-Path $env:LOCALAPPDATA 'MestreDoPC\\backup-registro'; New-Item -ItemType Directory -Force -Path $bk | Out-Null; $ts = Get-Date -Format 'yyyyMMdd-HHmmss'; $n = 0; foreach ($c in @('HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager')) { $n++; if (Test-Path -LiteralPath ('Registry::' + $c)) { $arq = Join-Path $bk ('desativar_anuncios_na_tela_de_bloqueio-' + $n + '-' + $ts + '.reg'); reg export $c $arq /y | Out-Null; if ($LASTEXITCODE -ne 0) { Write-Host '[ERRO] Backup do registro falhou; nada foi alterado.' -ForegroundColor Red; exit 1 } } }; Write-Host ('Backup do registro em ' + $bk) -ForegroundColor DarkGray; Set-ItemProperty \"HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager\" -Name \"RotatingLockScreenOverlaysEnabled\" -Value 0; Write-Host \"✅ Anúncios desativados!\" -ForegroundColor Green",
       "description": "Desativa Anúncios na Tela de Bloqueio. Antes de alterar, salva um backup .reg da chave em %LOCALAPPDATA%\\MestreDoPC\\backup-registro."
@@ -1023,7 +1023,7 @@
     {
       "id": "desativar_sugestoes_no_menu_iniciar",
       "title": "Desativar Sugestões no Menu Iniciar",
-      "category": "Outros",
+      "category": "Privacidade",
       "destructive": true,
       "command": "$bk = Join-Path $env:LOCALAPPDATA 'MestreDoPC\\backup-registro'; New-Item -ItemType Directory -Force -Path $bk | Out-Null; $ts = Get-Date -Format 'yyyyMMdd-HHmmss'; $n = 0; foreach ($c in @('HKCU\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager')) { $n++; if (Test-Path -LiteralPath ('Registry::' + $c)) { $arq = Join-Path $bk ('desativar_sugestoes_no_menu_iniciar-' + $n + '-' + $ts + '.reg'); reg export $c $arq /y | Out-Null; if ($LASTEXITCODE -ne 0) { Write-Host '[ERRO] Backup do registro falhou; nada foi alterado.' -ForegroundColor Red; exit 1 } } }; Write-Host ('Backup do registro em ' + $bk) -ForegroundColor DarkGray; Set-ItemProperty \"HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager\" -Name \"SystemPaneSuggestionsEnabled\" -Value 0; Write-Host \"✅ Sugestões desativadas!\" -ForegroundColor Green",
       "description": "Desativa Sugestões no Menu Iniciar. Antes de alterar, salva um backup .reg da chave em %LOCALAPPDATA%\\MestreDoPC\\backup-registro."
@@ -1031,7 +1031,7 @@
     {
       "id": "desinstalar_onedrive",
       "title": "Desinstalar OneDrive",
-      "category": "Outros",
+      "category": "OneDrive",
       "destructive": true,
       "command": "taskkill /f /im OneDrive.exe -EA 0; Start-Process \"$env:SystemRoot\\SysWOW64\\OneDriveSetup.exe\" -ArgumentList \"/uninstall\" -Wait -EA 0; Write-Host \"✅ OneDrive desinstalado!\" -ForegroundColor Green",
       "description": "Desinstala OneDrive."
@@ -1048,7 +1048,7 @@
     {
       "id": "listar_todos_os_apps_instalados",
       "title": "Listar Todos os Apps Instalados",
-      "category": "Outros",
+      "category": "Sistema",
       "destructive": false,
       "command": "Get-AppxPackage -AllUsers | Select-Object Name,PackageFullName | Sort-Object Name | Format-Table -AutoSize",
       "description": "Lista Todos os Apps Instalados.",
@@ -1092,7 +1092,7 @@
     {
       "id": "verificar_firewall_do_windows",
       "title": "Verificar Firewall do Windows",
-      "category": "Outros",
+      "category": "Segurança",
       "destructive": false,
       "command": "Get-NetFirewallProfile | Select-Object Name,Enabled | Format-Table",
       "description": "Verifica Firewall do Windows."
@@ -1100,7 +1100,7 @@
     {
       "id": "ativar_firewall_em_todos_os_perfis",
       "title": "Ativar Firewall em todos os perfis",
-      "category": "Outros",
+      "category": "Segurança",
       "destructive": false,
       "command": "Set-NetFirewallProfile -Profile Domain,Public,Private -Enabled True; Write-Host \"✅ Firewall ativado!\" -ForegroundColor Green",
       "description": "Ativar Firewall em todos os perfis.",
@@ -1109,7 +1109,7 @@
     {
       "id": "ver_regras_de_firewall_ativas",
       "title": "Ver Regras de Firewall Ativas",
-      "category": "Outros",
+      "category": "Segurança",
       "destructive": false,
       "command": "Get-NetFirewallRule | Where-Object Enabled -eq True | Select-Object DisplayName,Direction,Action | Format-Table -AutoSize",
       "description": "Ver Regras de Firewall Ativas."
@@ -1177,7 +1177,7 @@
     {
       "id": "desativar_ipv6",
       "title": "Desativar IPv6",
-      "category": "Destrutiva",
+      "category": "Rede",
       "destructive": true,
       "command": "Disable-NetAdapterBinding -Name \"*\" -ComponentID ms_tcpip6 -EA 0; Write-Host \"✅ IPv6 desativado!\" -ForegroundColor Green",
       "description": "Desativa IPv6.",
@@ -1186,7 +1186,7 @@
     {
       "id": "verificar_vpn_proxy_ativo",
       "title": "Verificar VPN/Proxy ativo",
-      "category": "Outros",
+      "category": "Segurança",
       "destructive": false,
       "command": "netsh winhttp show proxy; Get-ItemProperty \"HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings\" | Select-Object ProxyEnable,ProxyServer",
       "description": "Verifica VPN/Proxy ativo."
@@ -1194,7 +1194,7 @@
     {
       "id": "ativar_modo_jogo_game_mode",
       "title": "Ativar Modo Jogo (Game Mode)",
-      "category": "Performance",
+      "category": "Desempenho",
       "destructive": true,
       "command": "$bk = Join-Path $env:LOCALAPPDATA 'MestreDoPC\\backup-registro'; New-Item -ItemType Directory -Force -Path $bk | Out-Null; $ts = Get-Date -Format 'yyyyMMdd-HHmmss'; $n = 0; foreach ($c in @('HKCU\\Software\\Microsoft\\GameBar')) { $n++; if (Test-Path -LiteralPath ('Registry::' + $c)) { $arq = Join-Path $bk ('ativar_modo_jogo_game_mode-' + $n + '-' + $ts + '.reg'); reg export $c $arq /y | Out-Null; if ($LASTEXITCODE -ne 0) { Write-Host '[ERRO] Backup do registro falhou; nada foi alterado.' -ForegroundColor Red; exit 1 } } }; Write-Host ('Backup do registro em ' + $bk) -ForegroundColor DarkGray; Set-ItemProperty 'HKCU:\\Software\\Microsoft\\GameBar' -Name 'AllowAutoGameMode' -Value 1; Set-ItemProperty 'HKCU:\\Software\\Microsoft\\GameBar' -Name 'AutoGameModeEnabled' -Value 1; Write-Host '✅ Modo Jogo ativado!' -ForegroundColor Green",
       "description": "Ativar Modo Jogo. Antes de alterar, salva um backup .reg da chave em %LOCALAPPDATA%\\MestreDoPC\\backup-registro."
@@ -1202,7 +1202,7 @@
     {
       "id": "desativar_modo_jogo",
       "title": "Desativar Modo Jogo",
-      "category": "Performance",
+      "category": "Desempenho",
       "destructive": true,
       "command": "$bk = Join-Path $env:LOCALAPPDATA 'MestreDoPC\\backup-registro'; New-Item -ItemType Directory -Force -Path $bk | Out-Null; $ts = Get-Date -Format 'yyyyMMdd-HHmmss'; $n = 0; foreach ($c in @('HKCU\\Software\\Microsoft\\GameBar')) { $n++; if (Test-Path -LiteralPath ('Registry::' + $c)) { $arq = Join-Path $bk ('desativar_modo_jogo-' + $n + '-' + $ts + '.reg'); reg export $c $arq /y | Out-Null; if ($LASTEXITCODE -ne 0) { Write-Host '[ERRO] Backup do registro falhou; nada foi alterado.' -ForegroundColor Red; exit 1 } } }; Write-Host ('Backup do registro em ' + $bk) -ForegroundColor DarkGray; Set-ItemProperty 'HKCU:\\Software\\Microsoft\\GameBar' -Name 'AutoGameModeEnabled' -Value 0; Write-Host '✅ Modo Jogo desativado!' -ForegroundColor Green",
       "description": "Desativa Modo Jogo. Antes de alterar, salva um backup .reg da chave em %LOCALAPPDATA%\\MestreDoPC\\backup-registro."
@@ -1210,7 +1210,7 @@
     {
       "id": "plano_de_energia_alto_desempenho",
       "title": "Plano de Energia Alto Desempenho",
-      "category": "Outros",
+      "category": "Sistema",
       "destructive": false,
       "command": "powercfg /setactive 8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c; Write-Host '✅ Alto desempenho ativado!' -ForegroundColor Green",
       "description": "Plano de Energia Alto Desempenho."
@@ -1218,7 +1218,7 @@
     {
       "id": "plano_de_energia_equilibrado",
       "title": "Plano de Energia Equilibrado",
-      "category": "Outros",
+      "category": "Sistema",
       "destructive": false,
       "command": "powercfg /setactive 381b4222-f694-41f0-9685-ff5bb260df2e; Write-Host '✅ Plano equilibrado ativado!' -ForegroundColor Green",
       "description": "Plano de Energia Equilibrado."
@@ -1226,7 +1226,7 @@
     {
       "id": "plano_de_energia_economia",
       "title": "Plano de Energia Economia",
-      "category": "Outros",
+      "category": "Sistema",
       "destructive": false,
       "command": "powercfg /setactive a1841308-3541-4fab-bc81-f71556f20b4a; Write-Host '✅ Economia de energia ativada!' -ForegroundColor Green",
       "description": "Plano de Energia Economia."
@@ -1234,7 +1234,7 @@
     {
       "id": "desativar_efeitos_visuais_performance",
       "title": "Desativar Efeitos Visuais (Performance)",
-      "category": "Performance",
+      "category": "Desempenho",
       "destructive": true,
       "command": "$bk = Join-Path $env:LOCALAPPDATA 'MestreDoPC\\backup-registro'; New-Item -ItemType Directory -Force -Path $bk | Out-Null; $ts = Get-Date -Format 'yyyyMMdd-HHmmss'; $n = 0; foreach ($c in @('HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\VisualEffects')) { $n++; if (Test-Path -LiteralPath ('Registry::' + $c)) { $arq = Join-Path $bk ('desativar_efeitos_visuais_performance-' + $n + '-' + $ts + '.reg'); reg export $c $arq /y | Out-Null; if ($LASTEXITCODE -ne 0) { Write-Host '[ERRO] Backup do registro falhou; nada foi alterado.' -ForegroundColor Red; exit 1 } } }; Write-Host ('Backup do registro em ' + $bk) -ForegroundColor DarkGray; Set-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\VisualEffects' -Name 'VisualFXSetting' -Value 2; Write-Host '✅ Efeitos visuais otimizados para performance!' -ForegroundColor Green",
       "description": "Desativa Efeitos Visuais. Antes de alterar, salva um backup .reg da chave em %LOCALAPPDATA%\\MestreDoPC\\backup-registro."
@@ -1242,7 +1242,7 @@
     {
       "id": "restaurar_efeitos_visuais_padrao",
       "title": "Restaurar Efeitos Visuais (Padrão)",
-      "category": "Performance",
+      "category": "Desempenho",
       "destructive": true,
       "command": "$bk = Join-Path $env:LOCALAPPDATA 'MestreDoPC\\backup-registro'; New-Item -ItemType Directory -Force -Path $bk | Out-Null; $ts = Get-Date -Format 'yyyyMMdd-HHmmss'; $n = 0; foreach ($c in @('HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\VisualEffects')) { $n++; if (Test-Path -LiteralPath ('Registry::' + $c)) { $arq = Join-Path $bk ('restaurar_efeitos_visuais_padrao-' + $n + '-' + $ts + '.reg'); reg export $c $arq /y | Out-Null; if ($LASTEXITCODE -ne 0) { Write-Host '[ERRO] Backup do registro falhou; nada foi alterado.' -ForegroundColor Red; exit 1 } } }; Write-Host ('Backup do registro em ' + $bk) -ForegroundColor DarkGray; Set-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\VisualEffects' -Name 'VisualFXSetting' -Value 0; Write-Host '✅ Efeitos visuais restaurados!' -ForegroundColor Green",
       "description": "Restaura Efeitos Visuais. Antes de alterar, salva um backup .reg da chave em %LOCALAPPDATA%\\MestreDoPC\\backup-registro."
@@ -1250,7 +1250,7 @@
     {
       "id": "desativar_animacoes_do_windows",
       "title": "Desativar Animacoes do Windows",
-      "category": "Performance",
+      "category": "Desempenho",
       "destructive": true,
       "command": "$bk = Join-Path $env:LOCALAPPDATA 'MestreDoPC\\backup-registro'; New-Item -ItemType Directory -Force -Path $bk | Out-Null; $ts = Get-Date -Format 'yyyyMMdd-HHmmss'; $n = 0; foreach ($c in @('HKCU\\Control Panel\\Desktop\\WindowMetrics')) { $n++; if (Test-Path -LiteralPath ('Registry::' + $c)) { $arq = Join-Path $bk ('desativar_animacoes_do_windows-' + $n + '-' + $ts + '.reg'); reg export $c $arq /y | Out-Null; if ($LASTEXITCODE -ne 0) { Write-Host '[ERRO] Backup do registro falhou; nada foi alterado.' -ForegroundColor Red; exit 1 } } }; Write-Host ('Backup do registro em ' + $bk) -ForegroundColor DarkGray; Set-ItemProperty 'HKCU:\\Control Panel\\Desktop\\WindowMetrics' -Name 'MinAnimate' -Value 0; Write-Host '✅ Animacoes desativadas!' -ForegroundColor Green",
       "description": "Desativa Animacoes do Windows. Antes de alterar, salva um backup .reg da chave em %LOCALAPPDATA%\\MestreDoPC\\backup-registro."
@@ -1291,7 +1291,7 @@
     {
       "id": "restaurar_do_ultimo_ponto",
       "title": "Restaurar do Último Ponto",
-      "category": "Outros",
+      "category": "Reparo",
       "destructive": false,
       "command": "rstrui.exe; Write-Host 'Abrindo assistente de restauração...' -ForegroundColor Cyan",
       "description": "Restaura do Último Ponto."
@@ -1315,7 +1315,7 @@
     {
       "id": "criar_imagem_de_recuperacao_windows",
       "title": "Criar Imagem de Recuperação (Windows)",
-      "category": "Outros",
+      "category": "Backup",
       "destructive": false,
       "command": "recimg /createimage 'C:\\RecoveryImage'; Write-Host '✅ Imagem de recuperação criada!' -ForegroundColor Green",
       "description": "Cria Imagem de Recuperação."
@@ -1323,7 +1323,7 @@
     {
       "id": "exportar_lista_de_apps_instalados",
       "title": "Exportar Lista de Apps Instalados",
-      "category": "Outros",
+      "category": "Sistema",
       "destructive": false,
       "command": "Get-AppxPackage -AllUsers | Select-Object Name,PackageFullName | Sort-Object Name | Export-Csv '$env:USERPROFILE\\Desktop\\apps-instalados.csv' -NoTypeInformation; Write-Host '✅ Lista exportada para a Área de Trabalho!' -ForegroundColor Green",
       "description": "Exporta Lista de Apps Instalados.",
@@ -1358,7 +1358,7 @@
     {
       "id": "historico_de_atualizacoes",
       "title": "Histórico de Atualizações",
-      "category": "Outros",
+      "category": "Atualizações",
       "destructive": false,
       "command": "Get-HotFix | Sort-Object InstalledOn -Descending | Select-Object -First 20 HotFixID,Description,InstalledOn | Format-Table -AutoSize",
       "description": "Histórico de Atualizações."
@@ -1366,7 +1366,7 @@
     {
       "id": "desinstalar_atualizacao_especifica",
       "title": "Desinstalar Atualização Específica",
-      "category": "Outros",
+      "category": "Atualizações",
       "destructive": true,
       "command": "wusa /uninstall /kb:NUMERO_KB /quiet /norestart; Write-Host 'Substitua NUMERO_KB pelo KB desejado.' -ForegroundColor Yellow",
       "description": "Desinstala Atualização Específica."
@@ -1374,7 +1374,7 @@
     {
       "id": "forcar_busca_de_atualizacoes",
       "title": "Forçar Busca de Atualizações",
-      "category": "Outros",
+      "category": "Atualizações",
       "destructive": false,
       "command": "UsoClient StartScan; Write-Host '✅ Busca de atualizações iniciada!' -ForegroundColor Green",
       "description": "Forçar Busca de Atualizações."
@@ -1382,7 +1382,7 @@
     {
       "id": "instalar_atualizacoes_pendentes",
       "title": "Instalar Atualizações Pendentes",
-      "category": "Outros",
+      "category": "Atualizações",
       "destructive": false,
       "command": "Install-Module PSWindowsUpdate -Force -AllowClobber -EA 0; Import-Module PSWindowsUpdate -EA 0; Install-WindowsUpdate -AcceptAll -AutoReboot; Write-Host '✅ Atualizações instaladas!' -ForegroundColor Green",
       "description": "Instala Atualizações Pendentes."
@@ -1390,7 +1390,7 @@
     {
       "id": "listar_atualizacoes_recusadas",
       "title": "Listar Atualizações Recusadas",
-      "category": "Outros",
+      "category": "Atualizações",
       "destructive": false,
       "command": "Get-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\WindowsUpdate\\Auto Update\\Updates' -EA 0 | Format-List",
       "description": "Lista Atualizações Recusadas."
@@ -1430,7 +1430,7 @@
     {
       "id": "atualizar_driver_por_hardware_id",
       "title": "Atualizar Driver por Hardware ID",
-      "category": "Outros",
+      "category": "Drivers",
       "destructive": false,
       "command": "pnputil /add-driver CAMINHO.inf /install; Write-Host 'Substitua CAMINHO.inf pelo caminho do driver.' -ForegroundColor Yellow",
       "description": "Atualiza Driver por Hardware ID."
@@ -1454,7 +1454,7 @@
     {
       "id": "verificar_versao_do_driver_de_video",
       "title": "Verificar Versão do Driver de Vídeo",
-      "category": "Outros",
+      "category": "Drivers",
       "destructive": false,
       "command": "Get-CimInstance Win32_VideoController | Select-Object Name,DriverVersion,DriverDate | Format-List",
       "description": "Verifica Versão do Driver de Vídeo."
@@ -1504,7 +1504,7 @@
     {
       "id": "desativar_experiencias_tailored",
       "title": "Desativar Experiências Tailored",
-      "category": "Outros",
+      "category": "Privacidade",
       "destructive": true,
       "command": "$bk = Join-Path $env:LOCALAPPDATA 'MestreDoPC\\backup-registro'; New-Item -ItemType Directory -Force -Path $bk | Out-Null; $ts = Get-Date -Format 'yyyyMMdd-HHmmss'; $n = 0; foreach ($c in @('HKCU\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Privacy')) { $n++; if (Test-Path -LiteralPath ('Registry::' + $c)) { $arq = Join-Path $bk ('desativar_experiencias_tailored-' + $n + '-' + $ts + '.reg'); reg export $c $arq /y | Out-Null; if ($LASTEXITCODE -ne 0) { Write-Host '[ERRO] Backup do registro falhou; nada foi alterado.' -ForegroundColor Red; exit 1 } } }; Write-Host ('Backup do registro em ' + $bk) -ForegroundColor DarkGray; Set-ItemProperty 'HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Privacy' -Name 'TailoredExperiencesWithDiagnosticDataEnabled' -Value 0 -EA 0; Write-Host '✅ Experiências personalizadas desativadas!' -ForegroundColor Green",
       "description": "Desativa Experiências Tailored. Antes de alterar, salva um backup .reg da chave em %LOCALAPPDATA%\\MestreDoPC\\backup-registro."
@@ -1521,7 +1521,7 @@
     {
       "id": "desativar_sugestoes_de_conteudo",
       "title": "Desativar Sugestões de Conteúdo",
-      "category": "Outros",
+      "category": "Privacidade",
       "destructive": true,
       "command": "$bk = Join-Path $env:LOCALAPPDATA 'MestreDoPC\\backup-registro'; New-Item -ItemType Directory -Force -Path $bk | Out-Null; $ts = Get-Date -Format 'yyyyMMdd-HHmmss'; $n = 0; foreach ($c in @('HKCU\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager')) { $n++; if (Test-Path -LiteralPath ('Registry::' + $c)) { $arq = Join-Path $bk ('desativar_sugestoes_de_conteudo-' + $n + '-' + $ts + '.reg'); reg export $c $arq /y | Out-Null; if ($LASTEXITCODE -ne 0) { Write-Host '[ERRO] Backup do registro falhou; nada foi alterado.' -ForegroundColor Red; exit 1 } } }; Write-Host ('Backup do registro em ' + $bk) -ForegroundColor DarkGray; Set-ItemProperty 'HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager' -Name 'SubscribedContent-338388Enabled' -Value 0; Write-Host '✅ Sugestões de conteúdo desativadas!' -ForegroundColor Green",
       "description": "Desativa Sugestões de Conteúdo. Antes de alterar, salva um backup .reg da chave em %LOCALAPPDATA%\\MestreDoPC\\backup-registro."
@@ -1529,7 +1529,7 @@
     {
       "id": "bloquear_aplicativos_em_segundo_plano",
       "title": "Bloquear Aplicativos em Segundo Plano",
-      "category": "Outros",
+      "category": "Privacidade",
       "destructive": true,
       "command": "$bk = Join-Path $env:LOCALAPPDATA 'MestreDoPC\\backup-registro'; New-Item -ItemType Directory -Force -Path $bk | Out-Null; $ts = Get-Date -Format 'yyyyMMdd-HHmmss'; $n = 0; foreach ($c in @('HKCU\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\BackgroundAccessApplications')) { $n++; if (Test-Path -LiteralPath ('Registry::' + $c)) { $arq = Join-Path $bk ('bloquear_aplicativos_em_segundo_plano-' + $n + '-' + $ts + '.reg'); reg export $c $arq /y | Out-Null; if ($LASTEXITCODE -ne 0) { Write-Host '[ERRO] Backup do registro falhou; nada foi alterado.' -ForegroundColor Red; exit 1 } } }; Write-Host ('Backup do registro em ' + $bk) -ForegroundColor DarkGray; Set-ItemProperty 'HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\BackgroundAccessApplications' -Name 'GlobalUserDisabled' -Value 1 -EA 0; Write-Host '✅ Apps em segundo plano bloqueados!' -ForegroundColor Green",
       "description": "Bloquear Aplicativos em Segundo Plano. Antes de alterar, salva um backup .reg da chave em %LOCALAPPDATA%\\MestreDoPC\\backup-registro."
@@ -1537,7 +1537,7 @@
     {
       "id": "verificar_configuracoes_de_privacidade",
       "title": "Verificar Configurações de Privacidade",
-      "category": "Outros",
+      "category": "Privacidade",
       "destructive": false,
       "command": "Get-ItemProperty 'HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\AdvertisingInfo' -EA 0 | Select-Object Enabled; Get-ItemProperty 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\DataCollection' -EA 0 | Select-Object AllowTelemetry; Write-Host 'Configurações exibidas acima.' -ForegroundColor Cyan",
       "description": "Verifica Configurações de Privacidade."
@@ -1545,7 +1545,7 @@
     {
       "id": "ver_uso_ram",
       "title": "Ver Uso RAM (MCP)",
-      "category": "Memória",
+      "category": "Processos",
       "destructive": false,
       "command": "$ram = Get-CimInstance Win32_OperatingSystem; $livre = [math]::Round($ram.FreePhysicalMemory/1MB,2); $total = [math]::Round($ram.TotalVisibleMemorySize/1MB,2); Write-Host \"RAM Livre: $livre GB de $total GB\"",
       "description": "Retorna o status atual mostrando a quantidade de memória RAM livre e o total instalado."
@@ -1561,7 +1561,7 @@
     {
       "id": "abrir_pasta_logs",
       "title": "Abrir Pasta Logs (MCP)",
-      "category": "Projeto",
+      "category": "Sistema",
       "destructive": false,
       "command": "$project=$env:MESTRE_PROJETO_PATH; $logDir=Join-Path $project \"logs\"; New-Item -ItemType Directory -Force -Path $logDir | Out-Null; Start-Process $logDir; Write-Host \"Pasta de logs aberta: $logDir\" -ForegroundColor Green",
       "description": "Abre a pasta logs do MestreDoPC no Windows Explorer."
@@ -1793,7 +1793,7 @@
     {
       "id": "instalar_ollama_irm_install_ps1",
       "title": "Instalar Ollama (irm install.ps1)",
-      "category": "Destrutiva",
+      "category": "Ollama",
       "destructive": true,
       "command": "irm https://ollama.com/install.ps1 | iex",
       "description": "Instala Ollama."
@@ -1801,7 +1801,7 @@
     {
       "id": "pip_install_requests",
       "title": "pip install requests",
-      "category": "Destrutiva",
+      "category": "Pacotes",
       "destructive": true,
       "command": "pip install --upgrade requests; Write-Host \"✅ requests instalado/atualizado!\" -ForegroundColor Green",
       "description": "pip install requests."
@@ -1809,7 +1809,7 @@
     {
       "id": "pip_install_numpy_pandas",
       "title": "pip install numpy + pandas",
-      "category": "Destrutiva",
+      "category": "Pacotes",
       "destructive": true,
       "command": "pip install --upgrade numpy pandas; Write-Host \"✅ numpy e pandas instalados!\" -ForegroundColor Green",
       "description": "pip install numpy + pandas."
@@ -1817,7 +1817,7 @@
     {
       "id": "pip_install_matplotlib",
       "title": "pip install matplotlib",
-      "category": "Destrutiva",
+      "category": "Pacotes",
       "destructive": true,
       "command": "pip install --upgrade matplotlib; Write-Host \"✅ matplotlib instalado!\" -ForegroundColor Green",
       "description": "pip install matplotlib."
@@ -1825,7 +1825,7 @@
     {
       "id": "pip_install_psutil",
       "title": "pip install psutil",
-      "category": "Destrutiva",
+      "category": "Pacotes",
       "destructive": true,
       "command": "pip install --upgrade psutil; Write-Host \"✅ psutil instalado!\" -ForegroundColor Green",
       "description": "pip install psutil."
@@ -1833,7 +1833,7 @@
     {
       "id": "pip_install_openpyxl",
       "title": "pip install openpyxl",
-      "category": "Destrutiva",
+      "category": "Pacotes",
       "destructive": true,
       "command": "pip install --upgrade openpyxl; Write-Host \"✅ openpyxl instalado!\" -ForegroundColor Green",
       "description": "pip install openpyxl."
@@ -1841,7 +1841,7 @@
     {
       "id": "npm_install_no_projeto",
       "title": "npm install no projeto",
-      "category": "Destrutiva",
+      "category": "Pacotes",
       "destructive": true,
       "command": "Set-Location -LiteralPath $env:MESTRE_PROJETO_PATH; npm install; Write-Host \"✅ npm install concluído!\" -ForegroundColor Green",
       "description": "npm install no projeto."
@@ -1849,7 +1849,7 @@
     {
       "id": "npm_install_g_typescript",
       "title": "npm install -g typescript",
-      "category": "Destrutiva",
+      "category": "Pacotes",
       "destructive": true,
       "command": "npm install -g typescript; Write-Host \"✅ TypeScript instalado globalmente!\" -ForegroundColor Green",
       "description": "npm install -g typescript."
@@ -1857,7 +1857,7 @@
     {
       "id": "npm_install_g_nodemon",
       "title": "npm install -g nodemon",
-      "category": "Destrutiva",
+      "category": "Pacotes",
       "destructive": true,
       "command": "npm install -g nodemon; Write-Host \"✅ nodemon instalado globalmente!\" -ForegroundColor Green",
       "description": "npm install -g nodemon."
@@ -1865,7 +1865,7 @@
     {
       "id": "pip_install_pywin32",
       "title": "pip install pywin32",
-      "category": "Destrutiva",
+      "category": "Pacotes",
       "destructive": true,
       "command": "pip install --upgrade pywin32; Write-Host \"✅ pywin32 instalado!\" -ForegroundColor Green",
       "description": "pip install pywin32."
@@ -1873,7 +1873,7 @@
     {
       "id": "pip_install_pillow",
       "title": "pip install pillow",
-      "category": "Destrutiva",
+      "category": "Pacotes",
       "destructive": true,
       "command": "pip install --upgrade pillow; Write-Host \"✅ pillow instalado!\" -ForegroundColor Green",
       "description": "pip install pillow."
@@ -1881,7 +1881,7 @@
     {
       "id": "pull_modelo_qwen2_5_coder_3b_instruct",
       "title": "Pull modelo qwen2.5-coder:3b-instruct",
-      "category": "MODELOS",
+      "category": "Modelos",
       "destructive": false,
       "command": "ollama pull qwen2.5-coder:3b-instruct",
       "description": "Pull modelo qwen2.5-coder:3b-instruct."
@@ -1889,7 +1889,7 @@
     {
       "id": "pull_modelo_llama3_2",
       "title": "Pull modelo llama3.2",
-      "category": "MODELOS",
+      "category": "Modelos",
       "destructive": false,
       "command": "ollama pull llama3.2",
       "description": "Pull modelo llama3.2."
@@ -1897,7 +1897,7 @@
     {
       "id": "pull_modelo_phi4",
       "title": "Pull modelo phi4",
-      "category": "MODELOS",
+      "category": "Modelos",
       "destructive": false,
       "command": "ollama pull phi4",
       "description": "Pull modelo phi4."
@@ -1905,7 +1905,7 @@
     {
       "id": "pull_modelo_deepseek_r1_1_5b",
       "title": "Pull modelo deepseek-r1:1.5b",
-      "category": "MODELOS",
+      "category": "Modelos",
       "destructive": false,
       "command": "ollama pull deepseek-r1:1.5b",
       "description": "Pull modelo deepseek-r1:1.5b."
@@ -1913,7 +1913,7 @@
     {
       "id": "pull_modelo_gemma2_2b",
       "title": "Pull modelo gemma2:2b",
-      "category": "MODELOS",
+      "category": "Modelos",
       "destructive": false,
       "command": "ollama pull gemma2:2b",
       "description": "Pull modelo gemma2:2b."
@@ -1921,7 +1921,7 @@
     {
       "id": "pull_kimi_k2_7_code_cloud",
       "title": "Pull kimi-k2.7-code:cloud",
-      "category": "MODELOS",
+      "category": "Modelos",
       "destructive": false,
       "command": "ollama pull kimi-k2.7-code:cloud",
       "description": "Pull kimi-k2.7-code:cloud."
@@ -1929,7 +1929,7 @@
     {
       "id": "pull_deepseek_coder_v2",
       "title": "Pull deepseek-coder-v2",
-      "category": "MODELOS",
+      "category": "Modelos",
       "destructive": false,
       "command": "ollama pull deepseek-coder-v2",
       "description": "Pull deepseek-coder-v2."
@@ -1937,7 +1937,7 @@
     {
       "id": "pull_codellama_7b_code",
       "title": "Pull codellama:7b-code",
-      "category": "MODELOS",
+      "category": "Modelos",
       "destructive": false,
       "command": "ollama pull codellama:7b-code",
       "description": "Pull codellama:7b-code."
@@ -1945,7 +1945,7 @@
     {
       "id": "pull_codellama_13b_code",
       "title": "Pull codellama:13b-code",
-      "category": "MODELOS",
+      "category": "Modelos",
       "destructive": false,
       "command": "ollama pull codellama:13b-code",
       "description": "Pull codellama:13b-code."
@@ -1953,7 +1953,7 @@
     {
       "id": "pull_codegemma_2b_code",
       "title": "Pull codegemma:2b-code",
-      "category": "MODELOS",
+      "category": "Modelos",
       "destructive": false,
       "command": "ollama pull codegemma:2b-code",
       "description": "Pull codegemma:2b-code."
@@ -1961,7 +1961,7 @@
     {
       "id": "pull_qwen2_5_coder_7b",
       "title": "Pull qwen2.5-coder:7b",
-      "category": "MODELOS",
+      "category": "Modelos",
       "destructive": false,
       "command": "ollama pull qwen2.5-coder:7b",
       "description": "Pull qwen2.5-coder:7b."
@@ -1969,7 +1969,7 @@
     {
       "id": "pull_llava_phi3",
       "title": "Pull llava-phi3",
-      "category": "MODELOS",
+      "category": "Modelos",
       "destructive": false,
       "command": "ollama pull llava-phi3",
       "description": "Pull llava-phi3."
@@ -1977,7 +1977,7 @@
     {
       "id": "pull_llava_13b",
       "title": "Pull llava:13b",
-      "category": "MODELOS",
+      "category": "Modelos",
       "destructive": false,
       "command": "ollama pull llava:13b",
       "description": "Pull llava:13b."
@@ -1985,7 +1985,7 @@
     {
       "id": "pull_bakllava",
       "title": "Pull bakllava",
-      "category": "MODELOS",
+      "category": "Modelos",
       "destructive": false,
       "command": "ollama pull bakllava",
       "description": "Pull bakllava."
@@ -1993,7 +1993,7 @@
     {
       "id": "pull_moondream2",
       "title": "Pull moondream2",
-      "category": "MODELOS",
+      "category": "Modelos",
       "destructive": false,
       "command": "ollama pull moondream2",
       "description": "Pull moondream2."
@@ -2001,7 +2001,7 @@
     {
       "id": "pull_minicpm_v",
       "title": "Pull minicpm-v",
-      "category": "MODELOS",
+      "category": "Modelos",
       "destructive": false,
       "command": "ollama pull minicpm-v",
       "description": "Pull minicpm-v."
@@ -2009,7 +2009,7 @@
     {
       "id": "pull_llama3_2_vision",
       "title": "Pull llama3.2-vision",
-      "category": "MODELOS",
+      "category": "Modelos",
       "destructive": false,
       "command": "ollama pull llama3.2-vision",
       "description": "Pull llama3.2-vision."
@@ -2017,7 +2017,7 @@
     {
       "id": "pull_granite3_2_vision",
       "title": "Pull granite3.2-vision",
-      "category": "MODELOS",
+      "category": "Modelos",
       "destructive": false,
       "command": "ollama pull granite3.2-vision",
       "description": "Pull granite3.2-vision."
@@ -2025,7 +2025,7 @@
     {
       "id": "pull_qwen2_5_7b",
       "title": "Pull qwen2.5:7b",
-      "category": "MODELOS",
+      "category": "Modelos",
       "destructive": false,
       "command": "ollama pull qwen2.5:7b",
       "description": "Pull qwen2.5:7b."
@@ -2033,7 +2033,7 @@
     {
       "id": "pull_mistral",
       "title": "Pull mistral",
-      "category": "MODELOS",
+      "category": "Modelos",
       "destructive": false,
       "command": "ollama pull mistral",
       "description": "Pull mistral."
@@ -2041,7 +2041,7 @@
     {
       "id": "pull_phi3_medium",
       "title": "Pull phi3:medium",
-      "category": "MODELOS",
+      "category": "Modelos",
       "destructive": false,
       "command": "ollama pull phi3:medium",
       "description": "Pull phi3:medium."
@@ -2049,7 +2049,7 @@
     {
       "id": "pull_command_r7b",
       "title": "Pull command-r7b",
-      "category": "MODELOS",
+      "category": "Modelos",
       "destructive": false,
       "command": "ollama pull command-r7b",
       "description": "Pull command-r7b."
@@ -2057,7 +2057,7 @@
     {
       "id": "pull_llava_analise_de_imagem",
       "title": "Pull llava (análise de imagem)",
-      "category": "MODELOS",
+      "category": "Modelos",
       "destructive": false,
       "command": "ollama pull llava",
       "description": "Pull llava."
@@ -2065,7 +2065,7 @@
     {
       "id": "pull_llava_llama3",
       "title": "Pull llava-llama3",
-      "category": "MODELOS",
+      "category": "Modelos",
       "destructive": false,
       "command": "ollama pull llava-llama3",
       "description": "Pull llava-llama3."
@@ -2073,7 +2073,7 @@
     {
       "id": "pull_qwen2_5",
       "title": "Pull qwen2.5",
-      "category": "MODELOS",
+      "category": "Modelos",
       "destructive": false,
       "command": "ollama pull qwen2.5",
       "description": "Pull qwen2.5."
@@ -2081,7 +2081,7 @@
     {
       "id": "pull_qwen2_5_14b",
       "title": "Pull qwen2.5:14b",
-      "category": "MODELOS",
+      "category": "Modelos",
       "destructive": false,
       "command": "ollama pull qwen2.5:14b",
       "description": "Pull qwen2.5:14b."
@@ -2089,7 +2089,7 @@
     {
       "id": "pull_athene_v2_agent",
       "title": "Pull athene-v2:agent",
-      "category": "MODELOS",
+      "category": "Modelos",
       "destructive": false,
       "command": "ollama pull athene-v2:agent",
       "description": "Pull athene-v2:agent."
@@ -2097,7 +2097,7 @@
     {
       "id": "pull_tinyllama",
       "title": "Pull tinyllama",
-      "category": "MODELOS",
+      "category": "Modelos",
       "destructive": false,
       "command": "ollama pull tinyllama",
       "description": "Pull tinyllama."
@@ -2105,7 +2105,7 @@
     {
       "id": "pull_qwen2_5_0_5b",
       "title": "Pull qwen2.5:0.5b",
-      "category": "MODELOS",
+      "category": "Modelos",
       "destructive": false,
       "command": "ollama pull qwen2.5:0.5b",
       "description": "Pull qwen2.5:0.5b."
@@ -2113,7 +2113,7 @@
     {
       "id": "pull_phi3",
       "title": "Pull phi3",
-      "category": "MODELOS",
+      "category": "Modelos",
       "destructive": false,
       "command": "ollama pull phi3",
       "description": "Pull phi3."
@@ -2121,7 +2121,7 @@
     {
       "id": "pull_gemma2_2b_instruct",
       "title": "Pull gemma2:2b-instruct",
-      "category": "MODELOS",
+      "category": "Modelos",
       "destructive": false,
       "command": "ollama pull gemma2:2b-instruct",
       "description": "Pull gemma2:2b-instruct."
@@ -2129,7 +2129,7 @@
     {
       "id": "pull_smollm2_135m",
       "title": "Pull smollm2:135m",
-      "category": "MODELOS",
+      "category": "Modelos",
       "destructive": false,
       "command": "ollama pull smollm2:135m",
       "description": "Pull smollm2:135m."
@@ -2137,7 +2137,7 @@
     {
       "id": "pull_qwen2_5_1_5b",
       "title": "Pull qwen2.5:1.5b",
-      "category": "MODELOS",
+      "category": "Modelos",
       "destructive": false,
       "command": "ollama pull qwen2.5:1.5b",
       "description": "Pull qwen2.5:1.5b."
@@ -2233,7 +2233,7 @@
     {
       "id": "atualizar_npm",
       "title": "Atualizar NPM",
-      "category": "Destrutiva",
+      "category": "Pacotes",
       "destructive": true,
       "command": "npm install -g npm@latest; Write-Host \"✅ NPM atualizado!\" -ForegroundColor Green",
       "description": "Atualiza o NPM para a versão mais recente."
@@ -2273,7 +2273,7 @@
     {
       "id": "instalar_pacote_npm_global_interativo",
       "title": "Instalar Pacote NPM (Global)",
-      "category": "Destrutiva",
+      "category": "Pacotes",
       "destructive": true,
       "command": "$pkg = Read-Host \"Nome do pacote NPM\"; if ($pkg -match \"^[a-zA-Z0-9_.-]{1,100}$\") { npm install -g $pkg; Write-Host \"✅ Pacote $pkg instalado!\" -ForegroundColor Green } else { Write-Host \"❌ Nome de pacote inválido.\" -ForegroundColor Red }",
       "description": "Instala Pacote NPM."
@@ -2289,7 +2289,7 @@
     {
       "id": "verificar_versao_do_powershell",
       "title": "Verificar Versão do PowerShell",
-      "category": "PowerShell",
+      "category": "Terminal",
       "destructive": false,
       "command": "$PSVersionTable | Format-List",
       "description": "Mostra a versão do PowerShell em uso e detalhes da edição."
@@ -2297,7 +2297,7 @@
     {
       "id": "listar_modulos_powershell_instalados",
       "title": "Listar Módulos PowerShell Instalados",
-      "category": "PowerShell",
+      "category": "Terminal",
       "destructive": false,
       "command": "Get-Module -ListAvailable | Select-Object Name,Version | Sort-Object Name | Format-Table -AutoSize",
       "description": "Lista os módulos PowerShell instalados."
@@ -2305,7 +2305,7 @@
     {
       "id": "definir_execution_policy_remotesigned",
       "title": "Definir Execution Policy (RemoteSigned)",
-      "category": "PowerShell",
+      "category": "Terminal",
       "destructive": true,
       "command": "Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser -Force; Write-Host \"✅ Execution Policy definida como RemoteSigned!\" -ForegroundColor Green",
       "description": "Define a Execution Policy como RemoteSigned no escopo do usuário atual."
@@ -2313,7 +2313,7 @@
     {
       "id": "atualizar_ajuda_do_powershell",
       "title": "Atualizar Ajuda do PowerShell",
-      "category": "PowerShell",
+      "category": "Terminal",
       "destructive": false,
       "command": "Update-Help -Force -ErrorAction SilentlyContinue; Write-Host \"✅ Ajuda do PowerShell atualizada!\" -ForegroundColor Green",
       "description": "Atualiza os arquivos de ajuda (Update-Help) do PowerShell."
@@ -2321,7 +2321,7 @@
     {
       "id": "verificar_perfil_do_powershell",
       "title": "Verificar Perfil do PowerShell ($PROFILE)",
-      "category": "PowerShell",
+      "category": "Terminal",
       "destructive": false,
       "command": "if (Test-Path $PROFILE) { Write-Host \"Perfil encontrado: $PROFILE\"; Get-Content $PROFILE } else { Write-Host \"Nenhum perfil do PowerShell configurado.\" -ForegroundColor Yellow }",
       "description": "Verifica se existe um perfil do PowerShell ($PROFILE) configurado e mostra seu conteúdo."
@@ -2329,7 +2329,7 @@
     {
       "id": "limpar_historico_do_powershell",
       "title": "Limpar Histórico do PowerShell",
-      "category": "PowerShell",
+      "category": "Terminal",
       "destructive": true,
       "command": "$h = (Get-PSReadLineOption).HistorySavePath; Remove-Item -Path $h -Force -EA 0; Write-Host \"✅ Histórico do PowerShell limpo!\" -ForegroundColor Green",
       "description": "Limpa o histórico de comandos do PowerShell (PSReadLine)."
@@ -2337,7 +2337,7 @@
     {
       "id": "listar_variaveis_de_ambiente",
       "title": "Listar Todas as Variáveis de Ambiente",
-      "category": "PowerShell",
+      "category": "Terminal",
       "destructive": false,
       "command": "Get-ChildItem Env: | Sort-Object Name | Format-Table -AutoSize",
       "description": "Lista todas as variáveis de ambiente do sistema."
@@ -2369,7 +2369,7 @@
     {
       "id": "atualizar_pip",
       "title": "Atualizar Pip",
-      "category": "Destrutiva",
+      "category": "Pacotes",
       "destructive": true,
       "command": "python -m pip install --upgrade pip; Write-Host \"✅ Pip atualizado!\" -ForegroundColor Green",
       "description": "Atualiza o Pip para a versão mais recente."
@@ -2401,7 +2401,7 @@
     {
       "id": "instalar_pacote_pip_interativo",
       "title": "Instalar Pacote Pip",
-      "category": "Destrutiva",
+      "category": "Pacotes",
       "destructive": true,
       "command": "$pkg = Read-Host \"Nome do pacote Pip\"; if ($pkg -match \"^[a-zA-Z0-9_.-]{1,100}$\") { pip install $pkg; Write-Host \"✅ Pacote $pkg instalado!\" -ForegroundColor Green } else { Write-Host \"❌ Nome de pacote inválido.\" -ForegroundColor Red }",
       "description": "Instala Pacote Pip."
@@ -2506,7 +2506,7 @@
     {
       "id": "velocidade_de_download_teste_rapido",
       "title": "Velocidade de Download (Teste rápido)",
-      "category": "Outros",
+      "category": "Velocidade",
       "destructive": false,
       "command": "Invoke-WebRequest -Uri \"http://speedtest.tele2.net/1MB.zip\" -OutFile \"$env:TEMP\\test.zip\" -UseBasicParsing; Write-Host \"✅ Download concluído!\" -ForegroundColor Green",
       "description": "Velocidade de Download."
@@ -2874,7 +2874,7 @@
     {
       "id": "instalar_chrome_devtools_mcp",
       "title": "Instalar Chrome DevTools MCP",
-      "category": "Destrutiva",
+      "category": "Integrações",
       "destructive": true,
       "command": "if (-not $env:MESTRE_PROJETO_PATH) { Write-Host \"❌ MESTRE_PROJETO_PATH não definido.\" -ForegroundColor Red; exit 1 }; $pasta = Join-Path $env:MESTRE_PROJETO_PATH 'mcp-server'; Set-Location -LiteralPath $pasta; npm install chrome-devtools-mcp@1.12.0 --no-audit --no-fund; if ($LASTEXITCODE -eq 0) { Write-Host \"✅ Chrome DevTools MCP instalado em $pasta!\" -ForegroundColor Green; Write-Host \"ℹ️ Reinicie o MCP Server para ativar as tools chrome_*.\" -ForegroundColor Cyan } else { Write-Host \"❌ Falha ao instalar o Chrome DevTools MCP.\" -ForegroundColor Red }",
       "description": "Instala o pacote chrome-devtools-mcp (Chrome DevTools Protocol) na pasta mcp-server do projeto. Habilita as tools chrome_* (list_pages, take_snapshot, evaluate_script, take_screenshot, lighthouse_audit, performance_start_trace) no MCP Server. Reinicie o MCP Server após instalar."
@@ -2882,7 +2882,7 @@
     {
       "id": "verificar_chrome_devtools_mcp",
       "title": "Verificar Chrome DevTools MCP",
-      "category": "Bibliotecas",
+      "category": "Integrações",
       "destructive": false,
       "command": "$pasta = Join-Path $env:MESTRE_PROJETO_PATH 'mcp-server'; $pkg = Join-Path $pasta 'node_modules\\chrome-devtools-mcp\\package.json'; if (Test-Path $pkg) { $v = (Get-Content $pkg -Raw | ConvertFrom-Json).version; Write-Host \"✅ Chrome DevTools MCP instalado — versão $v\" -ForegroundColor Green; Write-Host \"ℹ️ Para as tools chrome_*: reinicie o MCP Server.\" -ForegroundColor Cyan } else { Write-Host \"⚠️ Chrome DevTools MCP não encontrado em $pasta. Use o comando de instalação.\" -ForegroundColor Yellow }",
       "description": "Mostra a versão do chrome-devtools-mcp instalada na pasta mcp-server do projeto e avisa se o MCP Server precisa ser reiniciado para ativar as tools chrome_*."
@@ -2898,7 +2898,7 @@
     {
       "id": "fc_3_1793346585805",
       "title": "Instalar Firecrawl Skills (37)",
-      "category": "Destrutiva",
+      "category": "Integrações",
       "destructive": true,
       "command": "Set-Location $env:USERPROFILE\\Projetos\\Mestre-do-PC-V10; npx -y skills add https://github.com/firecrawl/skills.git --all -y",
       "description": "Instala as 37 skills Firecrawl nos agentes."
@@ -3266,7 +3266,7 @@
     {
       "id": "skill_typesafe_ai",
       "title": "skill typesafe-ai",
-      "category": "Destrutiva",
+      "category": "Integrações",
       "destructive": true,
       "command": "npx -y skills add typesafe-ai/skills --skill typesafe-ai",
       "description": "instalar skills typesafe",
@@ -3826,7 +3826,7 @@
     {
       "id": "hostinger_versao",
       "title": "Hostinger CLI - Versão",
-      "category": "Hostinger",
+      "category": "VPS",
       "destructive": false,
       "command": "hostinger version",
       "description": "Mostra a versão instalada da CLI Hostinger."
@@ -3834,7 +3834,7 @@
     {
       "id": "hostinger_auth_status",
       "title": "Hostinger CLI - Status de Login",
-      "category": "Hostinger",
+      "category": "VPS",
       "destructive": false,
       "command": "hostinger auth status",
       "description": "Verifica se há credenciais ativas (navegador ou token)."
@@ -3842,7 +3842,7 @@
     {
       "id": "hostinger_listar_sites",
       "title": "Hostinger - Listar Sites",
-      "category": "Hostinger",
+      "category": "VPS",
       "destructive": false,
       "command": "hostinger hosting websites list",
       "description": "Lista todos os sites da conta de hospedagem."
@@ -3850,7 +3850,7 @@
     {
       "id": "hostinger_listar_vps",
       "title": "Hostinger - Listar VPS",
-      "category": "Hostinger",
+      "category": "VPS",
       "destructive": false,
       "command": "hostinger vps virtual-machines list",
       "description": "Lista todas as máquinas virtuais (VPS)."
@@ -3858,7 +3858,7 @@
     {
       "id": "adm_local_listar_usuarios",
       "title": "Listar Usuários Locais",
-      "category": "Administração Local",
+      "category": "Administração",
       "destructive": false,
       "command": "Get-LocalUser | Select-Object Name,Enabled,LastLogon,Description | Format-Table -AutoSize",
       "description": "Lista todas as contas locais do computador, mostrando se estão habilitadas, o último logon e a descrição de cada uma."
@@ -3866,7 +3866,7 @@
     {
       "id": "adm_local_admins_locais",
       "title": "Membros do Grupo Administradores",
-      "category": "Administração Local",
+      "category": "Administração",
       "destructive": false,
       "command": "Get-LocalGroupMember (Get-LocalGroup -SID 'S-1-5-32-544') | Format-Table Name,ObjectClass,PrincipalSource -AutoSize",
       "description": "Mostra quem tem permissão de administrador no PC (grupo de Administradores resolvido pelo SID, independente do idioma do Windows)."
@@ -3874,7 +3874,7 @@
     {
       "id": "adm_local_politica_senhas",
       "title": "Política de Senhas e Bloqueio",
-      "category": "Administração Local",
+      "category": "Administração",
       "destructive": false,
       "command": "net accounts",
       "description": "Exige comprimento mínimo de senha, idade máxima da senha e política de bloqueio de contas após tentativas erradas."
@@ -3882,7 +3882,7 @@
     {
       "id": "adm_local_status_uac",
       "title": "Status do UAC",
-      "category": "Administração Local",
+      "category": "Administração",
       "destructive": false,
       "command": "$r=Get-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System'; [PSCustomObject]@{UAC_On=$r.EnableLUA; Nivel_Consentimento=$r.ConsentPromptBehaviorAdmin; Desktop_Seguro=$r.PromptOnSecureDesktop} | Format-Table -AutoSize",
       "description": "Mostra se o Controle de Conta de Usuário (UAC) está ativo, o nível de consentimento e se o desktop seguro está ligado."
@@ -3890,7 +3890,7 @@
     {
       "id": "adm_local_status_firewall",
       "title": "Status do Firewall",
-      "category": "Administração Local",
+      "category": "Administração",
       "destructive": false,
       "command": "Get-NetFirewallProfile | Select-Object Name,Enabled,DefaultInboundAction,DefaultOutboundAction | Format-Table -AutoSize",
       "description": "Mostra o firewall nos três perfis de rede (Domínio, Privado, Público), se estão ativos e a ação padrão de entrada/saída."
@@ -3898,7 +3898,7 @@
     {
       "id": "adm_local_compartilhamentos_smb",
       "title": "Compartilhamentos e Sessões SMB",
-      "category": "Administração Local",
+      "category": "Administração",
       "destructive": false,
       "command": "Get-SmbShare | Select-Object Name,Path,Description | Format-Table -AutoSize; Write-Host 'Sessões abertas:'; Get-SmbSession | Format-Table -AutoSize",
       "description": "Lista as pastas compartilhadas na rede e quem está conectado a elas neste momento."
@@ -3906,7 +3906,7 @@
     {
       "id": "adm_local_visualizar_hosts",
       "title": "Visualizar Arquivo Hosts",
-      "category": "Administração Local",
+      "category": "Administração",
       "destructive": false,
       "command": "Get-Content 'C:\\Windows\\System32\\drivers\\etc\\hosts' | Select-Object -Last 40",
       "description": "Mostra o conteúdo do arquivo hosts, onde sites podem ser redirecionados ou bloqueados manualmente."
@@ -3914,7 +3914,7 @@
     {
       "id": "adm_local_status_bitlocker",
       "title": "Status do BitLocker",
-      "category": "Administração Local",
+      "category": "Administração",
       "destructive": false,
       "command": "try { Get-BitLockerVolume | Select-Object MountPoint,ProtectionStatus,VolumeStatus,EncryptionPercentage | Format-Table -AutoSize } catch { Write-Host 'BitLocker não disponível nesta edição do Windows.' -ForegroundColor Yellow }",
       "description": "Mostra cada unidade, se está protegida pelo BitLocker e o percentual de criptografia."
@@ -3922,7 +3922,7 @@
     {
       "id": "adm_local_dispositivos_com_problema",
       "title": "Dispositivos com Problema de Driver",
-      "category": "Administração Local",
+      "category": "Administração",
       "destructive": false,
       "command": "Get-PnpDevice | Where-Object { $_.Present -and $_.Status -ne 'OK' } | Select-Object Status,Class,FriendlyName,InstanceId | Format-Table -AutoSize",
       "description": "Descobre dispositivos com driver com problema, ausentes ou com erro, úteis para localizar pendências de hardware."
@@ -3930,7 +3930,7 @@
     {
       "id": "adm_local_eventos_criticos",
       "title": "Últimos Eventos Críticos do Sistema",
-      "category": "Administração Local",
+      "category": "Administração",
       "destructive": false,
       "command": "Get-WinEvent -FilterHashtable @{LogName='System';Level=1,2;StartTime=(Get-Date).AddHours(-24)} -MaxEvents 20 -ErrorAction SilentlyContinue | Select-Object TimeCreated,Id,ProviderName,@{n='Msg';e={($_.Message -split \"`r`n\")[0]}} | Format-Table -AutoSize",
       "description": "Mostra os eventos de erro e criticidade das últimas 24 horas do log do sistema (reinício inesperado, falha de serviço, etc.)."
@@ -3938,7 +3938,7 @@
     {
       "id": "adm_local_listar_pontos_restauracao",
       "title": "Listar Pontos de Restauração",
-      "category": "Administração Local",
+      "category": "Administração",
       "destructive": false,
       "command": "try { $ps=Get-ComputerRestorePoint | Select-Object SequenceNumber,Description,@{n='Data';e={$_.ConvertToDateTime($_.CreationTime)}}; if($ps){$ps|Format-Table -AutoSize} else {Write-Host 'Nenhum ponto de restauração.'} } catch { Write-Host 'Proteção do Sistema inativa.' -ForegroundColor Yellow }",
       "description": "Lista os pontos de restauração existentes com data e descrição (o comando de criar já existe em Administração)."
@@ -3946,7 +3946,7 @@
     {
       "id": "adm_local_planos_energia",
       "title": "Planos de Energia e Plano Ativo",
-      "category": "Administração Local",
+      "category": "Administração",
       "destructive": false,
       "command": "powercfg /getactivescheme; powercfg /list",
       "description": "Mostra qual plano de energia está em uso e todos os planos disponíveis (Economia, Balanceado, Alto Desempenho)."
@@ -3954,7 +3954,7 @@
     {
       "id": "adm_local_reset_rede",
       "title": "Reset Completo de Rede",
-      "category": "Administração Local",
+      "category": "Administração",
       "destructive": true,
       "command": "netsh winsock reset; netsh interface ip reset; ipconfig /flushdns; Write-Host 'Reset concluído. Reinicie o PC para aplicar.' -ForegroundColor Green",
       "description": "Zera a pilha Winsock e TCP/IP (resolve internet intermitente/corrompida). Pede reinício após rodar. Exige confirmação.",
@@ -3963,7 +3963,7 @@
     {
       "id": "adm_local_limpar_winsxs",
       "title": "Limpar Componentes Antigos (WinSxS)",
-      "category": "Administração Local",
+      "category": "Administração",
       "destructive": true,
       "command": "Dism /Online /Cleanup-Image /StartComponentCleanup /NoRestart",
       "description": "Remove pacotes de atualização substituídos, liberando GBs na pasta WinSxS. Não permite desinstalar updates depois. Exige confirmação.",
@@ -3972,7 +3972,7 @@
     {
       "id": "perf_inventario",
       "title": "Inventário de Perfis e Pastas de Usuário",
-      "category": "Integração de Perfis",
+      "category": "Integrações",
       "destructive": false,
       "command": "$out=@(); foreach($d in (Get-ChildItem 'C:\\Users' -Directory | Where-Object { $_.Name -notin @('All Users','Default User','Default','Todos os Usuários','Usuário Padrão') })){ $sz=0; try { $sz=(Get-ChildItem $d.FullName -Recurse -Force -ErrorAction SilentlyContinue | Where-Object { -not $_.PSIsContainer } | Measure-Object Length -Sum).Sum } catch {}; $out += [PSCustomObject]@{Pasta=$d.Name; TamanhoMB=[int]($sz/1MB)} }; $out | Sort-Object TamanhoMB -Descending | Format-Table -AutoSize; Write-Host 'Vinculo conta <-> pasta (registro do Windows):' -ForegroundColor Cyan; Get-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\ProfileList\\*' | ForEach-Object { $u=''; try { $u=(New-Object System.Security.Principal.SecurityIdentifier($_.PSChildName)).Translate([System.Security.Principal.NTAccount]).Value } catch {}; if($u){ [PSCustomObject]@{Conta=$u; Pasta=$_.ProfileImagePath} } } | Format-Table -AutoSize",
       "description": "Mostra cada pasta de usuário em C:\\Users com o tamanho real e a conta do Windows a que pertence. Use antes de qualquer transferência."
@@ -4155,7 +4155,8 @@
       "params": {
         "nome_modelo": "^[a-zA-Z0-9_:.\\-]{1,64}$"
       },
-      "description": "Remove modelo Ollama."
+      "description": "Remove modelo Ollama.",
+      "category": "Ollama"
     },
     {
       "id": "ver_info_modelo_ollama",
@@ -4165,7 +4166,8 @@
       "params": {
         "nome_modelo": "^[a-zA-Z0-9_:.\\-]{1,64}$"
       },
-      "description": "Ver informações de um modelo Ollama."
+      "description": "Ver informações de um modelo Ollama.",
+      "category": "Ollama"
     },
     {
       "id": "copiar_modelo_ollama",
@@ -4176,7 +4178,8 @@
         "modelo_origem": "^[a-zA-Z0-9_:.\\-]{1,64}$",
         "modelo_destino": "^[a-zA-Z0-9_:.\\-]{1,64}$"
       },
-      "description": "Copia modelo Ollama."
+      "description": "Copia modelo Ollama.",
+      "category": "Ollama"
     },
     {
       "id": "criar_modelo_ollama",
@@ -4187,7 +4190,8 @@
         "nome_modelo": "^[a-zA-Z0-9_:.\\-]{1,64}$",
         "caminho_modfile": "^[a-zA-Z]:\\\\[\\\\/a-zA-Z0-9_.\\-\\\\ \\(\\)\\[\\]]{1,260}$"
       },
-      "description": "Cria modelo Ollama a partir de Modelfile."
+      "description": "Cria modelo Ollama a partir de Modelfile.",
+      "category": "Ollama"
     },
     {
       "id": "pull_modelo_ollama",
@@ -4197,7 +4201,8 @@
       "params": {
         "nome_modelo": "^[a-zA-Z0-9_:.\\-]{1,64}$"
       },
-      "description": "Pull de modelo Ollama customizado."
+      "description": "Pull de modelo Ollama customizado.",
+      "category": "Ollama"
     },
     {
       "id": "run_modelo_ollama",
@@ -4207,7 +4212,8 @@
       "params": {
         "nome_modelo": "^[a-zA-Z0-9_:.\\-]{1,64}$"
       },
-      "description": "Run modelo Ollama interativo."
+      "description": "Run modelo Ollama interativo.",
+      "category": "Ollama"
     },
     {
       "id": "scan_portas_test_netconnection",
@@ -4941,7 +4947,7 @@
     {
       "id": "temperatura_cpu_leitura_direta",
       "title": "Temperatura CPU (Leitura Direta)",
-      "category": "Monitoramento",
+      "category": "Processos",
       "destructive": false,
       "command": "try { $temp = Get-WmiObject MSAcpi_ThermalZoneTemperature -Namespace 'root/wmi' | ForEach-Object { [math]::Round(($_.CurrentTemperature - 2732) / 10, 1) }; Write-Host \"Temperatura CPU: $temp °C\" -ForegroundColor $(if($temp -gt 80){'Red'}elseif($temp -gt 60){'Yellow'}else{'Green'}) } catch { Write-Host '⚠️ Sensor de temperatura não disponível via WMI. Use HWMonitor ou OpenHardwareMonitor.' -ForegroundColor Yellow }",
       "description": "Temperatura CPU."
@@ -4949,7 +4955,7 @@
     {
       "id": "temperatura_monitoramento_continuo",
       "title": "Monitoramento Contínuo de Temperatura",
-      "category": "Monitoramento",
+      "category": "Processos",
       "destructive": false,
       "command": "for($i=1; $i -le 10; $i++) { try { $temp = Get-WmiObject MSAcpi_ThermalZoneTemperature -Namespace 'root/wmi' | ForEach-Object { [math]::Round(($_.CurrentTemperature - 2732) / 10, 1) }; Write-Host \"[$i] CPU: $temp °C - $(Get-Date -Format 'HH:mm:ss')\" -ForegroundColor $(if($temp -gt 80){'Red'}elseif($temp -gt 60){'Yellow'}else{'Green'}) } catch { Write-Host 'Leitura indisponível' -ForegroundColor Yellow }; Start-Sleep -Seconds 5 }",
       "description": "Monitoramento Contínuo de Temperatura."
@@ -4957,7 +4963,7 @@
     {
       "id": "monitorar_temperatura_gpu",
       "title": "Monitorar Temperatura GPU",
-      "category": "Monitoramento",
+      "category": "Processos",
       "destructive": false,
       "command": "try { $gpu = Get-WmiObject Win32_VideoController; foreach($g in $gpu) { Write-Host \"GPU: $($g.Name)\" -ForegroundColor Cyan; $temp = Get-WmiObject -Namespace 'root/openhardwaremonitor' -Class Sensor -Filter \"SensorType='Temperature'\" -ErrorAction Stop | Where-Object { $_.Name -like '*GPU*' -or $_.Name -like '*Video*' } | Select-Object -First 1 -ExpandProperty Value; if($temp) { Write-Host \"  Temperatura: $temp °C\" -ForegroundColor $(if($temp -gt 85){'Red'}elseif($temp -gt 70){'Yellow'}else{'Green'}) } else { Write-Host '  Sensor indisponível' -ForegroundColor Yellow } } } catch { Write-Host '⚠️ Instale Open Hardware Monitor para leitura GPU' -ForegroundColor Yellow }",
       "description": "Monitora Temperatura GPU."
@@ -4965,7 +4971,7 @@
     {
       "id": "alerta_temperatura_alta",
       "title": "Alerta Temperatura Alta",
-      "category": "Monitoramento",
+      "category": "Processos",
       "destructive": false,
       "command": "$threshold = 85; try { $temp = Get-WmiObject MSAcpi_ThermalZoneTemperature -Namespace 'root/wmi' | ForEach-Object { [math]::Round(($_.CurrentTemperature - 2732) / 10, 1) }; if($temp -ge $threshold) { Write-Host \"⚠️ ALERTA: Temperatura CRÍTICA ($temp °C)\" -ForegroundColor Red; [System.Console]::Beep(1000, 500); [System.Console]::Beep(1000, 500) } else { Write-Host \"✅ Temperatura normal: $temp °C\" -ForegroundColor Green } } catch { Write-Host 'Sensor indisponível' -ForegroundColor Yellow }",
       "description": "Alerta Temperatura Alta."
@@ -5097,7 +5103,7 @@
     {
       "id": "monitorar_uso_de_cpu_ram_disk",
       "title": "Monitorar Uso de CPU, RAM e Disco",
-      "category": "Monitoramento",
+      "category": "Processos",
       "destructive": false,
       "command": "for($i=1; $i -le 5; $i++) { $cpu = (Get-WmiObject Win32_Processor | Measure-Object -Property LoadPercentage -Average).Average; $ram = Get-WmiObject Win32_OperatingSystem; $ramPct = [math]::Round((($ram.TotalVisibleMemorySize - $ram.FreePhysicalMemory) / $ram.TotalVisibleMemorySize) * 100, 1); $disk = Get-PSDrive C; $diskPct = [math]::Round(($disk.Used / ($disk.Used + $disk.Free)) * 100, 1); Write-Host \"[$i] CPU: $cpu% | RAM: $ramPct% | Disco: $diskPct%\" -ForegroundColor $(if($cpu -gt 80 -or $ramPct -gt 80){'Red'}else{'Green'}); Start-Sleep -Seconds 3 }",
       "description": "Monitora Uso de CPU, RAM e Disco."
@@ -5105,7 +5111,7 @@
     {
       "id": "exportar_relatorio_completo_em_pdf",
       "title": "Exportar Relatório Completo (HTML)",
-      "category": "Relatórios",
+      "category": "Sistema",
       "destructive": false,
       "command": "$reportDir = Join-Path $env:USERPROFILE \"MestrePC-Relatorios\"; New-Item -ItemType Directory -Force -Path $reportDir | Out-Null; $date = Get-Date -Format 'yyyyMMdd-HHmmss'; $reportFile = Join-Path $reportDir \"relatorio-$date.html\"; $os = Get-WmiObject Win32_OperatingSystem; $cpu = Get-WmiObject Win32_Processor | Select-Object -First 1; $ram = [math]::Round($os.FreePhysicalMemory/1MB,2); $totalRam = [math]::Round($os.TotalVisibleMemorySize/1MB,2); $disk = Get-PSDrive C; $html = @\" <html><head><title>Relatório do Sistema</title></head><body><h1>Relatório do PC - $(Get-Date -Format 'dd/MM/yyyy HH:mm')</h1><h2>Informações Gerais</h2><ul><li>Windows: $($os.Caption) Build $($os.BuildNumber)</li><li>CPU: $($cpu.Name)</li><li>RAM: $ram GB livre de $totalRam GB</li><li>Disco C: $([math]::Round($disk.Free/1GB,2)) GB livre</li></ul></body></html> \"@; $html | Out-File -FilePath $reportFile -Encoding UTF8; Start-Process $reportFile; Write-Host \"✅ Relatório gerado: $reportFile\" -ForegroundColor Green",
       "description": "Exporta Relatório Completo."
@@ -5146,7 +5152,7 @@
     {
       "id": "instalar_pacote_npm_global",
       "title": "Instalar Pacote NPM (Global)",
-      "category": "Destrutiva",
+      "category": "Pacotes",
       "destructive": true,
       "pattern": "npm install -g {{PACOTE}}; Write-Host \"✅ Pacote {{PACOTE}} instalado!\" -ForegroundColor Green",
       "params": {
@@ -5168,7 +5174,7 @@
     {
       "id": "instalar_pacote_pip",
       "title": "Instalar Pacote Pip",
-      "category": "Destrutiva",
+      "category": "Pacotes",
       "destructive": true,
       "pattern": "pip install {{PACOTE}}; Write-Host \"✅ Pacote {{PACOTE}} instalado!\" -ForegroundColor Green",
       "params": {
@@ -5351,7 +5357,7 @@
     {
       "id": "instalar_dotnet_sdk",
       "title": "Instalar .NET SDK 8 (Microsoft)",
-      "category": ".NET",
+      "category": "Linguagens",
       "destructive": true,
       "command": "winget install Microsoft.DotNet.SDK.8 --accept-source-agreements --accept-package-agreements; Write-Host \"✅ Instalação do .NET SDK 8 iniciada!\" -ForegroundColor Green",
       "description": "Instala o .NET SDK 8 via WinGet."
@@ -5359,7 +5365,7 @@
     {
       "id": "instalar_dotnet_runtime",
       "title": "Instalar .NET Runtime 8 (Microsoft)",
-      "category": ".NET",
+      "category": "Linguagens",
       "destructive": true,
       "command": "winget install Microsoft.DotNet.Runtime.8 --accept-source-agreements --accept-package-agreements; Write-Host \"✅ Instalação do .NET Runtime 8 iniciada!\" -ForegroundColor Green",
       "description": "Instala o .NET Runtime 8 via WinGet."
@@ -5367,7 +5373,7 @@
     {
       "id": "instalar_visual_studio_build_tools",
       "title": "Instalar Visual Studio Build Tools 2022 (Microsoft)",
-      "category": "Microsoft",
+      "category": "Instalações",
       "destructive": true,
       "command": "winget install Microsoft.VisualStudio.2022.BuildTools --accept-source-agreements --accept-package-agreements; Write-Host \"✅ Instalação do Visual Studio Build Tools iniciada!\" -ForegroundColor Green",
       "description": "Instala o Visual Studio 2022 Build Tools via WinGet."
@@ -5375,7 +5381,7 @@
     {
       "id": "instalar_windows_sdk",
       "title": "Instalar Windows SDK (Microsoft)",
-      "category": "Microsoft",
+      "category": "Instalações",
       "destructive": true,
       "command": "winget install Microsoft.WindowsSDK --accept-source-agreements --accept-package-agreements; Write-Host \"✅ Instalação do Windows SDK iniciada!\" -ForegroundColor Green",
       "description": "Instala o Windows SDK via WinGet."
@@ -5383,7 +5389,7 @@
     {
       "id": "instalar_azure_cli",
       "title": "Instalar Azure CLI (Microsoft)",
-      "category": "Microsoft",
+      "category": "Instalações",
       "destructive": true,
       "command": "winget install Microsoft.AzureCLI --accept-source-agreements --accept-package-agreements; Write-Host \"✅ Instalação do Azure CLI iniciada!\" -ForegroundColor Green",
       "description": "Instala o Azure CLI via WinGet."
@@ -5391,7 +5397,7 @@
     {
       "id": "instalar_github_cli",
       "title": "Instalar GitHub CLI",
-      "category": "Microsoft",
+      "category": "Instalações",
       "destructive": true,
       "command": "winget install GitHub.cli --accept-source-agreements --accept-package-agreements; Write-Host \"✅ Instalação do GitHub CLI iniciada!\" -ForegroundColor Green",
       "description": "Instala o GitHub CLI (gh) via WinGet."
@@ -5439,7 +5445,7 @@
     {
       "id": "instalar_ferramenta_dotnet_global",
       "title": "Instalar Ferramenta .NET (Global)",
-      "category": ".NET",
+      "category": "Linguagens",
       "destructive": true,
       "pattern": "dotnet tool install --global {{PACOTE}}; Write-Host \"✅ Ferramenta .NET {{PACOTE}} instalada!\" -ForegroundColor Green",
       "params": {
@@ -5450,7 +5456,7 @@
     {
       "id": "desinstalar_ferramenta_dotnet_global",
       "title": "Desinstalar Ferramenta .NET (Global)",
-      "category": ".NET",
+      "category": "Linguagens",
       "destructive": true,
       "pattern": "dotnet tool uninstall --global {{PACOTE}}; Write-Host \"✅ Ferramenta .NET {{PACOTE}} desinstalada!\" -ForegroundColor Green",
       "params": {
@@ -5649,7 +5655,7 @@
     {
       "id": "hostinger_detalhes_vps",
       "title": "Hostinger - Detalhes do VPS por ID",
-      "category": "Hostinger",
+      "category": "VPS",
       "destructive": false,
       "pattern": "hostinger vps virtual-machines get '{{ID_VPS}}' --no-input",
       "params": {
@@ -5660,7 +5666,7 @@
     {
       "id": "hostinger_dns_records",
       "title": "Hostinger - Listar Registros DNS",
-      "category": "Hostinger",
+      "category": "VPS",
       "destructive": false,
       "pattern": "hostinger dns records list '{{DOMINIO}}' --no-input",
       "params": {
@@ -5671,7 +5677,7 @@
     {
       "id": "hostinger_reiniciar_vps",
       "title": "Hostinger - Reiniciar VPS",
-      "category": "Hostinger",
+      "category": "VPS",
       "destructive": true,
       "pattern": "hostinger vps virtual-machines restart '{{ID_VPS}}' --no-input",
       "params": {
@@ -5682,7 +5688,7 @@
     {
       "id": "hostinger_parar_vps",
       "title": "Hostinger - Parar VPS",
-      "category": "Hostinger",
+      "category": "VPS",
       "destructive": true,
       "pattern": "hostinger vps virtual-machines stop '{{ID_VPS}}' --no-input",
       "params": {
@@ -5693,7 +5699,7 @@
     {
       "id": "adm_local_promover_admin",
       "title": "Promover Usuário a Administrador",
-      "category": "Administração Local",
+      "category": "Administração",
       "destructive": true,
       "pattern": "$g=(Get-LocalGroup -SID 'S-1-5-32-544').Name; Add-LocalGroupMember -Group $g -Member '{{USUARIO}}' -ErrorAction Stop; Write-Host ('{{USUARIO}} agora é administrador (grupo ' + $g + ').') -ForegroundColor Green",
       "params": {
@@ -5705,7 +5711,7 @@
     {
       "id": "adm_local_remover_admin",
       "title": "Remover do Grupo Administradores",
-      "category": "Administração Local",
+      "category": "Administração",
       "destructive": true,
       "pattern": "$g=(Get-LocalGroup -SID 'S-1-5-32-544').Name; Remove-LocalGroupMember -Group $g -Member '{{USUARIO}}' -ErrorAction Stop; Write-Host ('{{USUARIO}} não é mais administrador.') -ForegroundColor Green",
       "params": {
@@ -5716,7 +5722,7 @@
     {
       "id": "adm_local_desabilitar_usuario",
       "title": "Desabilitar Conta Local",
-      "category": "Administração Local",
+      "category": "Administração",
       "destructive": true,
       "pattern": "Disable-LocalUser -Name '{{USUARIO}}' -ErrorAction Stop; Write-Host ('Conta {{USUARIO}} desabilitada.') -ForegroundColor Green",
       "params": {
@@ -5727,7 +5733,7 @@
     {
       "id": "adm_local_habilitar_usuario",
       "title": "Habilitar Conta Local",
-      "category": "Administração Local",
+      "category": "Administração",
       "destructive": true,
       "pattern": "Enable-LocalUser -Name '{{USUARIO}}' -ErrorAction Stop; Write-Host ('Conta {{USUARIO}} habilitada.') -ForegroundColor Green",
       "params": {
@@ -5738,7 +5744,7 @@
     {
       "id": "adm_local_reiniciar_servico",
       "title": "Reiniciar Serviço por Nome",
-      "category": "Administração Local",
+      "category": "Administração",
       "destructive": true,
       "pattern": "Restart-Service -Name '{{SERVICO}}' -ErrorAction Stop; Get-Service -Name '{{SERVICO}}' | Format-Table Name,Status -AutoSize",
       "params": {
@@ -5750,7 +5756,7 @@
     {
       "id": "adm_local_liberar_porta",
       "title": "Liberar Porta TCP no Firewall",
-      "category": "Administração Local",
+      "category": "Administração",
       "destructive": true,
       "pattern": "$prt={{PORTA}}; if($prt -lt 1 -or $prt -gt 65535){Write-Host 'Porta inválida (1-65535).' -ForegroundColor Yellow; exit 1}; New-NetFirewallRule -DisplayName '{{NOME}}' -Direction Inbound -Protocol TCP -LocalPort $prt -Action Allow | Select-Object DisplayName,Enabled | Format-Table -AutoSize",
       "params": {
@@ -5763,7 +5769,7 @@
     {
       "id": "adm_local_bloquear_site_hosts",
       "title": "Bloquear Site no Arquivo Hosts",
-      "category": "Administração Local",
+      "category": "Administração",
       "destructive": true,
       "pattern": "Add-Content -LiteralPath 'C:\\Windows\\System32\\drivers\\etc\\hosts' -Value ('0.0.0.0 ' + '{{DOMINIO}}'); ipconfig /flushdns | Out-Null; Write-Host ('{{DOMINIO}} bloqueado no hosts.') -ForegroundColor Green",
       "params": {
@@ -5774,7 +5780,7 @@
     {
       "id": "adm_local_otimizar_disco",
       "title": "Otimizar/Desfragmentar Unidade",
-      "category": "Administração Local",
+      "category": "Administração",
       "destructive": true,
       "pattern": "if(-not (Get-PSDrive -Name '{{LETRA}}' -ErrorAction SilentlyContinue)){Write-Host 'Unidade inexistente.' -ForegroundColor Yellow; exit 1}; Optimize-Volume -DriveLetter '{{LETRA}}' -Defrag",
       "params": {
@@ -5791,7 +5797,8 @@
       "params": {
         "perfil_origem": "^[a-zA-Z0-9][a-zA-Z0-9_. -]{0,31}$"
       },
-      "description": "Simula a integração sem copiar nada: mostra quantos MB tem cada pasta padrão (Desktop, Documentos, Downloads, Imagens, Música, Vídeos) do perfil escolhido e o total."
+      "description": "Simula a integração sem copiar nada: mostra quantos MB tem cada pasta padrão (Desktop, Documentos, Downloads, Imagens, Música, Vídeos) do perfil escolhido e o total.",
+      "category": "Integrações"
     },
     {
       "id": "perf_verificar_junctions",
@@ -5801,7 +5808,8 @@
       "params": {
         "perfil_origem": "^[a-zA-Z0-9][a-zA-Z0-9_. -]{0,31}$"
       },
-      "description": "Lista os atalhos de sistema/junctions (ex.: pastas do OneDrive) dentro do perfil. Esses atalhos não são copiados pela integração, para não duplicar conteúdo sincronizado."
+      "description": "Lista os atalhos de sistema/junctions (ex.: pastas do OneDrive) dentro do perfil. Esses atalhos não são copiados pela integração, para não duplicar conteúdo sincronizado.",
+      "category": "Integrações"
     },
     {
       "id": "perf_copiar_padrao",
@@ -5813,7 +5821,8 @@
         "perfil_destino": "^[a-zA-Z0-9][a-zA-Z0-9_. -]{0,31}$",
         "subpasta": "^(Desktop|Documents|Downloads|Pictures|Music|Videos|Favorites|Contacts|Links|Saved Games)$"
       },
-      "description": "Copia uma pasta padrão (Desktop, Documents, Downloads, Pictures, Music, Videos...) de um perfil para outro, mesclando no destino. Seguro: não apaga a origem. Exige confirmação."
+      "description": "Copia uma pasta padrão (Desktop, Documents, Downloads, Pictures, Music, Videos...) de um perfil para outro, mesclando no destino. Seguro: não apaga a origem. Exige confirmação.",
+      "category": "Integrações"
     },
     {
       "id": "perf_mover_padrao",
@@ -5825,7 +5834,8 @@
         "perfil_destino": "^[a-zA-Z0-9][a-zA-Z0-9_. -]{0,31}$",
         "subpasta": "^(Desktop|Documents|Downloads|Pictures|Music|Videos|Favorites|Contacts|Links|Saved Games)$"
       },
-      "description": "Move (recorta) uma pasta padrão de um perfil para outro: copia e apaga a origem. Exige confirmação."
+      "description": "Move (recorta) uma pasta padrão de um perfil para outro: copia e apaga a origem. Exige confirmação.",
+      "category": "Integrações"
     },
     {
       "id": "perf_integrar_tudo",
@@ -5836,7 +5846,8 @@
         "perfil_origem": "^[a-zA-Z0-9][a-zA-Z0-9_. -]{0,31}$",
         "perfil_destino": "^[a-zA-Z0-9][a-zA-Z0-9_. -]{0,31}$"
       },
-      "description": "Copia as 6 pastas padrão do perfil de origem para o perfil central (Administrador) de uma vez, mesclando. Origem é mantida. Exige confirmação."
+      "description": "Copia as 6 pastas padrão do perfil de origem para o perfil central (Administrador) de uma vez, mesclando. Origem é mantida. Exige confirmação.",
+      "category": "Integrações"
     },
     {
       "id": "perf_copiar_pasta_qualquer",
@@ -5847,7 +5858,8 @@
         "caminho_origem": "^[a-zA-Z]:(\\\\[a-zA-Z0-9 _-]{1,64}(\\.[a-zA-Z0-9_-]{1,10})?){1,12}$",
         "caminho_destino": "^[a-zA-Z]:(\\\\[a-zA-Z0-9 _-]{1,64}(\\.[a-zA-Z0-9_-]{1,10})?){1,12}$"
       },
-      "description": "Copia qualquer pasta do disco (ex.: C:\\Users\\Jean\\Projetos) para um destino, mesclando. Exige confirmação."
+      "description": "Copia qualquer pasta do disco (ex.: C:\\Users\\Jean\\Projetos) para um destino, mesclando. Exige confirmação.",
+      "category": "Integrações"
     },
     {
       "id": "perf_mover_pasta_qualquer",
@@ -5858,7 +5870,8 @@
         "caminho_origem": "^[a-zA-Z]:(\\\\[a-zA-Z0-9 _-]{1,64}(\\.[a-zA-Z0-9_-]{1,10})?){1,12}$",
         "caminho_destino": "^[a-zA-Z]:(\\\\[a-zA-Z0-9 _-]{1,64}(\\.[a-zA-Z0-9_-]{1,10})?){1,12}$"
       },
-      "description": "Move (recorta) qualquer pasta do disco para um destino, apagando a origem após o sucesso. Exige confirmação."
+      "description": "Move (recorta) qualquer pasta do disco para um destino, apagando a origem após o sucesso. Exige confirmação.",
+      "category": "Integrações"
     },
     {
       "id": "perf_copiar_para_publica",
@@ -5869,7 +5882,8 @@
         "perfil_origem": "^[a-zA-Z0-9][a-zA-Z0-9_. -]{0,31}$",
         "subpasta": "^(Desktop|Documents|Downloads|Pictures|Music|Videos)$"
       },
-      "description": "Copia uma pasta padrão de um perfil para C:\\Users\\Public, tornando o conteúdo acessível a qualquer conta do PC. Exige confirmação."
+      "description": "Copia uma pasta padrão de um perfil para C:\\Users\\Public, tornando o conteúdo acessível a qualquer conta do PC. Exige confirmação.",
+      "category": "Integrações"
     },
     {
       "id": "perf_tomar_posse",
@@ -5881,7 +5895,8 @@
         "conta": "^[a-zA-Z0-9_. -]{1,24}$"
       },
       "description": "Dá ao grupo Administradores e à conta escolhida acesso total (leitura/escrita) a uma pasta pertencente a outro usuário — necessária para ler arquivos de perfis antigos. Exige confirmação.",
-      "requerAdmin": true
+      "requerAdmin": true,
+      "category": "Integrações"
     },
     {
       "id": "perf_excluir_perfil_disco",
@@ -5891,7 +5906,8 @@
       "params": {
         "perfil": "^[a-zA-Z0-9][a-zA-Z0-9_. -]{0,31}$"
       },
-      "description": "Apaga do disco e do registro o perfil de uma conta que já foi integrada (remove C:\\Users\\{{PERFIL}} inteiro). Último passo da consolidação. Exige confirmação."
+      "description": "Apaga do disco e do registro o perfil de uma conta que já foi integrada (remove C:\\Users\\{{PERFIL}} inteiro). Último passo da consolidação. Exige confirmação.",
+      "category": "Integrações"
     },
     {
       "id": "perf_excluir_conta_local",
@@ -5902,7 +5918,8 @@
         "conta": "^[a-zA-Z0-9_. -]{1,24}$"
       },
       "description": "Remove a conta local do Windows (o perfil no disco fica preservado para transferência). Use só após integrar os dados. Exige confirmação.",
-      "requerAdmin": true
+      "requerAdmin": true,
+      "category": "Integrações"
     },
     {
       "id": "busca_google",
@@ -5912,7 +5929,8 @@
       "params": {
         "termo": "^[A-Za-z0-9À-ÖØ-öø-ÿ .,:!?@#%+=/_-]{1,200}$"
       },
-      "description": "Abre o navegador com a pesquisa Google do termo — como digitar na barra de endereços. Pesquise qualquer coisa e veja resultados relevantes na hora."
+      "description": "Abre o navegador com a pesquisa Google do termo — como digitar na barra de endereços. Pesquise qualquer coisa e veja resultados relevantes na hora.",
+      "category": "Navegador"
     },
     {
       "id": "busca_youtube",
@@ -5922,7 +5940,8 @@
       "params": {
         "termo": "^[A-Za-z0-9À-ÖØ-öø-ÿ .,:!?@#%+=/_-]{1,200}$"
       },
-      "description": "Busca vídeos no YouTube com o termo informado."
+      "description": "Busca vídeos no YouTube com o termo informado.",
+      "category": "Navegador"
     },
     {
       "id": "busca_duckduckgo",
@@ -5932,7 +5951,8 @@
       "params": {
         "termo": "^[A-Za-z0-9À-ÖØ-öø-ÿ .,:!?@#%+=/_-]{1,200}$"
       },
-      "description": "Pesquisa no DuckDuckGo, sem rastreamento de histórico de buscas."
+      "description": "Pesquisa no DuckDuckGo, sem rastreamento de histórico de buscas.",
+      "category": "Navegador"
     },
     {
       "id": "busca_wikipedia",
@@ -5942,7 +5962,8 @@
       "params": {
         "termo": "^[A-Za-z0-9À-ÖØ-öø-ÿ .,:!?@#%+=/_-]{1,200}$"
       },
-      "description": "Busca enciclopédica na Wikipédia em português."
+      "description": "Busca enciclopédica na Wikipédia em português.",
+      "category": "Navegador"
     },
     {
       "id": "busca_github",
@@ -5952,7 +5973,8 @@
       "params": {
         "termo": "^[A-Za-z0-9À-ÖØ-öø-ÿ .,:!?@#%+=/_-]{1,200}$"
       },
-      "description": "Procura por código-fonte, repositórios e trechos no GitHub."
+      "description": "Procura por código-fonte, repositórios e trechos no GitHub.",
+      "category": "Navegador"
     },
     {
       "id": "busca_maps",
@@ -5962,7 +5984,8 @@
       "params": {
         "termo": "^[A-Za-z0-9À-ÖØ-öø-ÿ .,:!?@#%+=/_-]{1,200}$"
       },
-      "description": "Busca endereços, lugares e empresas no Google Maps."
+      "description": "Busca endereços, lugares e empresas no Google Maps.",
+      "category": "Navegador"
     },
     {
       "id": "busca_tradutor",
@@ -5972,7 +5995,8 @@
       "params": {
         "termo": "^[A-Za-z0-9À-ÖØ-öø-ÿ .,:!?@#%+=/_-]{1,200}$"
       },
-      "description": "Traduz o termo do inglês para o português no Google Tradutor."
+      "description": "Traduz o termo do inglês para o português no Google Tradutor.",
+      "category": "Navegador"
     },
     {
       "id": "busca_abrir_url",
@@ -5982,7 +6006,8 @@
       "params": {
         "url": "^https?://[A-Za-z0-9À-ÖØ-öø-ÿ._~:/?#\\[\\]@!&()*+,;=%-]{1,500}$"
       },
-      "description": "Abre um site pelo endereço (ex.: https://exemplo.com) — a função clássica da barra de endereços, além das pesquisas."
+      "description": "Abre um site pelo endereço (ex.: https://exemplo.com) — a função clássica da barra de endereços, além das pesquisas.",
+      "category": "Navegador"
     },
     {
       "id": "vt_file_lookup",
