@@ -8,6 +8,7 @@ Atualizado: 2026-10-29 · Fonte: Microsoft Learn Edge DevTools + auditoria Mestr
 | 2 | `depurar-console` | Console JS | Erros JS, avaliar script, logs |
 | 3 | `inspecionar-rede` | Rede | Requests, status, headers, XHR/fetch |
 | 3b | `analise-wifi-lan` | Rede (LAN/Wi-Fi) | Script PS1 + dashboard HTML/Vite da análise Wi-Fi/LAN |
+| 3c | `melhorar-wifi-local` | Rede (Wi-Fi) | Otimização de canal/largura, análise de driver, relatórios before/after |
 | 4 | `analisar-desempenho` | Desempenho | Lighthouse, trace, Core Web Vitals, cobertura |
 | 5 | `testar-acessibilidade` | Acessibilidade | Contraste, alt, teclado, árvore a11y |
 | 6 | `emular-dispositivos` | Emulação | Mobile, viewport, sensores |

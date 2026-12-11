@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "estante-ebooks": {
+      "command": "node",
+      "args": ["${ESTANTE_EBOOKS_SERVER_PATH:-C:\\\\Users\\\\jeanc\\\\Projetos\\\\estante-de-ebooks\\\\mcp\\\\server.js}"]
+    }
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "desktop-commander": {
+      "command": "node",
+      "args": ["C:\\\\Users\\\\jeanc\\\\DesktopCommanderMCP\\\\dist\\\\index.js"]
+    }
+  }
+}
