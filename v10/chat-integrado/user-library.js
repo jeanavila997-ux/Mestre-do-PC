@@ -143,6 +143,9 @@ export function createUserLibrary({
   embedTexts = ollamaEmbed,
   completeChat = ollamaChat,
   ollamaUrl = process.env.OLLAMA_URL || "http://127.0.0.1:11434",
+  // Ponte opcional com o store de gestão (v10/memory-manager.js). Fica fora dos
+  // testes: só `getUserLibrary()` fornece o adaptador real.
+  store = null,
 } = {}) {
   if (!dir) throw new LibraryError("Diretório da biblioteca não informado.", 500);
   mkdirSync(dir, { recursive: true });
@@ -289,6 +292,66 @@ export function createUserLibrary({
       topK: Number.isFinite(topK) ? Math.min(LIMITS.topKMax, Math.max(1, topK)) : LIMITS.topKDefault,
       defaultPersonaId: setting("default_persona_id", ""),
     };
+  }
+
+  /* ---------- ponte com o store de memórias de gestão ---------- */
+
+  const STORE_TYPE_PT = {
+    fact: "fato",
+    preference: "preferência",
+    decision: "decisão",
+    context: "fato",
+    note: "lição",
+    task: "fato",
+    config: "fato",
+    command: "fato",
+    diagnostic: "fato",
+    conversation: "fato",
+  };
+  const STORE_TYPE_EN = { fato: "fact", "preferência": "preference", "decisão": "decision", "lição": "note" };
+  const STORE_IMPORTANCE = { fato: 0.6, "preferência": 0.9, "decisão": 0.8, "lição": 0.7 };
+
+  function normalizeForDedupe(text) {
+    return String(text || "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  /** Memórias do store de gestão, no formato dos blocos de contexto do chat. */
+  async function storeRecall(query, limit) {
+    if (!store?.search || !query) return [];
+    try {
+      const found = await store.search({ query, limit: Math.max(1, Number(limit) || LIMITS.topKDefault) });
+      return (Array.isArray(found) ? found : [])
+        .map((item) => ({
+          type: STORE_TYPE_PT[item?.type] || "fato",
+          text: sanitizeUntrusted(item?.content || item?.title || "", 240),
+        }))
+        .filter((item) => item.text);
+    } catch {
+      return [];
+    }
+  }
+
+  /** Espelha uma memória aprendida no store de gestão (dedupe lá é por índice UNIQUE). */
+  async function storeRemember(memory, { conversationId = "" } = {}) {
+    if (!store?.remember || !memory?.text) return null;
+    try {
+      return await store.remember({
+        type: STORE_TYPE_EN[memory.type] || "fact",
+        title: String(memory.text).slice(0, 80),
+        content: memory.text,
+        scope: "user",
+        importance: STORE_IMPORTANCE[memory.type] ?? 0.6,
+        source: "chat-integrado",
+        metadata: { chatMemoryId: memory.id, conversationId },
+      });
+    } catch {
+      return null;
+    }
   }
 
   async function embed(texts, model) {
@@ -502,7 +565,10 @@ export function createUserLibrary({
       stamp,
       stamp,
     );
-    return { memory: publicMemory(mapMemory(db.prepare("SELECT * FROM memories WHERE id = ?").get(id))), duplicate: false, redaction: protectedText.redaction };
+    const saved = { memory: publicMemory(mapMemory(db.prepare("SELECT * FROM memories WHERE id = ?").get(id))), duplicate: false, redaction: protectedText.redaction };
+    // Visível também em /memories e nas tools MCP de memória.
+    await storeRemember(saved.memory, { conversationId });
+    return saved;
   }
 
   async function updateMemory(id, patch) {
@@ -938,7 +1004,11 @@ export function createUserLibrary({
         if (query) {
           const recalled = await recall(query, topK);
           memories = recalled.memories;
-          memoryBlock = recalled.context;
+          // O que foi salvo fora do chat (tela /memories, MCP, Grok Bot) entra no
+          // mesmo bloco; duplicatas já espelhadas no store são filtradas.
+          const seen = new Set(memories.map((item) => normalizeForDedupe(item.text)));
+          const shared = (await storeRecall(query, topK)).filter((item) => !seen.has(normalizeForDedupe(item.text)));
+          memoryBlock = [recalled.context, buildMemoryContext(shared)].filter(Boolean).join("\n\n");
           // Memória episódica: trechos de conversas passadas relevantes ao pedido.
           try {
             const episodes = await recallEpisodes(query, { conversationId: convo });
@@ -1316,6 +1386,20 @@ export function chatUserDir() {
 }
 
 export function getUserLibrary() {
-  if (!singleton) singleton = createUserLibrary({ dir: chatUserDir() });
+  if (!singleton) {
+    singleton = createUserLibrary({
+      dir: chatUserDir(),
+      // Import preguiçoso: só o uso real carrega o store de gestão (os testes
+      // montam a biblioteca com `createUserLibrary` e não tocam nele).
+      store: {
+        async search(options) {
+          return (await import("../memory-manager.js")).search(options);
+        },
+        async remember(input) {
+          return (await import("../memory-manager.js")).remember(input);
+        },
+      },
+    });
+  }
   return singleton;
 }
