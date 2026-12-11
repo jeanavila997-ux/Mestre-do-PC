@@ -227,6 +227,25 @@ body {
 .chat-item .del-btn { opacity: 0; color: var(--danger); cursor: pointer; font-size: 14px; flex-shrink: 0; }
 .chat-item:hover .del-btn { opacity: 0.7 }
 .chat-item .del-btn:hover { opacity: 1 }
+.chat-item .fav-btn { opacity: 0; color: var(--muted, inherit); cursor: pointer; font-size: 14px; flex-shrink: 0; }
+.chat-item:hover .fav-btn { opacity: 0.7 }
+.chat-item .fav-btn:hover { opacity: 1 }
+.chat-item .fav-btn.is-fav { opacity: 1; color: var(--warning, #d29922) }
+
+/* Ações da mensagem (🧠 memorizar etc.) — aparecem ao passar o mouse */
+.message-actions { display: flex; gap: 4px; margin-bottom: 4px; opacity: 0; transition: opacity 0.15s ease; }
+.msg-body:hover .message-actions, .message-actions:focus-within { opacity: 0.9; }
+.msg-action-btn {
+  background: transparent;
+  border: 1px solid var(--border, rgba(255,255,255,0.12));
+  border-radius: 6px;
+  color: var(--text, inherit);
+  cursor: pointer;
+  font-size: 12px;
+  padding: 1px 6px;
+  line-height: 1.4;
+}
+.msg-action-btn:hover { background: var(--hover-bg, rgba(255,255,255,0.08)); }
 
 .user-profile {
   display: flex;
