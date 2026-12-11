@@ -368,6 +368,20 @@
       "body": "Planeje o uso do Desktop Commander para operar arquivos, buscas, processos e sessões locais. Prefira caminhos absolutos, leitura antes de escrita, `edit_block` para mudanças cirúrgicas e paginação para saídas grandes. Para executar uma ferramenta, abra o painel Ferramentas e escolha um item com prefixo `desktop__`. Explique e peça confirmação antes de escrever, mover, editar, iniciar comandos, encerrar processos ou alterar configuração."
     },
     {
+      "id": "context7-docs",
+      "title": "Context7 — Documentação de Bibliotecas",
+      "category": "Desenvolvimento",
+      "description": "Busca documentação atualizada de bibliotecas e frameworks via Context7 MCP.",
+      "tags": [
+        "Context7",
+        "MCP",
+        "documentação",
+        "bibliotecas",
+        "API"
+      ],
+      "body": "Quando a pergunta envolver API, configuração, versão ou exemplo de código de uma biblioteca/framework (React, Next.js, Prisma, Supabase, Tailwind etc.), não responda de memória: use Context7. Passo 1: `context7__resolve-library-id` com `libraryName` (nome oficial, ex.: 'Next.js') e `query` (o que o usuário quer fazer). Passo 2: escolha o melhor ID retornado e chame `context7__query-docs` com `libraryId`, `query` (um conceito por chamada) e `version` quando a versão importar. As ferramentas estão no painel Ferramentas com prefixo `context7__` e são somente leitura."
+    },
+    {
       "id": "diagnosing-bugs",
       "title": "Diagnosticar Bugs",
       "category": "Qualidade",

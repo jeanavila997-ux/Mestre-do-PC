@@ -149,6 +149,7 @@ const state = {
   skillSuggestions: [],
   toolMetadata: {},
   desktopCommander: null,
+  context7: null,
 };
 
 // ── API helpers ─────────────────────────────────────────────────────
@@ -1433,11 +1434,12 @@ async function executeTool(toolName, args) {
 function renderToolsGrid() {
   const grid = $("toolsPanel").querySelector(".tools-grid");
   grid.innerHTML = "";
+  const providerIcons = { "desktop-commander": "DC", context7: "C7" };
   const todas = [...state.tools, ...state.toolsDesativadas];
   for (const toolName of todas) {
     const metadata = state.toolMetadata[toolName];
     const info = TOOL_DESCRIPTIONS[toolName] || {
-      icon: metadata?.provider === "desktop-commander" ? "DC" : "?",
+      icon: providerIcons[metadata?.provider] || "?",
       desc: metadata?.description || toolName,
       title: metadata?.title || toolName,
     };
@@ -1492,10 +1494,10 @@ function defaultValueForToolProperty(name, schema = {}) {
   return "";
 }
 
-async function handleDesktopCommanderToolClick(toolName) {
+async function handleMcpToolClick(toolName, providerLabel = "MCP") {
   const metadata = state.toolMetadata[toolName];
   if (!metadata) {
-    await openModal({ title: "Ferramenta indisponível", body: "Metadados da ferramenta Desktop Commander não estão disponíveis.", cancelText: "", okText: "Entendi" });
+    await openModal({ title: "Ferramenta indisponível", body: `Metadados da ferramenta ${providerLabel} não estão disponíveis.`, cancelText: "", okText: "Entendi" });
     return;
   }
 
@@ -1538,7 +1540,7 @@ async function handleDesktopCommanderToolClick(toolName) {
   $("heroHeading").style.display = "none";
   $("quickCategories").style.display = "none";
   $("messagesContainer").style.display = "flex";
-  addMessage(`Desktop Commander: ${metadata.title || metadata.name}`, "user");
+  addMessage(`${providerLabel}: ${metadata.title || metadata.name}`, "user");
   showTyping();
 
   try {
@@ -1554,7 +1556,11 @@ async function handleDesktopCommanderToolClick(toolName) {
 async function handleToolClick(toolName) {
   const metadata = state.toolMetadata[toolName];
   if (metadata?.provider === "desktop-commander") {
-    await handleDesktopCommanderToolClick(toolName);
+    await handleMcpToolClick(toolName, "Desktop Commander");
+    return;
+  }
+  if (metadata?.provider === "context7") {
+    await handleMcpToolClick(toolName, "Context7");
     return;
   }
 
@@ -2249,6 +2255,7 @@ async function loadTools() {
     state.toolsDesativadas = data.desativadas || [];
     state.toolMetadata = data.metadata || {};
     state.desktopCommander = data.desktopCommander || null;
+    state.context7 = data.context7 || null;
     $("btnConnectors").querySelector("span").textContent = `🔧 Ferramentas (${state.tools.length})`;
     const desktopBadge = $("desktopCommanderBadge");
     if (state.desktopCommander?.connected) {
@@ -2258,6 +2265,17 @@ async function loadTools() {
       desktopBadge.textContent = "Desktop Commander: indisponível";
       desktopBadge.className = "sync-badge pending";
       desktopBadge.title = state.desktopCommander?.error || "Falha ao iniciar o servidor MCP.";
+    }
+    const context7Badge = $("context7Badge");
+    if (context7Badge) {
+      if (state.context7?.connected) {
+        context7Badge.textContent = `Context7: conectado (${state.context7.tools})`;
+        context7Badge.className = "sync-badge synced";
+      } else {
+        context7Badge.textContent = "Context7: indisponível";
+        context7Badge.className = "sync-badge pending";
+        context7Badge.title = state.context7?.error || "Falha ao iniciar o servidor MCP.";
+      }
     }
   } catch { /* offline */ }
 }

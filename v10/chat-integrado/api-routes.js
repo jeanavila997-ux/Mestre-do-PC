@@ -48,6 +48,12 @@ import {
   isDesktopCommanderTool,
   listDesktopCommanderTools,
 } from "./desktop-commander-client.js";
+import {
+  callContext7Tool,
+  getContext7Status,
+  isContext7Tool,
+  listContext7Tools,
+} from "./context7-client.js";
 
 let syncStarted = false;
 let skillsCache = null;
@@ -144,15 +150,33 @@ async function getToolCatalog() {
     desktopError = err.message || String(err);
   }
 
+  let context7Tools = [];
+  let context7Error = "";
+  try {
+    context7Tools = await listContext7Tools();
+  } catch (err) {
+    context7Error = err.message || String(err);
+  }
+
   const desktopStatus = await getDesktopCommanderStatus();
-  const metadata = { ...GROKBOT_TOOLS_METADATA, ...Object.fromEntries(desktopTools.map((tool) => [tool.id, tool])) };
+  const context7Status = await getContext7Status();
+  const metadata = {
+    ...GROKBOT_TOOLS_METADATA,
+    ...Object.fromEntries(desktopTools.map((tool) => [tool.id, tool])),
+    ...Object.fromEntries(context7Tools.map((tool) => [tool.id, tool])),
+  };
   return {
-    names: [...TOOL_NAMES, ...desktopTools.map((tool) => tool.id)],
+    names: [...TOOL_NAMES, ...desktopTools.map((tool) => tool.id), ...context7Tools.map((tool) => tool.id)],
     metadata,
     desktopCommander: {
       ...desktopStatus,
       tools: desktopTools.length,
       error: desktopError || desktopStatus.lastError || "",
+    },
+    context7: {
+      ...context7Status,
+      tools: context7Tools.length,
+      error: context7Error || context7Status.lastError || "",
     },
   };
 }
@@ -328,6 +352,7 @@ export async function handleApiRoute(req, res, url, ctx) {
       desativadas: catalog.names.filter((toolName) => disabled.has(toolName)),
       metadata: catalog.metadata,
       desktopCommander: catalog.desktopCommander,
+      context7: catalog.context7,
     }, allowedOrigin);
     return true;
   }
@@ -336,6 +361,13 @@ export async function handleApiRoute(req, res, url, ctx) {
     if (!auth) return fail(res, 403, { error: "Não autorizado" }, allowedOrigin), true;
     const catalog = await getToolCatalog();
     ok(res, catalog.desktopCommander, allowedOrigin);
+    return true;
+  }
+
+  if (path === "/api/context7/status" && method === "GET") {
+    if (!auth) return fail(res, 403, { error: "Não autorizado" }, allowedOrigin), true;
+    const catalog = await getToolCatalog();
+    ok(res, catalog.context7, allowedOrigin);
     return true;
   }
 
@@ -380,7 +412,9 @@ export async function handleApiRoute(req, res, url, ctx) {
     try {
       const result = isDesktopCommanderTool(toolName)
         ? await callDesktopCommanderTool(toolName, body)
-        : await executarTool(toolName, body);
+        : isContext7Tool(toolName)
+          ? await callContext7Tool(toolName, body)
+          : await executarTool(toolName, body);
       ok(res, { success: true, result }, allowedOrigin);
     } catch (err) {
       auditLog(AuditLevel.ERROR, "tool_error", { tool: toolName, error: err.message });
