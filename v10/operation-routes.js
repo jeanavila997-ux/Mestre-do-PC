@@ -22,6 +22,7 @@ import { existsSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { OperationRegistry } from "./operation-registry.js";
+import { rankCategoryNames } from "./operation-usage.js";
 import { auditLog, AuditLevel } from "../mcp-server/audit-logger.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -195,7 +196,8 @@ export async function handleOperationRoutes(req, res, url, ctx) {
       if (status === "inativo") entries = entries.filter((e) => !e.enabled);
       if (type) entries = entries.filter((e) => e.type === type);
       const all = flattenEntries(catalog);
-      const categorias = [...new Set(all.map((e) => e.category).filter(Boolean))].sort();
+      const categorias = [...new Set(all.map((e) => e.category).filter(Boolean))]
+        .sort((a, b) => a.localeCompare(b, "pt-BR"));
       ok(res, {
         success: true,
         operations: entries,
@@ -205,6 +207,7 @@ export async function handleOperationRoutes(req, res, url, ctx) {
         inativos: all.filter((e) => !e.enabled).length,
         destrutivas: all.filter((e) => e.destructive).length,
         categorias,
+        categoriasPrioritizadas: rankCategoryNames([...categorias], all),
       }, allowedOrigin);
     } catch (e) {
       fail(res, 500, { error: "Falha ao listar operações: " + e.message }, allowedOrigin);

@@ -1304,8 +1304,8 @@
       const CATEGORIAS_POR_ABA = {
         rede: ["rede", "velocidade"],
         seguranca: ["seguranca", "blue team", "defender", "privacidade", "engenharia reversa (rea)"],
-        ia: ["agentes cli", "modelos", "ollama", "deepseek harness (dsh)", "integracoes", "plugins", "git", "node.js", "python", ".net",
-          "linguagens", "bibliotecas", "pacotes", "devops", "terminal", "powershell", "projeto"],
+        ia: ["agentes cli", "modelos", "ollama", "deepseek harness (dsh)", "integracoes", "plugins", "git", "node.js", "python",
+          "linguagens", "pacotes", "devops", "terminal"],
       };
       const CATEGORIAS_UI_IA = ["cat-web", "cat-computer-use", "cat-prompts", "cat-repos-estrela"];
       function normalizarRotulo(texto) {
@@ -1636,9 +1636,17 @@
             grouped.get(name).push(op);
             opsById.set(op.id, op);
           }
+          const nomes = d.categoriasPrioritizadas && d.categoriasPrioritizadas.length
+            ? d.categoriasPrioritizadas
+            : (d.categorias || []);
           const names = [];
-          for (const name of d.categorias || []) if (grouped.has(name)) names.push(name);
-          for (const name of grouped.keys()) if (!names.includes(name)) names.push(name);
+          const usados = new Set();
+          for (const name of nomes) {
+            if (grouped.has(name) && !usados.has(name)) { usados.add(name); names.push(name); }
+          }
+          const extras = [...grouped.keys()].filter((n) => !usados.has(n))
+            .sort((a, b) => a.localeCompare(b, "pt-BR"));
+          for (const name of extras) names.push(name);
           const used = new Set();
           homeCategories = names.map((name) => {
             let id = catDomId(name);

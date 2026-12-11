@@ -16,6 +16,7 @@ import { auditLog, AuditLevel } from "../mcp-server/audit-logger.js";
 import { handleApiRoute } from "./chat-integrado/api-routes.js";
 import { handleUserLibraryRoutes } from "./chat-integrado/user-library-routes.js";
 import { loadOperationRegistry, clearOperationRegistryCache } from "./operation-registry.js";
+import { loadUsageCounts, recordOperationRun } from "./operation-usage.js";
 import { envolverComando, resultadoDoCodigo, RESULTADO, LIMITE_LINHA_COMANDO } from "./ps-job.js";
 import { handleMemoryRoutes } from "./memory-routes.js";
 import { handleSkillRoutes } from "./skill-routes.js";
@@ -242,6 +243,7 @@ function detectarElevacao() {
 // token de sessão.
 
 let registry = await loadOperationRegistry(join(__dirname, "allowed-operations.json"));
+loadUsageCounts();
 let allowedOperations = registry.operations;
 let allowedTemplates = registry.templates;
 function applyRegistryRefs() {
@@ -741,6 +743,7 @@ async function runAllowedOperation(operationId, params = {}) {
   if (!op) throw new Error("Operação não encontrada: " + operationId);
   const resolved = resolveCommand({ id: operationId, params });
   if (resolved.error) throw new Error(resolved.error);
+  recordOperationRun(operationId);
   const id = runPowerShell(resolved.cmd, { id: operationId, destructive: !!op.destructive });
   return new Promise((resolve, reject) => {
     const timer = setInterval(() => {
@@ -1146,6 +1149,7 @@ const server = http.createServer(async (req, res) => {
           }
         }
       }
+      recordOperationRun(resolved.id);
       const id = runPowerShell(resolved.cmd, { id: resolved.id, destructive: resolved.destructive });
       return sendJson(res, 202, {
         success: true,
