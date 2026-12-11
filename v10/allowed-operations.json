@@ -4087,6 +4087,70 @@
       "requerAdmin": true,
       "command": "netsh wlan show wlanreport; Start-Process 'C:\\ProgramData\\Microsoft\\Windows\\WlanReport\\wlan-report-latest.html'",
       "description": "Gera o relatório HTML histórico de conexões/erros do Wi-Fi (precisa de janela de administrador) e abre o arquivo em C:\\ProgramData\\Microsoft\\Windows\\WlanReport\\wlan-report-latest.html. Não altera configuração."
+    },
+    {
+      "id": "verificar_cli_21st",
+      "title": "21st CLI: versão e login",
+      "category": "21st.dev",
+      "destructive": false,
+      "command": "if(Get-Command 21st -ErrorAction SilentlyContinue){ & 21st --version; & 21st whoami } else { Write-Host '⚠️ 21st CLI não instalado. Use Instalar 21st CLI.' -ForegroundColor Yellow }",
+      "description": "Mostra a versão do 21st CLI e a conta conectada. Não instala nada."
+    },
+    {
+      "id": "instalar_cli_21st",
+      "title": "Instalar 21st CLI",
+      "category": "21st.dev",
+      "destructive": true,
+      "command": "npm install -g @21st-dev/cli; if($LASTEXITCODE -eq 0){ Write-Host '✅ 21st CLI instalado!' -ForegroundColor Green } else { Write-Host '❌ Falha na instalação do 21st CLI.' -ForegroundColor Red }",
+      "description": "Instala o pacote @21st-dev/cli globalmente via npm."
+    },
+    {
+      "id": "entrar_cli_21st",
+      "title": "Entrar na conta 21st.dev",
+      "category": "21st.dev",
+      "destructive": false,
+      "command": "if(Get-Command 21st -ErrorAction SilentlyContinue){ Start-Process cmd -ArgumentList '/k','21st login'; Write-Host '✅ Janela de login aberta. Conclua no navegador.' -ForegroundColor Green } else { Write-Host '⚠️ 21st CLI não instalado. Use Instalar 21st CLI.' -ForegroundColor Yellow }",
+      "description": "Abre um terminal com '21st login'. O navegador pede a autorização e o token fica salvo no usuário que roda o launcher."
+    },
+    {
+      "id": "ver_config_mcp_21st",
+      "title": "21st MCP: ver configuração",
+      "category": "21st.dev",
+      "destructive": false,
+      "command": "if(Get-Command 21st -ErrorAction SilentlyContinue){ & 21st init --client claude } else { Write-Host '⚠️ 21st CLI não instalado. Use Instalar 21st CLI.' -ForegroundColor Yellow }",
+      "description": "Imprime a configuração do MCP do 21st (https://21st.dev/api/mcp) para o Claude Code. Não grava arquivos; a chave é a variável API_KEY_21ST."
+    },
+    {
+      "id": "instalar_skills_21st",
+      "title": "Instalar skill do 21st nos agentes",
+      "category": "21st.dev",
+      "destructive": true,
+      "command": "if(Get-Command 21st -ErrorAction SilentlyContinue){ Set-Location $env:USERPROFILE; & 21st install-skill } else { Write-Host '⚠️ 21st CLI não instalado. Use Instalar 21st CLI.' -ForegroundColor Yellow }",
+      "description": "Instala a skill do 21st no perfil do usuário para Claude Code, Cursor e Codex."
+    },
+    {
+      "id": "instalar_skill_publicacao_21st",
+      "title": "Instalar skill de publicação do 21st",
+      "category": "21st.dev",
+      "destructive": true,
+      "command": "if(Get-Command 21st -ErrorAction SilentlyContinue){ Set-Location $env:USERPROFILE; & 21st skills install 21st-registry --global } else { Write-Host '⚠️ 21st CLI não instalado. Use Instalar 21st CLI.' -ForegroundColor Yellow }",
+      "description": "Instala o pacote 21st-registry, usado pelos agentes para publicar componentes. Não publica nada."
+    },
+    {
+      "id": "listar_componentes_21st",
+      "title": "21st: meus componentes",
+      "category": "21st.dev",
+      "destructive": false,
+      "command": "if(Get-Command 21st -ErrorAction SilentlyContinue){ & 21st components } else { Write-Host '⚠️ 21st CLI não instalado. Use Instalar 21st CLI.' -ForegroundColor Yellow }",
+      "description": "Lista componentes e rascunhos da conta 21st. Exige login. Somente leitura."
+    },
+    {
+      "id": "ver_uso_21st",
+      "title": "21st: consumo e plano",
+      "category": "21st.dev",
+      "destructive": false,
+      "command": "if(Get-Command 21st -ErrorAction SilentlyContinue){ & 21st usage } else { Write-Host '⚠️ 21st CLI não instalado. Use Instalar 21st CLI.' -ForegroundColor Yellow }",
+      "description": "Mostra créditos e plano da conta 21st. Exige login. Somente leitura."
     }
   ],
   "templates": [
@@ -6133,6 +6197,17 @@
       },
       "description": "Mostra o perfil Wi-Fi salvo com a senha MASCARADA (o Mestre nunca exibe nem registra a senha real; para vê-la, rode o netsh manualmente). Pedidos de confirmação dupla porque expõe metadados da rede. Somente leitura.",
       "enabled": true
+    },
+    {
+      "id": "buscar_componente_21st",
+      "title": "21st: buscar componente de interface",
+      "category": "21st.dev",
+      "destructive": false,
+      "pattern": "if(Get-Command 21st -ErrorAction SilentlyContinue){ & 21st find \"{{CONSULTA}}\" } else { Write-Host '⚠️ 21st CLI não instalado. Use Instalar 21st CLI.' -ForegroundColor Yellow }",
+      "params": {
+        "consulta": "^[a-zA-Z0-9][a-zA-Z0-9_. -]{0,99}$"
+      },
+      "description": "Busca componentes React no 21st.dev. Informe 'consulta' em palavras simples, sem acentos (ex: pricing section)."
     }
   ]
 }
