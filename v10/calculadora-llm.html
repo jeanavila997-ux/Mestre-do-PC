@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#00d4ff" />
+    <link rel="icon" type="image/png" sizes="512x512" href="/favicon.png" />
+    <title>💸 Calculadora de custo LLM - Mestre do PC</title>
+    <style>
+      /* Tela offline: sem fontes, CDNs ou scripts externos. */
+      :root {
+        --bg: #05070a; --panel: #0d1117; --card: #161b22; --text: #e6edf3; --muted: #8b98a5;
+        --border: rgba(255, 255, 255, 0.1); --accent: #00d4ff; --accent2: #00ff88; --track: #21262d;
+      }
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      body { font-family: "Segoe UI", system-ui, sans-serif; background: var(--bg); color: var(--text); line-height: 1.45; padding: 24px 16px 40px; }
+      .wrap { max-width: 720px; margin: 0 auto; }
+      .mono { font-family: Consolas, "Cascadia Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+      .back { display: inline-block; color: var(--accent); text-decoration: none; font-size: .85rem; margin-bottom: 12px; }
+      .kicker { font-size: .72rem; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+      h1 { font-size: clamp(1.5rem, 4.5vw, 2rem); font-weight: 800; letter-spacing: -.02em; }
+      .lede { margin-top: 8px; color: var(--muted); }
+      .panel { margin-top: 20px; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+      .field { min-width: 0; }
+      .field > label { display: block; font-size: .8rem; font-weight: 600; margin-bottom: 6px; }
+      .pair { display: flex; gap: 8px; align-items: center; min-width: 0; }
+      input[type=number], select { background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font: inherit; min-width: 0; }
+      .pair input[type=number] { width: 100%; font-family: Consolas, ui-monospace, monospace; }
+      .pair input[type=range] { flex: 1 1 auto; min-width: 0; accent-color: var(--accent); }
+      .hint { margin-top: 6px; font-size: .74rem; color: var(--muted); }
+      #effort { width: 100%; font-weight: 600; }
+      .trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+      .trio label { font-size: .7rem; font-weight: 600; color: var(--muted); }
+      .trio input { display: block; width: 100%; margin-top: 4px; padding: 6px; }
+      :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+      .chips { margin-top: 18px; display: flex; flex-wrap: wrap; gap: 8px; }
+      .chip { border: 1px solid var(--border); background: var(--card); color: var(--text); border-radius: 999px; padding: 6px 12px; font: 600 .8rem "Segoe UI", system-ui, sans-serif; cursor: pointer; }
+      .chip[aria-pressed="true"] { background: var(--accent); color: #05070a; border-color: var(--accent); }
+      .toolbar { margin-top: 18px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+      .toolbar span { font-size: .82rem; color: var(--muted); }
+      .toolbar select { padding: 6px 8px; font-weight: 600; font-size: .82rem; }
+      .ledger { list-style: none; margin-top: 12px; display: grid; gap: 10px; }
+      .row { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px; min-width: 0; }
+      .row-head { display: flex; justify-content: space-between; gap: 12px; min-width: 0; }
+      .row-head > div { min-width: 0; }
+      .prov { font-size: .7rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+      .name { font-weight: 600; overflow-wrap: anywhere; }
+      .meta, .small, .breakdown { font-size: .75rem; color: var(--muted); }
+      .price { text-align: right; flex: 0 0 auto; }
+      .per { font-weight: 600; font-size: 1.05rem; color: var(--accent2); }
+      .track { margin-top: 10px; height: 6px; background: var(--track); border-radius: 3px; overflow: hidden; }
+      .fill { height: 100%; background: var(--accent); border-radius: 3px; min-width: 2px; }
+      .breakdown { margin-top: 8px; }
+      .tags { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; }
+      .tag { font-size: .68rem; font-weight: 600; padding: 3px 8px; border-radius: 999px; background: var(--card); border: 1px solid var(--border); }
+      .tag.best { background: var(--accent2); color: #05070a; border-color: var(--accent2); }
+      .empty { padding: 20px; text-align: center; color: var(--muted); border: 1px dashed var(--border); border-radius: 10px; }
+      .summary { margin-top: 20px; display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+      .stat { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px; min-width: 0; }
+      .stat h2 { font-size: .72rem; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+      .stat p { margin-top: 6px; font-weight: 600; overflow-wrap: anywhere; }
+      .stat .big { font-weight: 600; font-size: 1.1rem; color: var(--accent); margin-top: 4px; }
+      .notes { margin-top: 24px; font-size: .8rem; color: var(--muted); }
+      .notes h2 { font-size: .8rem; margin-bottom: 6px; color: var(--text); text-transform: uppercase; letter-spacing: .1em; }
+      .notes ul { padding-left: 18px; display: grid; gap: 4px; }
+      .notes a { color: var(--accent); }
+      @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+    </style>
+  </head>
+  <body>
+    <main class="wrap">
+      <a class="back" href="/">← Voltar ao Mestre do PC</a>
+      <header>
+        <p class="kicker">IA · custo por uso</p>
+        <h1>Calculadora de custo LLM</h1>
+        <p class="lede">Preços em US$ por milhão de tokens, conferidos em 11/10/2026. Ajuste as premissas e compare o custo de cada modelo. Funciona offline.</p>
+      </header>
+
+      <section class="panel" aria-label="Premissas de uso">
+        <div class="field">
+          <label for="tin">Tokens de entrada por consulta</label>
+          <div class="pair"><input type="range" id="tinR" min="100" max="200000" step="100" /><input type="number" id="tin" min="0" inputmode="numeric" /></div>
+          <p class="hint">Contexto enviado + pergunta</p>
+        </div>
+        <div class="field">
+          <label for="tout">Tokens de saída por consulta</label>
+          <div class="pair"><input type="range" id="toutR" min="50" max="20000" step="50" /><input type="number" id="tout" min="0" inputmode="numeric" /></div>
+          <p class="hint">Resposta gerada</p>
+        </div>
+        <div class="field">
+          <label for="q">Consultas por mês</label>
+          <div class="pair"><input type="range" id="qR" min="10" max="20000" step="10" /><input type="number" id="q" min="0" inputmode="numeric" /></div>
+        </div>
+        <div class="field">
+          <label for="cache">Entrada em cache (%)</label>
+          <div class="pair"><input type="range" id="cacheR" min="0" max="95" step="1" /><input type="number" id="cache" min="0" max="95" inputmode="numeric" /></div>
+          <p class="hint">Parte do prompt reaproveitada do cache</p>
+        </div>
+        <div class="field">
+          <label for="effort">Esforço de raciocínio</label>
+          <select id="effort">
+            <option value="0">Baixo</option>
+            <option value="1" selected>Médio</option>
+            <option value="2">Alto</option>
+          </select>
+          <p class="hint">O raciocínio é cobrado como saída</p>
+        </div>
+        <div class="field">
+          <label>Tokens de raciocínio por nível</label>
+          <div class="trio">
+            <label>Baixo<input type="number" id="tb" min="0" inputmode="numeric" /></label>
+            <label>Médio<input type="number" id="tm" min="0" inputmode="numeric" /></label>
+            <label>Alto<input type="number" id="ta" min="0" inputmode="numeric" /></label>
+          </div>
+          <p class="hint">Estimativa: ajuste ao seu uso real</p>
+        </div>
+      </section>
+
+      <nav class="chips" id="chips" aria-label="Filtrar por fornecedor"></nav>
+
+      <div class="toolbar">
+        <span id="count"></span>
+        <select id="sort" aria-label="Ordenar">
+          <option value="cost">Menor custo primeiro</option>
+          <option value="ctx">Maior contexto primeiro</option>
+          <option value="name">Nome A-Z</option>
+        </select>
+      </div>
+
+      <ol class="ledger" id="list"></ol>
+
+      <section class="summary" aria-label="Resumo">
+        <div class="stat"><h2>Mais barato na lista</h2><p id="sumMin">—</p><div class="big mono" id="sumMinV"></div></div>
+        <div class="stat"><h2>Mais caro na lista</h2><p id="sumMax">—</p><div class="big mono" id="sumMaxV"></div></div>
+        <div class="stat"><h2>Diferença entre os dois</h2><p>Quantas vezes o mais caro custa</p><div class="big mono" id="sumRatio"></div></div>
+      </section>
+
+      <footer class="notes">
+        <h2>Premissas e cuidados</h2>
+        <ul>
+          <li>Cálculo: (entrada × preço de entrada + saída × preço de saída + raciocínio × preço de saída) ÷ 1 milhão. Com cache, a parte em cache usa o preço de cache hit.</li>
+          <li>DeepSeek usa o preço fora de pico. No pico (01h–04h e 06h–10h UTC, dias úteis) o valor dobra.</li>
+          <li>Mistral Large 4 está com preço promocional.</li>
+          <li>Claude Haiku 5.5 cobra mais acima de 100 mil tokens por prompt. O exemplo usa o preço até 100 mil.</li>
+          <li>Gemini 3.8 Flash dobra de preço a partir de 1º/01/2027.</li>
+          <li>Contexto marcado como “não informado” não aparece nas páginas de preço consultadas.</li>
+          <li>Tokens de raciocínio são estimativas por nível de esforço, não valores das tabelas oficiais. Confira o uso real no painel de cada fornecedor.</li>
+          <li>Tokens são estimados: os Claude 4.7+ geram cerca de 30% mais tokens para o mesmo texto.</li>
+          <li>Os preços ficam embutidos nesta página e podem ficar desatualizados: confira nas fontes antes de decidir.</li>
+        </ul>
+        <p style="margin-top: 12px">Fontes (abrem no navegador, exigem internet):
+          <a href="https://platform.claude.com/docs/en/about-claude/pricing" target="_blank" rel="noopener">Anthropic</a> ·
+          <a href="https://developers.openai.com/api/docs/pricing" target="_blank" rel="noopener">OpenAI</a> ·
+          <a href="https://ai.google.dev/gemini-api/docs/pricing" target="_blank" rel="noopener">Google</a> ·
+          <a href="https://api-docs.deepseek.com/quick_start/pricing" target="_blank" rel="noopener">DeepSeek</a> ·
+          <a href="https://docs.mistral.ai/inference/pricing" target="_blank" rel="noopener">Mistral</a> ·
+          <a href="https://platform.kimi.ai/docs/pricing/chat" target="_blank" rel="noopener">Kimi</a>
+        </p>
+      </footer>
+    </main>
+
+    <script>
+      // Preços em US$ por 1 milhão de tokens: i = entrada, o = saída, k = entrada em cache hit.
+      const MODELS = [
+        { p: "Anthropic", n: "Claude Fable 5.1", ctx: "1M", cx: 1000000, i: 10, o: 50, k: 0.25, tag: "Topo de linha" },
+        { p: "Anthropic", n: "Claude Opus 5.5", ctx: "1M", cx: 1000000, i: 4, o: 20, k: 0.2 },
+        { p: "Anthropic", n: "Claude Sonnet 5.5", ctx: "1M", cx: 1000000, i: 2, o: 10, k: 0.1, tag: "Melhor custo-benefício" },
+        { p: "Anthropic", n: "Claude Haiku 5.5", ctx: "não confirmado", cx: 0, i: 0.1, o: 0.5, k: 0.01 },
+        { p: "OpenAI", n: "GPT-6 Astra", ctx: "não informado", cx: 0, i: 10, o: 50, k: 1.0, tag: "Topo de linha" },
+        { p: "OpenAI", n: "GPT-6.1 Sol", ctx: "não informado", cx: 0, i: 2, o: 10, k: 0.1 },
+        { p: "OpenAI", n: "GPT-6 Luna", ctx: "não informado", cx: 0, i: 0.1, o: 0.5, k: 0.01 },
+        { p: "Google", n: "Gemini 3.1 Pro", ctx: "contexto por faixa de 200k", cx: 0, i: 2, o: 12, k: 0.2 },
+        { p: "Google", n: "Gemini 3.8 Flash", ctx: "não informado", cx: 0, i: 0.75, o: 3.75, k: 0.075 },
+        { p: "Google", n: "Gemini 3.5 Flash-Lite", ctx: "não informado", cx: 0, i: 0.3, o: 2.5, k: 0.03 },
+        { p: "Google", n: "Gemini 3.1 Flash-Lite", ctx: "não informado", cx: 0, i: 0.25, o: 1.5, k: 0.025 },
+        { p: "DeepSeek", n: "DeepSeek V4-Pro", ctx: "1M", cx: 1000000, i: 0.66, o: 1.98, k: 0.022 },
+        { p: "DeepSeek", n: "DeepSeek Flash", ctx: "1M", cx: 1000000, i: 0.15, o: 0.6, k: 0.003 },
+        { p: "Mistral", n: "Mistral Large 4 (promo)", ctx: "não informado", cx: 0, i: 0.68, o: 2.09, k: 0.07 },
+        { p: "Mistral", n: "Mistral Medium 3.5", ctx: "não informado", cx: 0, i: 1.5, o: 7.5, k: 0.15 },
+        { p: "Mistral", n: "Mistral Small 4", ctx: "não informado", cx: 0, i: 0.15, o: 0.6, k: 0.015 },
+        { p: "Kimi", n: "Kimi K3", ctx: "1M", cx: 1048576, i: 3, o: 15, k: 0.3, tag: "Topo Kimi" },
+        { p: "Kimi", n: "Kimi K2.7 Code", ctx: "262k", cx: 262144, i: 0.95, o: 4, k: 0.19 },
+        { p: "Kimi", n: "Kimi K2.7 Code (highspeed)", ctx: "262k", cx: 262144, i: 1.9, o: 8, k: 0.38 },
+        { p: "Kimi", n: "Kimi K2.6", ctx: "262k", cx: 262144, i: 0.95, o: 4, k: 0.16 },
+      ];
+      const PROVIDERS = ["Todos", "Anthropic", "OpenAI", "Google", "DeepSeek", "Mistral", "Kimi"];
+
+      const $ = (id) => document.getElementById(id);
+      const num = (id) => { const v = parseFloat($(id).value); return isNaN(v) || v < 0 ? 0 : v; };
+      const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+      const state = { prov: "Todos" };
+
+      const fmtUSD = (v) => {
+        const d = v < 0.01 ? 4 : v < 1 ? 3 : 2;
+        return "US$ " + v.toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d });
+      };
+
+      // Tokens de raciocínio do nível escolhido (0 = baixo, 1 = médio, 2 = alto).
+      function thinkTokens() { return num(["tb", "tm", "ta"][Number($("effort").value)]); }
+
+      // Custo por componente: entrada, saída e raciocínio (cobrado como saída).
+      function parts(m) {
+        const tin = num("tin"), tout = num("tout"), h = Math.min(num("cache"), 95) / 100;
+        const inC = (tin * (1 - h) * m.i + tin * h * m.k) / 1e6;
+        const outC = (tout * m.o) / 1e6;
+        const thinkC = (thinkTokens() * m.o) / 1e6;
+        return { inC, outC, thinkC, total: inC + outC + thinkC };
+      }
+
+      // Slider e campo numérico ficam sincronizados.
+      [["tin", "tinR"], ["tout", "toutR"], ["q", "qR"], ["cache", "cacheR"]].forEach(([numId, rangeId]) => {
+        const n = $(numId), r = $(rangeId);
+        r.addEventListener("input", () => { n.value = r.value; render(); });
+        n.addEventListener("input", () => { r.value = n.value; render(); });
+      });
+      $("sort").addEventListener("change", render);
+      $("effort").addEventListener("change", render);
+      ["tb", "tm", "ta"].forEach((id) => $(id).addEventListener("input", render));
+
+      function buildChips() {
+        const box = $("chips");
+        box.replaceChildren();
+        PROVIDERS.forEach((name) => {
+          const b = el("button", "chip", name);
+          b.type = "button";
+          b.setAttribute("aria-pressed", String(name === state.prov));
+          b.addEventListener("click", () => { state.prov = name; buildChips(); render(); });
+          box.appendChild(b);
+        });
+      }
+
+      function render() {
+        const q = num("q");
+        const list = MODELS
+          .filter((m) => state.prov === "Todos" || m.p === state.prov)
+          .map((m) => { const b = parts(m); return { ...m, b, c: b.total, mo: b.total * q }; });
+
+        const mode = $("sort").value;
+        if (mode === "cost") list.sort((a, b) => a.c - b.c);
+        if (mode === "ctx") list.sort((a, b) => b.cx - a.cx);
+        if (mode === "name") list.sort((a, b) => a.n.localeCompare(b.n, "pt-BR"));
+
+        $("count").textContent = list.length + " modelos · " + state.prov;
+        const ledger = $("list");
+        ledger.replaceChildren();
+        if (!list.length) ledger.appendChild(el("li", "empty", "Nenhum modelo neste filtro."));
+
+        const max = Math.max(0, ...list.map((x) => x.c));
+        const minCost = list.length ? Math.min(...list.map((x) => x.c)) : 0;
+        const cheapest = list.length ? list.reduce((a, b) => (b.c < a.c ? b : a)) : null;
+
+        list.forEach((m) => {
+          const li = el("li", "row");
+          const head = el("div", "row-head");
+          const left = el("div");
+          left.append(el("span", "prov", m.p), el("div", "name", m.n), el("div", "meta", "Contexto: " + m.ctx));
+          const right = el("div", "price");
+          right.append(el("div", "per mono", fmtUSD(m.c)), el("div", "small mono", "por consulta · " + fmtUSD(m.mo) + " por mês"));
+          head.append(left, right);
+
+          const track = el("div", "track");
+          const fill = el("div", "fill");
+          fill.style.width = (max ? (m.c / max) * 100 : 0) + "%";
+          track.appendChild(fill);
+
+          const tags = el("div", "tags");
+          if (m.c === minCost) tags.appendChild(el("span", "tag best", "Mais barato"));
+          if (m.tag) tags.appendChild(el("span", "tag", m.tag));
+
+          const bd = el("div", "breakdown mono", "Entrada " + fmtUSD(m.b.inC) + " · Saída " + fmtUSD(m.b.outC) + " · Raciocínio " + fmtUSD(m.b.thinkC));
+          li.append(head, track, bd, tags);
+          ledger.appendChild(li);
+        });
+
+        if (cheapest) {
+          const priciest = list.reduce((a, b) => (b.c > a.c ? b : a));
+          $("sumMin").textContent = cheapest.n;
+          $("sumMinV").textContent = fmtUSD(cheapest.c) + " / consulta";
+          $("sumMax").textContent = priciest.n;
+          $("sumMaxV").textContent = fmtUSD(priciest.c) + " / consulta";
+          $("sumRatio").textContent = cheapest.c > 0 ? (priciest.c / cheapest.c).toLocaleString("pt-BR", { maximumFractionDigits: 0 }) + "x" : "—";
+        } else {
+          ["sumMin", "sumMinV", "sumMax", "sumMaxV", "sumRatio"].forEach((id) => ($(id).textContent = "—"));
+        }
+      }
+
+      // Valores iniciais
+      $("tin").value = 2000; $("tinR").value = 2000;
+      $("tout").value = 800; $("toutR").value = 800;
+      $("q").value = 1000; $("qR").value = 1000;
+      $("cache").value = 0; $("cacheR").value = 0;
+      $("tb").value = 0; $("tm").value = 1000; $("ta").value = 4000;
+      buildChips();
+      render();
+    </script>
+  </body>
+</html>
