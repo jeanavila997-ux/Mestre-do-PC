@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plano de melhorias — Mestre do PC V10/V11</title>
+<style>
+  :root { --bg:#0f1117; --card:#171b26; --txt:#e6e9f2; --mut:#9aa3b8; --acc:#7c9cff; --ok:#3ecf8e; --warn:#f5b546; --line:#252b3b; }
+  @media (prefers-color-scheme: light) { :root { --bg:#f5f6fa; --card:#fff; --txt:#1b1f2a; --mut:#5a6275; --acc:#3556d6; --ok:#17a870; --warn:#b97a00; --line:#e2e5ee; } }
+  * { box-sizing:border-box; }
+  body { margin:0; font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--txt); }
+  header { padding:48px 24px 24px; max-width:1040px; margin:auto; }
+  h1 { font-size:2rem; margin:0 0 8px; }
+  header p { color:var(--mut); margin:0; }
+  main { max-width:1040px; margin:auto; padding:0 24px 64px; }
+  section { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:24px; margin:18px 0; }
+  h2 { font-size:1.25rem; margin:0 0 12px; color:var(--acc); }
+  h3 { font-size:1rem; margin:16px 0 6px; }
+  ol, ul { padding-left:22px; margin:6px 0; }
+  li { margin:6px 0; }
+  table { width:100%; border-collapse:collapse; font-size:.93rem; }
+  th, td { text-align:left; padding:10px 12px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--mut); font-weight:600; }
+  .tag { display:inline-block; padding:2px 10px; border-radius:999px; font-size:.78rem; font-weight:600; }
+  .t1 { background:rgba(62,207,142,.15); color:var(--ok); }
+  .t2 { background:rgba(124,156,255,.15); color:var(--acc); }
+  .t3 { background:rgba(245,181,70,.15); color:var(--warn); }
+  .done { color:var(--ok); font-weight:600; }
+  .pend { color:var(--warn); font-weight:600; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:14px; }
+  .mini { background:var(--bg); border:1px solid var(--line); border-radius:10px; padding:14px; }
+  .mini b { display:block; margin-bottom:4px; }
+  code { font-family:ui-monospace,Consolas,monospace; font-size:.88em; background:var(--bg); padding:1px 6px; border-radius:6px; border:1px solid var(--line); }
+  .q { border-left:3px solid var(--acc); padding:4px 14px; margin:8px 0; color:var(--mut); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Plano de melhorias — Mestre do PC V10/V11</h1>
+  <p>Diagnóstico feito por leitura do código. Versão do launcher: 11.2.1.</p>
+</header>
+<main>
+
+<section>
+  <h2>1. Diagnóstico</h2>
+  <table>
+    <tr><th>Área</th><th>Situação encontrada</th></tr>
+    <tr><td>Tela principal</td><td>5 abas (Início, Comandos, Rede, Segurança, IA &amp; Dev), sidebar de categorias, 54 <code>onclick</code> inline. Cabeçalho com cerca de 12 botões na mesma linha.</td></tr>
+    <tr><td>Chat</td><td><code>v10/chat-integrado/</code> (2.773 linhas). Tem streaming, anexos, microfone, seletor de modelo, histórico e exportação. Não há editar mensagem nem regenerar.</td></tr>
+    <tr><td>Chat duplicado</td><td><code>v10/chat/chat-module.js</code> só serve ao <code>example-integration.html</code>. Confirmar antes de remover.</td></tr>
+    <tr><td>Comandos</td><td>491 operações, 110 destrutivas. Categorias com nomes inconsistentes. 61 comandos em "Outros".</td></tr>
+    <tr><td>Arquivos de apoio</td><td><code>allowed-operations.json.bak</code> (338 KB) e backups de skills na mesma pasta dos originais.</td></tr>
+    <tr><td>Banco de dados</td><td>WAL do chat com 2,5 MB, muito maior que o banco (80 KB). O checkpoint não está acontecendo.</td></tr>
+    <tr><td>Acessibilidade</td><td>Boa base (<code>lang</code>, viewport, <code>aria-label</code>, <code>alt</code>). Faltam rótulos em botões só com ícone.</td></tr>
+    <tr><td>Modelos</td><td>Perfil padrão <code>qwen2.5-coder:3b-instruct</code>, com fallback em nuvem. A variável <code>OLLAMA_MODEL</code> do usuário ainda aponta para <code>minimax-m3:cloud</code>, em conflito com o perfil.</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2>2. Chat — prioridade alta</h2>
+  <ol>
+    <li><b>Erros claros com botão de tentar de novo</b> no próprio balão (Ollama offline, cota, timeout).</li>
+    <li><b>Editar e regenerar</b> mensagens a partir de um ponto da conversa.</li>
+    <li><b>Parar de verdade</b>: cancelar também o pedido no launcher, para liberar RAM e GPU.</li>
+    <li><b>Indicador de contexto</b> em tokens usados sobre o <code>num_ctx</code>.</li>
+    <li><b>Seletor de perfil dentro da conversa</b> (Rápido, Equilibrado, Agente), com o modelo ativo sempre visível.</li>
+    <li><b>Código</b>: destaque de sintaxe e botão copiar em cada bloco.</li>
+    <li><b>Histórico</b> agrupado por data, com fixar e renomear.</li>
+    <li><b>Atalhos</b>: Enter envia, Shift+Enter quebra linha, Esc para, Ctrl+K busca, Ctrl+N nova conversa. Painel <code>?</code> com a lista.</li>
+    <li><b>Anexos</b> com pré-visualização e limite de tamanho visível.</li>
+    <li><b>Aprovação explícita</b> quando o modelo sugerir uma das 110 operações destrutivas.</li>
+  </ol>
+</section>
+
+<section>
+  <h2>3. Modelos de IA</h2>
+  <div class="grid">
+    <div class="mini"><b>Local padrão</b>qwen2.5-coder:3b-instruct para o perfil Equilibrado. Já instalado; cabe na RTX 3050 de 4 GB.</div>
+    <div class="mini"><b>Local rápido</b>Mesmo modelo no perfil Rápido, com <code>num_predict</code> menor.</div>
+    <div class="mini"><b>Agente</b>Testar um modelo local de 7–8B quantizado. Com 4 GB de VRAM roda parte na CPU; medir tempo antes de adotar.</div>
+    <div class="mini"><b>Nuvem (fallback)</b>Manter <code>qwen3.5:cloud</code> e <code>deepseek-v4-flash:cloud</code>, com aviso visível quando o fallback for usado.</div>
+  </div>
+  <p><b>Ação:</b> alinhar <code>OLLAMA_MODEL</code> com o perfil padrão, para não haver duas fontes de verdade.</p>
+</section>
+
+<section>
+  <h2>4. Comandos e menu</h2>
+  <ol>
+    <li>Unificar "Administração" e "Administração Local". Tirar "Destrutiva" das categorias e usar como filtro (flag <code>destructive</code>).</li>
+    <li>Eliminar "Outros": classificar os 61 comandos nas categorias existentes.</li>
+    <li>Busca por nome e descrição, filtro por categoria e fixação de favoritos.</li>
+    <li>Um único menu "Abrir no terminal" para OpenCode, Grok, Copilot, Claude e PowerShell, liberando espaço no cabeçalho.</li>
+    <li>Mover os arquivos <code>.bak</code> para uma pasta de backup fora do projeto.</li>
+  </ol>
+</section>
+
+<section>
+  <h2>5. Listas e usabilidade</h2>
+  <ol>
+    <li><b>Fila de comandos</b> com estado por item (na fila, executando, concluído, erro), reordenar e cancelar.</li>
+    <li><b>Estados vazios e de carregamento</b> com mensagens úteis.</li>
+    <li><b>Painel de status fixo</b>: CPU, RAM livre, Ollama e MCP, com alerta quando a RAM livre cair abaixo de 2 GB.</li>
+    <li><b>Rótulos</b> em todo botão só com ícone.</li>
+    <li><b>Modo compacto</b> para telas menores, alinhado com <code>v10/mobile/</code>.</li>
+  </ol>
+</section>
+
+<section>
+  <h2>6. Design</h2>
+  <ol>
+    <li>Tokens de cor, espaçamento e raio em variáveis CSS, valendo para tema claro e escuro.</li>
+    <li>Cabeçalho com um botão principal ("IA Local") e um menu para o restante.</li>
+    <li>Revisar contraste de texto secundário e dos estados (<code>data-tone</code>) nos dois temas.</li>
+    <li>Um único conjunto de ícones, no lugar da mistura de emoji e texto.</li>
+  </ol>
+</section>
+
+<section>
+  <h2>7. Infraestrutura e manutenção</h2>
+  <ol>
+    <li>Checkpoint do WAL dos bancos SQLite, com backup antes e avaliação de rotina automática.</li>
+    <li>Confirmar se <code>v10/chat/</code> é usado; se não, mover para uma pasta de arquivo.</li>
+    <li>Testes de fumaça da interface (enviar, parar, trocar modelo), que hoje não existem.</li>
+    <li>Unificar caminhos: <code>AGENTS.md</code> cita <code>C:\Users\Jean\...</code>, o atalho usa <code>C:\Users\jeanc\...</code>. Usar <code>MESTRE_PROJETO_PATH</code>.</li>
+    <li>Confirmar qual cópia do projeto a tarefa <code>MestreDoPC_Watchdog</code> deve usar.</li>
+  </ol>
+</section>
+
+<section>
+  <h2>8. Ordem sugerida</h2>
+  <table>
+    <tr><th>Fase</th><th>Itens</th><th>Por quê</th></tr>
+    <tr><td><span class="tag t1">1 — rápida</span></td><td>Checkpoint do WAL; alinhar <code>OLLAMA_MODEL</code>; <code>.bak</code> fora do projeto; atalhos de teclado no chat</td><td>Ganho imediato sem mudar comportamento</td></tr>
+    <tr><td><span class="tag t2">2 — chat</span></td><td>Erros com retry; editar e regenerar; parada real; indicador de contexto; seletor de perfil</td><td>Maior impacto no uso diário</td></tr>
+    <tr><td><span class="tag t2">3 — comandos</span></td><td>Reclassificar categorias; busca e favoritos; menu de terminais; confirmação para destrutivos</td><td>Menos atrito e menos risco</td></tr>
+    <tr><td><span class="tag t3">4 — design e listas</span></td><td>Tokens CSS; cabeçalho enxuto; estados da fila; contraste</td><td>Acabamento</td></tr>
+    <tr><td><span class="tag t3">5 — manutenção</span></td><td>Testes de fumaça; remoção de código morto; unificar caminhos</td><td>Evita regressão nas fases anteriores</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2>9. Já feito nesta sessão</h2>
+  <ul>
+    <li><span class="done">Concluído</span> — Plano de energia em Alto desempenho.</li>
+    <li><span class="done">Concluído</span> — Variáveis do Ollama: flash attention, KV cache q8_0, 1 modelo e 1 requisição paralela, keep-alive de 30 min.</li>
+    <li><span class="done">Concluído</span> — Modelo <code>qwen2.5-coder:3b</code> instalado.</li>
+    <li><span class="done">Concluído</span> — Caminho do Ollama no script de inicialização com fallback para o perfil <code>C:\Users\Jean</code>.</li>
+    <li><span class="done">Concluído</span> — Instalações winget em modo silencioso, sem janela do instalador, com teste automatizado.</li>
+    <li><span class="done">Concluído</span> — Comando <code>claude</code> disponível em terminais já abertos.</li>
+    <li><span class="pend">Pendente</span> — Testar uma instalação real para confirmar que a janela não aparece.</li>
+    <li><span class="pend">Pendente</span> — Operações interativas de npm e pip, que ainda pedem entrada e travam em segundo plano.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>10. Riscos e decisões pendentes</h2>
+  <ul>
+    <li>Editar <code>v10/allowed-operations.json</code> exige confirmação, segundo o <code>AGENTS.md</code>. Isso afeta a fase 3.</li>
+    <li>Mudar o schema do banco do chat exige migração e backup antes.</li>
+    <li>A análise foi feita pelo código; a interface não foi testada no navegador.</li>
+  </ul>
+  <p class="q">Perguntas: o chat deve priorizar o modelo local ou a nuvem? Quer começar pela fase 1? Quais comandos destrutivos você usa de fato?</p>
+</section>
+
+</main>
+</body>
+</html>
