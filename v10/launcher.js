@@ -1267,6 +1267,8 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 400, { success: false, output: "Comando ausente ou excede o limite de tamanho." }, allowedOrigin);
       }
       const client = headerValue(req, "x-mestre-client");
+      // Pela interface, executar comando livre exige login de administrador.
+      if (client !== "mcp" && !exigirAdmin(req, res, allowedOrigin)) return;
       if (client === "mcp") {
         if (!body.approvalId) {
           const pending = approvals.request({ action: "executar_comando_livre", args: { cmd }, requester: "mcp" });

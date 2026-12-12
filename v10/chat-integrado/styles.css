@@ -796,6 +796,10 @@ body {
   box-shadow: 0 2px 10px rgba(0, 212, 255, 0.12);
   transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease, opacity 0.15s ease;
 }
+.msg-body .run-cmd.run-cmd-free {
+  border-color: rgba(248, 81, 73, 0.6);
+  color: var(--danger);
+}
 .msg-body .run-cmd .run-cmd-icon {
   display: inline-flex;
   width: 1.1em;
