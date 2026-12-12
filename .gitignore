@@ -80,6 +80,8 @@ storybook-static/
 
 *.exe
 *.msi
+# Metadados gerados pelo SDK da Windows Store (ex.: Microsoft.Services.Store.winmd)
+*.winmd
 *.zip
 *.tar.gz
 *.rar
@@ -122,6 +124,10 @@ Mestre-do-PC/
 
 # Credenciais e estado local do gateway Android
 mobile/gateway/data/
+
+# Estado local dos provedores do chat (apiKeys salvas pela UI, nunca versionar;
+# data/ na linha 28 já cobre — regra explícita por segurança)
+v10/data/providers.json
 
 # Backups locais com data
 *.bak-*
