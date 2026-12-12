@@ -68,7 +68,8 @@ node --check ..\v10\launcher.js
 node scripts/validate.mjs --depth=quick        # estático: node --check + JSON + registry
 node scripts/validate.mjs --depth=ci --json    # full com JSON (--depth=ci sozinho NÃO imprime JSON)
 # pegadinha: `npm run validate` da raiz roda mcp-server/validate-mcp.js, coisa diferente
-
+```
+```powershell
 # CLI / IA / turbo
 npm run cli:status
 npm run ia -- "Analise a arquitetura do Mestre do PC"
