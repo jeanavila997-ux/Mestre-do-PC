@@ -57,6 +57,20 @@ test("launcher e whitelist usam os mesmos ids", async () => {
   }
 });
 
+test("instalar Qwen Code: whitelist aponta para o ramo install-qwen do script", async () => {
+  const s = await readFile(join(root, "scripts", "cli-agents.ps1"), "utf8");
+  assert.match(s, /'install-qwen'/);
+  assert.match(s, /npm\.cmd/);
+  assert.match(s, /install -g "@qwen-code\/qwen-code@latest"/);
+  const catalog = JSON.parse(await readFile(join(root, "v10", "allowed-operations.json"), "utf8"));
+  const op = catalog.operations.find((o) => o.id === "cli_agentes_instalar_qwen");
+  assert.ok(op, "cli_agentes_instalar_qwen ausente na whitelist");
+  assert.equal(op.category, "Agentes CLI");
+  assert.equal(op.destructive, false);
+  assert.match(op.command, /-Action install-qwen$/);
+  assert.match(op.description, /QwenLM\/qwen-code/);
+});
+
 test("index.html tem o menu de agentes CLI", async () => {
   const html = await readFile(join(root, "v10", "index.html"), "utf8");
   assert.match(html, /onclick="openCliAgentsMenu\(\)"/);

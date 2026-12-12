@@ -23,6 +23,7 @@ param(
     'status',
     'status-json',
     'install-opencode',
+    'install-qwen',
     'llamacpp-status',
     'claude', 'opencode', 'codex', 'gemini', 'qwen', 'aider', 'copilot', 'cursor',
     'grok', 'dsh', 'hermes', 'goose', 'kilo', 'cline', 'crush', 'pi',
@@ -185,6 +186,29 @@ switch ($Action) {
       & $exe --version
     } else {
       Write-Host "Instalacao rodou; abra um terminal novo e rode opencode --version." -ForegroundColor Yellow
+    }
+  }
+
+  'install-qwen' {
+    # Só roda quando o usuário escolhe esta operação explicitamente no catálogo.
+    if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
+      Write-Host "Node.js nao encontrado. Instale Node 22+ (https://nodejs.org) e tente de novo." -ForegroundColor Red
+      exit 1
+    }
+    $npm = Get-Command npm.cmd -ErrorAction SilentlyContinue
+    $npmCmd = if ($npm) { $npm.Source } else { 'npm' }
+    Write-Host "Instalando Qwen Code (@qwen-code/qwen-code)..." -ForegroundColor Cyan
+    & $npmCmd install -g "@qwen-code/qwen-code@latest"
+    if ($LASTEXITCODE -ne 0) {
+      Write-Host "npm falhou. Instale manualmente: https://github.com/QwenLM/qwen-code" -ForegroundColor Yellow
+      exit 1
+    }
+    $exe = Find-Cmd 'qwen'
+    if ($exe) {
+      Write-Host "Qwen Code em $exe" -ForegroundColor Green
+      & $exe --version
+    } else {
+      Write-Host "Instalacao rodou; abra um terminal novo e rode qwen --version." -ForegroundColor Yellow
     }
   }
 

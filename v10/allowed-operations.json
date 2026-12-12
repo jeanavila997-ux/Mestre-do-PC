@@ -3032,6 +3032,14 @@
       "description": "Roda o instalador oficial curl https://opencode.ai/v2/install | bash via Git Bash."
     },
     {
+      "id": "cli_agentes_instalar_qwen",
+      "title": "Instalar / atualizar Qwen Code",
+      "category": "Agentes CLI",
+      "destructive": false,
+      "command": "if (-not $env:MESTRE_PROJETO_PATH) { Write-Host \"❌ MESTRE_PROJETO_PATH não definido.\" -ForegroundColor Red; exit 1 }; & pwsh -NoProfile -File (Join-Path $env:MESTRE_PROJETO_PATH 'scripts\\cli-agents.ps1') -Action install-qwen",
+      "description": "Instala o Qwen Code (github.com/QwenLM/qwen-code) via npm global: npm install -g @qwen-code/qwen-code@latest. Depois o agente aparece como instalado no menu Agentes CLI."
+    },
+    {
       "id": "cli_agentes_llamacpp_status",
       "title": "Status llama.cpp (:8080)",
       "category": "Agentes CLI",
