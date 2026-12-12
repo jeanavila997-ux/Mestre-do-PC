@@ -993,5 +993,20 @@
     "command": "/help advanced",
     "example": "/help advanced --help",
     "safety": "Safe: informational. Dangerous ops require confirmation."
+  },
+  {
+    "command": "/admin consolidar",
+    "example": "/admin consolidar",
+    "safety": "Safe: reconstrói planilha a partir do SQLite + remove duplicatas. Requer confirmação via /admin/consolidar."
+  },
+  {
+    "command": "/admin status",
+    "example": "/admin status",
+    "safety": "Safe: mostra contagem de memórias ativas e parâmetros de configuração."
+  },
+  {
+    "command": "/admin reindexar",
+    "example": "/admin reindexar",
+    "safety": "Safe: re-embra todos os vetores com o modelo EMBARDER atual. Use após trocar o modelo no .env."
   }
 ]
