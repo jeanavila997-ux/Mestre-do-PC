@@ -1,4 +1,4 @@
-<# 
+﻿<# 
  .SYNOPSIS
    Melhoria de desempenho Wi-Fi local — Mestre do PC.
  .DESCRIPTION

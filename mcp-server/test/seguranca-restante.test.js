@@ -83,7 +83,7 @@ test("launcher roda requerAdmin pelo UAC quando não é admin e detecta admin pe
   assert.match(s, /S-1-16-\(12288\|16384\)/);
   assert.match(s, /import \{ precisaUac, comandoComUac \} from "\.\/elevacao\.js"/);
   assert.match(s, /const viaUac = precisaUac\(op, isElevated\)/);
-  assert.match(s, /envolverComando\(viaUac \? comandoComUac\(cmd, op\.title \|\| op\.id\) : cmd\)/);
+  assert.match(s, /envolverComando\(viaUac \? comandoComUac\(cmdExec, op\.title \|\| op\.id\) : cmdExec\)/);
   // Não recusa mais com 403 "needs_admin": quem resolve é a janela com UAC.
   assert.doesNotMatch(s, /state: "needs_admin"/);
 });
