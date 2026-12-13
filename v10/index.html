@@ -310,6 +310,7 @@
       body[data-aba-ativa="rede"] [data-aba]:not([data-aba~="rede"]),
       body[data-aba-ativa="seguranca"] [data-aba]:not([data-aba~="seguranca"]),
       body[data-aba-ativa="ia"] [data-aba]:not([data-aba~="ia"]),
+      body[data-aba-ativa="auditoria"] [data-aba]:not([data-aba~="auditoria"]),
       body[data-aba-ativa="busca"] [data-aba]:not(.category):not([data-aba~="comandos"]) { display: none !important; }
       @media (max-width: 768px) { .aba { min-width: 0; flex: 1 1 30%; padding: 8px 6px; font-size: .85rem; } }
       /* ===== TEMA CLARO (NOVO V10) ===== */
@@ -1076,6 +1077,7 @@
         <button type="button" class="aba" role="tab" id="aba-rede" data-aba-alvo="rede" aria-selected="false">📡 Rede</button>
         <button type="button" class="aba" role="tab" id="aba-seguranca" data-aba-alvo="seguranca" aria-selected="false">🛡️ Segurança</button>
         <button type="button" class="aba" role="tab" id="aba-ia" data-aba-alvo="ia" aria-selected="false">🤖 IA &amp; Dev</button>
+        <button type="button" class="aba" role="tab" id="aba-auditoria" data-aba-alvo="auditoria" aria-selected="false">🔎 Auditoria</button>
       </nav>
       <div class="dashboard" id="dashboard" data-aba="inicio">
         <article class="metric-card" id="cardCpu" data-tone="neutral">
@@ -1159,7 +1161,7 @@
       </div>
       <!-- Painel de Output -->
       <div id="redeHost" data-aba="rede"></div>
-      <div id="outputPanel" class="output-panel" data-aba="inicio comandos rede seguranca ia">
+      <div id="outputPanel" class="output-panel" data-aba="inicio comandos rede seguranca ia auditoria">
         <div class="output-header">
           <span class="output-title">⚡ Output do Comando</span>
           <div class="output-header-actions">
@@ -1205,6 +1207,10 @@
         </div>
       </div>
       <div id="categories"></div>
+      <section class="auditoria-quantum" data-aba="auditoria" aria-label="Verificador Quântum">
+        <p style="margin:0 0 10px;color:#8b949e;font-size:.9rem">Auditoria de pasta de projeto: segredos vazados, anti-padrões e drift. Roda só no seu navegador; nada é enviado.</p>
+        <iframe src="/auditoria-quantum.html" title="Verificador Quântum: auditoria de pasta de projeto" loading="lazy" referrerpolicy="no-referrer" style="width:100%;height:85vh;min-height:520px;border:1px solid var(--border);border-radius:12px;background:#ECEFF3"></iframe>
+      </section>
       <p class="aba-vazia" id="abaVazia">Nenhum comando nesta aba. Use a busca (Ctrl+K) para procurar em todas.</p>
     </div>
     <!-- Confirmação de comando (destrutivo ou fora da whitelist) -->
@@ -1302,7 +1308,7 @@
       const nav = document.getElementById("nav");
       // <abas>
       // Em que aba cada categoria de comandos aparece. O resto vai para "Comandos".
-      const ABAS = ["inicio", "comandos", "rede", "seguranca", "ia"];
+      const ABAS = ["inicio", "comandos", "rede", "seguranca", "ia", "auditoria"];
       const CATEGORIAS_POR_ABA = {
         rede: ["rede", "velocidade"],
         seguranca: ["seguranca", "blue team", "defender", "privacidade", "engenharia reversa (rea)"],
@@ -1351,7 +1357,7 @@
         const aviso = document.getElementById("abaVazia");
         if (!aviso) return;
         const aba = document.body.dataset.abaAtiva;
-        const temCategoria = aba === "busca" || aba === "inicio" || !!document.querySelector(`#categories .category[data-aba~="${aba}"]`);
+        const temCategoria = aba === "busca" || aba === "inicio" || aba === "auditoria" || !!document.querySelector(`#categories .category[data-aba~="${aba}"]`);
         aviso.style.display = temCategoria ? "none" : "block";
       }
       document.getElementById("abas").addEventListener("click", (e) => {
