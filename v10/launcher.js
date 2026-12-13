@@ -1488,9 +1488,11 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "GET" && /^\/[a-z0-9-]+\.html$/i.test(path)) {
       try {
         const html = await readFile(join(__dirname, path.slice(1)), "utf8");
+        // Só a página do Verificador Quântum pode ser embutida (iframe) pela própria UI do Mestre.
+        const frameAncestors = path === "/auditoria-quantum.html" ? "'self'" : "'none'";
         return sendHtml(res, req, html, {
           "Content-Type": "text/html; charset=utf-8",
-          "Content-Security-Policy": "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+          "Content-Security-Policy": `default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors ${frameAncestors}; base-uri 'none'; form-action 'none'`,
           "X-Content-Type-Options": "nosniff",
           "Referrer-Policy": "no-referrer",
           "Cache-Control": "no-store",

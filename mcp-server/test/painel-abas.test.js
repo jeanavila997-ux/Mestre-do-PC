@@ -1,4 +1,4 @@
-// Tela inicial em 5 abas: barra de abas, regras de CSS e categoria → aba.
+// Tela inicial em 6 abas: barra de abas, regras de CSS e categoria → aba.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -7,7 +7,7 @@ import { join } from "node:path";
 import vm from "node:vm";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
-const ABAS = ["inicio", "comandos", "rede", "seguranca", "ia"];
+const ABAS = ["inicio", "comandos", "rede", "seguranca", "ia", "auditoria"];
 
 async function html() {
   return readFile(join(root, "v10", "index.html"), "utf8");
@@ -24,7 +24,7 @@ async function funcoesDasAbas() {
   return ctx;
 }
 
-test("barra com as 5 abas e uma regra de CSS para cada", async () => {
+test("barra com as 6 abas e uma regra de CSS para cada", async () => {
   const s = await html();
   for (const aba of ABAS) {
     assert.match(s, new RegExp(`role="tab" id="aba-${aba}" data-aba-alvo="${aba}"`), `botão da aba ${aba}`);

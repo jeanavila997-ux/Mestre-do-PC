@@ -6216,6 +6216,18 @@
         "consulta": "^[a-zA-Z0-9][a-zA-Z0-9_. -]{0,99}$"
       },
       "description": "Busca componentes React no 21st.dev. Informe 'consulta' em palavras simples, sem acentos (ex: pricing section)."
+    },
+    {
+      "id": "auditar_pasta_quantum",
+      "title": "Auditar Pasta de Projeto (Verificador Quântum)",
+      "category": "Segurança",
+      "destructive": false,
+      "params": {
+        "pasta": "^(?!\\.{1,2}$)[a-zA-Z0-9_. -]{1,80}$"
+      },
+      "pattern": "$raiz = Join-Path $env:USERPROFILE 'Projetos'; $p = Join-Path $raiz '{{PASTA}}'; if (-not (Test-Path -LiteralPath $p -PathType Container)) { Write-Host 'Pasta nao encontrada em Projetos.' -ForegroundColor Red; exit 1 }; $out = Join-Path (Join-Path $env:USERPROFILE 'auditorias') '{{PASTA}}'; if (-not $env:MESTRE_PROJETO_PATH) { Write-Host 'MESTRE_PROJETO_PATH nao definido.' -ForegroundColor Red; exit 1 }; $verif = Join-Path $env:MESTRE_PROJETO_PATH 'v10\\auditoria\\verificador_quantum.py'; if (Get-Command py -ErrorAction SilentlyContinue) { & py -3 $verif $p --format both --out $out --fail-on none } elseif (Get-Command python -ErrorAction SilentlyContinue) { & python $verif $p --format both --out $out --fail-on none } else { Write-Host 'Python 3.8+ nao encontrado no PATH.' -ForegroundColor Red; exit 2 }",
+      "description": "Audita uma subpasta de Projetos (ex.: meu-app) em busca de segredos vazados, anti-padrões OWASP e ciclos de import. Só lê a pasta e grava o relatório .md e o manifesto .json em %USERPROFILE%\\auditorias\\<pasta>. Não altera o projeto. Informe 'pasta' com o nome apenas, sem caminho.",
+      "enabled": true
     }
   ]
 }

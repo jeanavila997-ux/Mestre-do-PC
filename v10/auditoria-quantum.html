@@ -1,0 +1,1375 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Verificador Quântum</title>
+<style>
+/* Layout: laudo pericial — cabeçalho de caso com nº do laudo; coluna de evidência à esquerda, painel de achados à direita */
+:root{
+  --bg:#ECEFF3; --surface:#FAFBFC; --sunken:#E1E6EC; --ink:#13202C; --muted:#56677A; --line:#CFD7E0;
+  --accent:#2A4ED6; --accent-ink:#FFFFFF; --accent-soft:#DDE4FA;
+  --crit:#BE2629; --high:#BF5B14; --med:#8E6F00; --low:#3F6E8F; --ok:#22784A;
+  --f-display:"Archivo","Arial Narrow",system-ui,sans-serif;
+  --f-body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,"Cascadia Mono",Consolas,monospace;
+  --r:6px;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0D131A; --surface:#141D27; --sunken:#0A0F15; --ink:#E0E7EE; --muted:#8C9BAA; --line:#253241;
+    --accent:#86A0FF; --accent-ink:#0D131A; --accent-soft:#1C2850;
+    --crit:#FF6C64; --high:#FF9B52; --med:#E5C14B; --low:#8FB6D3; --ok:#5DCB8E;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0D131A; --surface:#141D27; --sunken:#0A0F15; --ink:#E0E7EE; --muted:#8C9BAA; --line:#253241;
+  --accent:#86A0FF; --accent-ink:#0D131A; --accent-soft:#1C2850;
+  --crit:#FF6C64; --high:#FF9B52; --med:#E5C14B; --low:#8FB6D3; --ok:#5DCB8E;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{background:var(--bg)}
+body{margin:0;color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1320px;margin:0 auto;padding:20px 16px 56px}
+code,.mono{font-family:var(--f-mono);font-size:.86em}
+h1,h2,h3{text-wrap:balance;margin:0}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+.vh{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* cabeçalho do laudo */
+.masthead{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px 24px;align-items:end;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+.brand h1{font-family:var(--f-display);font-stretch:118%;font-weight:780;font-size:clamp(28px,4.2vw,46px);line-height:1;letter-spacing:-.015em}
+.brand p{margin:8px 0 0;color:var(--muted);max-width:62ch}
+.theme-toggle{display:flex;gap:2px;border:1px solid var(--line);border-radius:999px;padding:2px;background:var(--surface)}
+.theme-toggle button{border:0;background:none;padding:5px 10px;border-radius:999px;cursor:pointer;font-size:12px;color:var(--muted)}
+.theme-toggle button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.casestrip{display:flex;flex-wrap:wrap;gap:6px 22px;padding:9px 0 0;font-family:var(--f-mono);font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.casestrip b{color:var(--ink);font-weight:600}
+.casestrip .id{color:var(--accent)}
+
+/* grade principal */
+.layout{display:grid;grid-template-columns:300px minmax(0,1fr);gap:28px;margin-top:22px;align-items:start}
+@media (max-width:920px){.layout{grid-template-columns:minmax(0,1fr)}}
+.eyebrow{font-family:var(--f-mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:500}
+
+/* coluna de evidência */
+.intake{display:grid;gap:18px}
+@media (min-width:921px){.intake{position:sticky;top:16px}}
+.drop{border:1.5px dashed var(--line);border-radius:var(--r);background:var(--surface);padding:18px;display:grid;gap:12px;transition:border-color .15s,background .15s}
+.drop.over{border-color:var(--accent);background:var(--accent-soft)}
+.drop h2{font-family:var(--f-display);font-stretch:110%;font-size:18px;font-weight:700}
+.drop p{margin:0;color:var(--muted);font-size:13.5px}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;font-weight:500;font-size:13.5px;padding:8px 13px;border-radius:var(--r);border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;text-decoration:none;line-height:1.2}
+.btn:hover{border-color:var(--ink)}
+.btn-primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn-primary:hover{filter:brightness(1.07);border-color:var(--accent)}
+.btn[aria-disabled="true"]{opacity:.5;cursor:not-allowed}
+.btn[hidden]{display:none}
+.progress{height:4px;background:var(--sunken);border-radius:2px;overflow:hidden}
+.progress i{display:block;height:100%;width:0;background:var(--accent);transition:width .1s}
+.progress-label{font-family:var(--f-mono);font-size:11.5px;color:var(--muted)}
+.opts{display:grid;gap:12px}
+.field{display:grid;gap:5px}
+.field label,.field .lbl{font-size:13px;font-weight:500}
+.field small{color:var(--muted);font-size:12px;line-height:1.4}
+.field input[type=number],.field select{padding:7px 9px;border:1px solid var(--line);border-radius:var(--r);background:var(--surface);width:100%}
+.check{display:flex;gap:8px;align-items:flex-start;font-size:13px}
+.check input{margin-top:3px;accent-color:var(--accent)}
+.privacy{font-size:12.5px;color:var(--muted);border-top:1px solid var(--line);padding-top:12px;margin:0}
+.privacy b{color:var(--ink);font-weight:600}
+
+/* veredito */
+.note{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;background:var(--accent-soft);border-radius:var(--r);padding:10px 14px;font-size:13.5px;margin-bottom:16px}
+.note[hidden]{display:none}
+.verdict{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px 28px;align-items:center;padding:18px 20px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r)}
+@media (max-width:620px){.verdict{grid-template-columns:minmax(0,1fr)}}
+.exit{display:flex;gap:14px;align-items:center}
+.exit .code{font-family:var(--f-mono);font-weight:600;font-size:54px;line-height:1;width:66px;height:66px;display:grid;place-items:center;border-radius:var(--r);color:var(--bg);background:var(--ok)}
+.exit .code.fail{background:var(--crit)}
+.exit .code-lbl{font-size:13px;color:var(--muted);max-width:30ch}
+.exit .code-lbl b{display:block;color:var(--ink);font-size:15px}
+.meter-wrap{display:grid;gap:6px;min-width:0}
+.meter-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.meter-head .score{font-family:var(--f-display);font-stretch:112%;font-size:30px;font-weight:760;font-variant-numeric:tabular-nums;line-height:1}
+.meter-head .score small{font-size:14px;color:var(--muted);font-weight:500}
+.meter{position:relative;height:12px;border-radius:3px;background:linear-gradient(to right,color-mix(in srgb,var(--crit) 22%,transparent) 0 50%,color-mix(in srgb,var(--med) 22%,transparent) 50% 80%,color-mix(in srgb,var(--ok) 22%,transparent) 80% 100%)}
+.meter .pin{position:absolute;top:-4px;width:3px;height:20px;background:var(--ink);border-radius:1px;transform:translateX(-1.5px);transition:left .4s}
+.meter-scale{position:relative;height:16px;font-family:var(--f-mono);font-size:10.5px;color:var(--muted)}
+.meter-scale span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.meter-scale span:first-child{transform:none}
+.meter-scale span:last-child{transform:translateX(-100%)}
+.facts{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px 24px;border-top:1px solid var(--line);padding-top:12px;font-size:13px;color:var(--muted)}
+.facts b{color:var(--ink);font-variant-numeric:tabular-nums;font-weight:600}
+
+.sevgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:12px}
+@media (max-width:620px){.sevgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.sevtile{--sev:var(--muted);text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:var(--r);padding:11px 13px;cursor:pointer;display:grid;gap:2px}
+.sevtile:hover{border-color:var(--sev)}
+.sevtile[aria-pressed="true"]{border-color:var(--sev);background:color-mix(in srgb,var(--sev) 10%,var(--surface));box-shadow:inset 0 0 0 1px var(--sev)}
+.sevtile .k{display:flex;align-items:center;gap:7px;font-family:var(--f-mono);font-size:11px;letter-spacing:.08em;color:var(--sev);font-weight:600}
+.sevtile .k::before{content:"";width:8px;height:8px;border-radius:1px;background:var(--sev)}
+.sevtile .n{font-family:var(--f-display);font-stretch:112%;font-size:30px;font-weight:760;font-variant-numeric:tabular-nums;line-height:1.1}
+.sevtile .s{font-size:12px;color:var(--muted)}
+.sev-crit{--sev:var(--crit)} .sev-high{--sev:var(--high)} .sev-med{--sev:var(--med)} .sev-low{--sev:var(--low)}
+
+/* abas */
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);margin-top:26px;overflow-x:auto;scrollbar-width:thin}
+.tabs button{border:0;background:none;padding:10px 14px 9px;font-weight:500;font-size:14px;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap;display:flex;gap:6px;align-items:center}
+.tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--ink)}
+.tabs .ct{font-family:var(--f-mono);font-size:11px;background:var(--sunken);border-radius:999px;padding:1px 7px;color:var(--muted)}
+.panel{padding-top:18px;display:grid;gap:14px}
+.panel[hidden]{display:none}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.toolbar input[type=search]{flex:1 1 220px;min-width:0;padding:8px 11px;border:1px solid var(--line);border-radius:var(--r);background:var(--surface)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;background:var(--surface)}
+.seg button{border:0;background:none;padding:7px 11px;font-size:13px;cursor:pointer;color:var(--muted)}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r);background:var(--surface)}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th{font-family:var(--f-mono);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:500;text-align:left;padding:9px 12px;background:var(--sunken);white-space:nowrap}
+td{padding:10px 12px;border-top:1px solid var(--line);vertical-align:top}
+td.num{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+td code{background:var(--sunken);padding:1px 5px;border-radius:3px;word-break:break-all}
+.loc{font-family:var(--f-mono);font-size:12.5px;white-space:nowrap}
+.loc span{color:var(--muted)}
+.hint{color:var(--muted);font-size:12.5px;margin-top:3px;max-width:58ch}
+.pill{--sev:var(--muted);display:inline-flex;align-items:center;gap:6px;font-family:var(--f-mono);font-weight:600;font-size:10.5px;letter-spacing:.05em;padding:3px 8px;border-radius:999px;color:var(--sev);background:color-mix(in srgb,var(--sev) 13%,transparent);white-space:nowrap}
+.pill::before{content:"";width:7px;height:7px;border-radius:1px;background:currentColor}
+.tag{font-family:var(--f-mono);font-size:10.5px;color:var(--muted);border:1px solid var(--line);padding:1px 6px;border-radius:3px;white-space:nowrap}
+.empty{padding:28px 18px;text-align:center;color:var(--muted);background:var(--surface);border:1px dashed var(--line);border-radius:var(--r)}
+.empty b{display:block;color:var(--ink);font-size:15px;margin-bottom:4px}
+.more{font-size:12.5px;color:var(--muted)}
+
+/* dependências */
+.deps{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:16px}
+@media (max-width:1060px){.deps{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px;display:grid;gap:12px;min-width:0}
+.card h3{font-family:var(--f-display);font-stretch:108%;font-size:16px;font-weight:700}
+.card p{margin:0;color:var(--muted);font-size:13px}
+.graph{overflow-x:auto}
+.graph svg{display:block;width:100%;min-width:480px;height:auto}
+.g-edge{stroke:var(--muted);stroke-width:1.2;fill:none;opacity:.55}
+.g-edge.cyc{stroke:var(--crit);opacity:1;stroke-width:1.8}
+.g-node{fill:var(--surface);stroke:var(--ink);stroke-width:1.5}
+.g-node.cyc{stroke:var(--crit);fill:color-mix(in srgb,var(--crit) 14%,var(--surface))}
+.g-ring{fill:none;stroke:var(--line);stroke-dasharray:3 5}
+.g-label{font-family:var(--f-mono);font-size:11px;fill:var(--ink)}
+.g-arrow{fill:var(--muted)} .g-arrow-c{fill:var(--crit)}
+.hubs{display:grid;gap:7px}
+.hub{display:grid;grid-template-columns:minmax(0,1fr) 34px;gap:4px 10px;align-items:center;font-size:13px}
+.hub .bar{grid-column:1/-1;height:5px;background:var(--sunken);border-radius:2px;overflow:hidden}
+.hub .bar i{display:block;height:100%;background:var(--accent)}
+.hub .nm{font-family:var(--f-mono);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hub .c{text-align:right;font-variant-numeric:tabular-nums;color:var(--muted);font-family:var(--f-mono);font-size:12px}
+.cycle{font-family:var(--f-mono);font-size:12.5px;padding:8px 10px;border-radius:var(--r);background:color-mix(in srgb,var(--crit) 9%,transparent);color:var(--ink);overflow-x:auto;white-space:nowrap}
+.cycle span{color:var(--crit)}
+
+/* drift, higiene */
+.cols3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@media (max-width:760px){.cols3{grid-template-columns:minmax(0,1fr)}}
+.list{margin:0;padding:0;list-style:none;display:grid;gap:4px;font-family:var(--f-mono);font-size:12.5px;max-height:320px;overflow:auto}
+.list li{overflow-wrap:anywhere}
+.dn{font-family:var(--f-display);font-stretch:112%;font-size:28px;font-weight:760;font-variant-numeric:tabular-nums;line-height:1}
+.checks{display:grid;gap:0;background:var(--surface);border:1px solid var(--line);border-radius:var(--r)}
+.chk{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:4px 10px;padding:11px 14px;border-top:1px solid var(--line);align-items:start}
+.chk:first-child{border-top:0}
+.chk .ic{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:700;color:var(--bg);margin-top:2px}
+.chk .ic.ok{background:var(--ok)} .chk .ic.no{background:var(--crit)} .chk .ic.no.soft{background:var(--med)}
+.chk small{grid-column:2/-1;color:var(--muted);font-size:12.5px}
+.twocol{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+@media (max-width:760px){.twocol{grid-template-columns:minmax(0,1fr)}}
+
+/* relatório e CLI */
+pre.doc{margin:0;background:var(--sunken);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;font-family:var(--f-mono);font-size:12.5px;line-height:1.55;overflow:auto;max-height:560px;white-space:pre}
+.plan{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@media (max-width:860px){.plan{grid-template-columns:minmax(0,1fr)}}
+.plan ol{margin:0;padding-left:18px;display:grid;gap:6px;font-size:13.5px}
+.when{font-family:var(--f-mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);font-weight:600}
+.cmd{position:relative}
+.cmd pre{margin:0;background:var(--sunken);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;font-family:var(--f-mono);font-size:12.5px;overflow-x:auto;white-space:pre}
+.cmd .btn{position:absolute;top:6px;right:6px;padding:4px 9px;font-size:12px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%) translateY(20px);background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:999px;font-size:13.5px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:20;max-width:calc(100vw - 32px)}
+.toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+.panel>*,#cmds>*,.intake>*,main>*{min-width:0}
+[hidden]{display:none!important}
+@media (max-width:620px){.masthead{grid-template-columns:minmax(0,1fr)}.theme-toggle{justify-self:start}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header class="masthead">
+    <div class="brand">
+      <h1>Verificador Quântum</h1>
+      <p>Auditoria forense de pastas de projeto: segredos vazados, anti-padrões OWASP, grafo de dependências e drift contra baseline. Tudo roda no seu navegador.</p>
+    </div>
+    <div class="theme-toggle" role="group" aria-label="Tema">
+      <button type="button" data-theme-set="system" aria-pressed="true">Sistema</button>
+      <button type="button" data-theme-set="light" aria-pressed="false">Claro</button>
+      <button type="button" data-theme-set="dark" aria-pressed="false">Escuro</button>
+    </div>
+  </header>
+  <div class="casestrip" id="casestrip">
+    <span>Laudo <b class="id" id="cs-id">—</b></span>
+    <span>Raiz <b id="cs-root">—</b></span>
+    <span>Data <b id="cs-date">—</b></span>
+    <span>Motor <b>v2.0-web</b></span>
+  </div>
+
+  <div class="layout">
+    <aside class="intake" aria-label="Evidência">
+      <div class="drop" id="drop">
+        <span class="eyebrow">Evidência</span>
+        <h2>Solte a pasta do projeto aqui</h2>
+        <p>Ou escolha uma pasta inteira. Pastas como node_modules, .git e venv são ignoradas.</p>
+        <div class="btnrow">
+          <label class="btn btn-primary" for="pick-folder">Escolher pasta</label>
+          <button type="button" class="btn" id="reload-demo" hidden>Ver exemplo</button>
+        </div>
+        <input class="vh" type="file" id="pick-folder" webkitdirectory directory multiple>
+        <div class="progress" aria-hidden="true"><i id="prog"></i></div>
+        <div class="progress-label" id="prog-label" aria-live="polite">Pronto</div>
+      </div>
+
+      <div class="opts">
+        <span class="eyebrow">Parâmetros</span>
+        <div class="field">
+          <label for="opt-max">Tamanho máximo para ler conteúdo (MB)</label>
+          <input type="number" id="opt-max" min="0.1" max="200" step="0.5" value="5">
+          <small>Arquivos maiores entram no inventário e no hash, sem varredura de conteúdo. Igual a <code>--max-size</code>.</small>
+        </div>
+        <div class="field">
+          <label for="opt-fail">Falhar (exit code 1) quando houver</label>
+          <select id="opt-fail">
+            <option value="critical">Achado CRÍTICO</option>
+            <option value="high">Achado ALTO ou pior</option>
+            <option value="none">Nunca falhar</option>
+          </select>
+          <small>Simula o <code>--fail-on</code> do CLI: o que bloquearia o commit no CI.</small>
+        </div>
+        <div class="field">
+          <span class="lbl">Baseline para drift</span>
+          <div class="btnrow">
+            <label class="btn" for="pick-baseline">Carregar manifesto .json</label>
+            <button type="button" class="btn" id="clear-baseline" hidden>Remover</button>
+          </div>
+          <input class="vh" type="file" id="pick-baseline" accept=".json,application/json">
+          <small id="baseline-info">Aceita o manifest_*.json gerado aqui ou pelo verificador_quantum.py.</small>
+          <label class="check"><input type="checkbox" id="opt-last" checked> Comparar com a última varredura desta pasta neste navegador</label>
+        </div>
+      </div>
+      <p class="privacy"><b>Nada sai da sua máquina.</b> Os arquivos são lidos localmente pelo navegador; os segredos aparecem redigidos e só os hashes da última varredura ficam salvos neste navegador.</p>
+    </aside>
+
+    <main id="main">
+      <div class="note" id="demo-note">
+        <span><b>Exemplo carregado:</b> o projeto fictício <code>loja-api</code>, com falhas plantadas e chaves falsas. Escolha sua pasta para auditar a sua.</span>
+      </div>
+
+      <section class="verdict" aria-label="Veredito">
+        <div class="exit">
+          <div class="code" id="v-code">0</div>
+          <div class="code-lbl" id="v-code-lbl"><b>Exit code</b></div>
+        </div>
+        <div class="meter-wrap">
+          <div class="meter-head">
+            <span class="eyebrow">Índice de integridade</span>
+            <span class="score" id="v-score">—<small>/100</small></span>
+          </div>
+          <div class="meter" role="meter" aria-valuemin="0" aria-valuemax="100" id="v-meter" aria-label="Índice de integridade"><span class="pin" id="v-pin" style="left:0%"></span></div>
+          <div class="meter-scale"><span style="left:0%">0 crítico</span><span style="left:50%">50 atenção</span><span style="left:80%">80 saudável</span><span style="left:100%">100</span></div>
+        </div>
+        <div class="facts" id="v-facts"></div>
+      </section>
+
+      <div class="sevgrid" id="sevgrid" role="group" aria-label="Filtrar por severidade"></div>
+
+      <nav class="tabs" role="tablist" aria-label="Seções do laudo" id="tabs">
+        <button role="tab" id="tab-achados" data-tab="achados" aria-selected="true">Achados <span class="ct" id="ct-achados">0</span></button>
+        <button role="tab" id="tab-dependencias" data-tab="dependencias" aria-selected="false">Dependências <span class="ct" id="ct-dependencias">0</span></button>
+        <button role="tab" id="tab-inventario" data-tab="inventario" aria-selected="false">Inventário <span class="ct" id="ct-inventario">0</span></button>
+        <button role="tab" id="tab-higiene" data-tab="higiene" aria-selected="false">Higiene <span class="ct" id="ct-higiene">0</span></button>
+        <button role="tab" id="tab-drift" data-tab="drift" aria-selected="false">Drift</button>
+        <button role="tab" id="tab-relatorio" data-tab="relatorio" aria-selected="false">Relatório</button>
+        <button role="tab" id="tab-cli" data-tab="cli" aria-selected="false">CLI e automação</button>
+      </nav>
+
+      <section class="panel" role="tabpanel" id="p-achados" aria-labelledby="tab-achados">
+        <div class="toolbar">
+          <input type="search" id="f-q" placeholder="Filtrar por arquivo, tipo ou trecho" aria-label="Filtrar achados">
+          <div class="seg" role="group" aria-label="Categoria">
+            <button type="button" data-cat="all" aria-pressed="true">Todos</button>
+            <button type="button" data-cat="segredo" aria-pressed="false">Segredos</button>
+            <button type="button" data-cat="risco" aria-pressed="false">Anti-padrões</button>
+          </div>
+        </div>
+        <div id="findings"></div>
+      </section>
+
+      <section class="panel" role="tabpanel" id="p-dependencias" aria-labelledby="tab-dependencias" hidden>
+        <div class="deps">
+          <div class="card">
+            <h3>Grafo de imports locais</h3>
+            <p>Arquivos do projeto que importam uns aos outros. Em vermelho, os que formam ciclo.</p>
+            <div class="graph" id="graph"></div>
+          </div>
+          <div style="display:grid;gap:16px;align-content:start;min-width:0">
+            <div class="card"><h3>Ciclos de dependência</h3><div id="cycles" style="display:grid;gap:8px"></div></div>
+            <div class="card"><h3>Módulos mais referenciados</h3><p>Pontos de acoplamento: muitos arquivos dependem deles.</p><div class="hubs" id="hubs"></div></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel" role="tabpanel" id="p-inventario" aria-labelledby="tab-inventario" hidden>
+        <div class="toolbar"><input type="search" id="inv-q" placeholder="Buscar arquivo ou hash" aria-label="Buscar no inventário"></div>
+        <div class="twocol" id="extstats"></div>
+        <div id="inventory"></div>
+      </section>
+
+      <section class="panel" role="tabpanel" id="p-higiene" aria-labelledby="tab-higiene" hidden>
+        <div class="checks" id="hygiene"></div>
+        <div class="twocol">
+          <div class="card"><h3>Manifestos de dependências</h3><ul class="list" id="manifests"></ul></div>
+          <div class="card"><h3>Arquivos sensíveis presentes</h3><ul class="list" id="sensitive"></ul></div>
+        </div>
+      </section>
+
+      <section class="panel" role="tabpanel" id="p-drift" aria-labelledby="tab-drift" hidden>
+        <div id="drift"></div>
+      </section>
+
+      <section class="panel" role="tabpanel" id="p-relatorio" aria-labelledby="tab-relatorio" hidden>
+        <div class="plan" id="plan"></div>
+        <div class="toolbar">
+          <button type="button" class="btn btn-primary" id="save-md">Salvar relatório .md</button>
+          <button type="button" class="btn" id="save-json">Salvar manifesto .json</button>
+          <button type="button" class="btn" id="copy-md">Copiar Markdown</button>
+          <button type="button" class="btn" id="copy-json">Copiar JSON</button>
+        </div>
+        <pre class="doc" id="md" tabindex="0"></pre>
+      </section>
+
+      <section class="panel" role="tabpanel" id="p-cli" aria-labelledby="tab-cli" hidden>
+        <div class="card">
+          <h3>CLI para Windows, WSL e Termux</h3>
+          <p>O script <code>verificador_quantum.py</code> roda sem dependências (Python 3.8+). O manifesto JSON que ele gera pode ser carregado aqui como baseline.</p>
+        </div>
+        <div id="cmds" style="display:grid;gap:12px"></div>
+      </section>
+    </main>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+/* ==========================================================================
+   MOTOR — porta JS de verificador_projeto.py (v1) + verificador_quantum.py (v2)
+   Funções puras: recebem uma lista de arquivos virtuais e devolvem o laudo.
+   Arquivo virtual: { path, size, mtime, bytes: async () => Uint8Array }
+   ========================================================================== */
+(function (G) {
+  "use strict";
+
+  const TOOL_VERSION = "2.0-web";
+  const HASH_LIMIT = 64 * 1024 * 1024; // não calcula hash acima de 64 MB
+  const SEV_ORDER = { "CRÍTICO": 4, "ALTO": 3, "MÉDIO": 2, "BAIXO": 1 };
+  const SEVS = ["CRÍTICO", "ALTO", "MÉDIO", "BAIXO"];
+
+  const EXCLUDE_DIRS = new Set([
+    ".git", ".svn", ".hg", "node_modules", "__pycache__", ".venv", "venv", "env",
+    "dist", "build", ".idea", ".vscode", "target", "vendor", ".pytest_cache",
+    ".mypy_cache", ".next", ".nuxt", "coverage", ".tox", ".terraform", ".cache",
+    "logs", "tmp", "temp", "_audit",
+  ]);
+
+  const TEXT_EXT = new Set([
+    ".py", ".js", ".mjs", ".cjs", ".ts", ".jsx", ".tsx", ".go", ".rs", ".java", ".rb",
+    ".php", ".cs", ".cpp", ".c", ".h", ".hpp", ".swift", ".kt", ".scala", ".lua", ".pl",
+    ".sh", ".bash", ".zsh", ".ps1", ".psm1", ".bat", ".cmd",
+    ".yaml", ".yml", ".json", ".toml", ".ini", ".env", ".conf", ".cfg", ".properties",
+    ".md", ".txt", ".rst", ".sql", ".html", ".htm", ".css", ".scss", ".sass", ".vue", ".svelte",
+    ".xml", ".tf", ".tfvars", ".dockerfile", ".gitignore", ".gitattributes", ".editorconfig",
+    ".local", ".production", ".development", ".example",
+  ]);
+  const TEXT_NAMES = new Set(["dockerfile", "makefile", "procfile", ".gitignore", ".gitattributes", ".editorconfig", ".npmrc", ".pypirc"]);
+
+  const SENSITIVE_FILES = new Set([
+    ".env", ".env.local", ".env.production", ".env.development", "id_rsa", "id_ed25519",
+    "credentials.json", "secrets.json", ".npmrc", ".pypirc", "config.json",
+  ]);
+
+  const MANIFEST_FILES = {
+    "requirements.txt": "Python (pip)", "Pipfile": "Python (pipenv)", "pyproject.toml": "Python (poetry/pdm)",
+    "package.json": "Node.js (npm/yarn)", "package-lock.json": "Node.js (lock)", "yarn.lock": "Node.js (yarn lock)",
+    "pnpm-lock.yaml": "Node.js (pnpm lock)", "Cargo.toml": "Rust", "go.mod": "Go", "pom.xml": "Java (Maven)",
+    "build.gradle": "Java/Kotlin (Gradle)", "Gemfile": "Ruby", "composer.json": "PHP", "Dockerfile": "Docker",
+    "docker-compose.yml": "Docker Compose", "docker-compose.yaml": "Docker Compose",
+  };
+
+  // Linhas com estas palavras são tratadas como placeholder (regra do v1)
+  const PLACEHOLDER = /(exemplo|example|placeholder|your[_-]|xxx|changeme|todo)/i;
+
+  // [id, rótulo, regex, severidade] — ordenado do mais grave ao mais leve:
+  // o primeiro padrão que casar um trecho vence; sobreposições são descartadas.
+  const SECRET_PATTERNS = [
+    ["private_key_pem", "Chave privada PEM", /-----BEGIN (?:RSA |EC |OPENSSH |DSA |PGP )?PRIVATE KEY-----/g, "CRÍTICO"],
+    ["aws_access_key", "AWS Access Key", /AKIA[0-9A-Z]{16}/g, "CRÍTICO"],
+    ["aws_secret", "AWS Secret Access Key", /aws_secret_access_key\s*[:=]\s*['"]?[A-Za-z0-9\/+=]{40}/gi, "CRÍTICO"],
+    ["github_token", "Token do GitHub", /gh[pousr]_[A-Za-z0-9]{36,}/g, "CRÍTICO"],
+    ["llm_api_key", "Chave de API de LLM (OpenAI/Anthropic)", /sk-(?:ant-[a-z0-9]+-|proj-)?[A-Za-z0-9_\-]{32,}/g, "CRÍTICO"],
+    ["stripe_live", "Chave Stripe live", /sk_live_[0-9a-zA-Z]{24,}/g, "CRÍTICO"],
+    ["db_url_with_creds", "URL de banco com senha", /(?:mysql|postgres(?:ql)?|mongodb(?:\+srv)?|redis):\/\/[^:\s\/]+:[^@\s]+@/gi, "CRÍTICO"],
+    ["stripe_test", "Chave Stripe test", /sk_test_[0-9a-zA-Z]{24,}/g, "ALTO"],
+    ["slack_token", "Token do Slack", /xox[baprs]-[A-Za-z0-9-]{10,}/g, "ALTO"],
+    ["google_api_key", "Google API key", /AIza[0-9A-Za-z\-_]{35}/g, "ALTO"],
+    ["jwt", "JWT exposto", /eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/g, "ALTO"],
+    ["url_com_credencial", "URL com usuário:senha", /\b(?!(?:mysql|postgres(?:ql)?|mongodb(?:\+srv)?|redis):)[a-z][a-z0-9+.-]*:\/\/[^\/\s:@]+:[^\/\s@]+@/gi, "ALTO"],
+    ["telegram_bot", "Token de bot do Telegram", /\b\d{8,10}:[A-Za-z0-9_-]{35}\b/g, "ALTO"],
+    ["senha_hardcoded", "Senha no código", /(?:password|passwd|senha|pwd)\s*[:=]\s*['"][^'"\n]{6,}['"]/gi, "ALTO"],
+    ["api_key_generica", "API key ou token no código", /(?:api[_-]?key|apikey|api[_-]?secret|secret|token)\s*[:=]\s*['"][A-Za-z0-9_\-\.]{16,}['"]/gi, "ALTO"],
+    ["env_secret_line", "Segredo em variável de ambiente", /^[A-Z_][A-Z0-9_]*(?:SECRET|TOKEN|KEY|PASS)[A-Z0-9_]*\s*=\s*[^\s#]{8,}$/gm, "ALTO"],
+    ["generic_bearer", "Bearer token", /Bearer\s+[A-Za-z0-9\-._~+\/]{20,}/gi, "MÉDIO"],
+    ["supabase_firebase", "Chave Supabase/Firebase", /(?:supabase|firebase)[^\n]{0,40}['"][A-Za-z0-9_\-\.]{20,}['"]/gi, "MÉDIO"],
+    ["ip_interno", "IP de rede interna", /\b(?:192\.168\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d{1,3}\.\d{1,3})\b/g, "BAIXO"],
+  ];
+
+  const CODE = [".py", ".js", ".mjs", ".cjs", ".ts", ".jsx", ".tsx"];
+  const DANGER_PATTERNS = [
+    ["eval", "eval() em código", /\beval\s*\(/g, new Set([".py", ".js", ".mjs", ".cjs", ".ts", ".php", ".rb"]), "ALTO"],
+    ["exec", "exec() em código", /\bexec\s*\(/g, new Set([".py", ".php"]), "ALTO"],
+    ["sql_concatenacao", "SQL montado por concatenação", /(SELECT|INSERT|UPDATE|DELETE)[^\n]*(\+|\.\s*\$|%s.*%|f['"])/gi, new Set([...CODE, ".php", ".java", ".cs"]), "ALTO"],
+    ["tls_desligado", "Verificação TLS desligada", /(verify\s*=\s*False|rejectUnauthorized\s*:\s*false|InsecureSkipVerify)/g, new Set([...CODE, ".go"]), "ALTO"],
+    ["curl_pipe_shell", "curl | bash remoto", /curl[^\n|]*\|\s*(sudo\s+)?(ba)?sh/g, new Set([".sh", ".bash", ".md", ".ps1"]), "ALTO"],
+    ["shell_ou_os_system", "shell=True / os.system / child_process", /(shell\s*=\s*True|os\.system\s*\(|child_process)/g, new Set(CODE), "MÉDIO"],
+    ["debug_ligado", "Debug ligado", /(debug\s*=\s*True|DEBUG_MODE\s*=\s*true|app\.debug)/gi, new Set([...CODE, ".env", ".ini", ".yml", ".yaml"]), "MÉDIO"],
+    ["cors_aberto", "CORS aberto (*)", /Access-Control-Allow-Origin['"]?\s*[:=]\s*['"]?\*/g, new Set([...CODE, ".go", ".java"]), "MÉDIO"],
+    ["chmod_permissivo", "Permissão 777/666", /chmod\s+(777|666)/g, new Set([".sh", ".bash"]), "MÉDIO"],
+  ];
+
+  const HINTS = {
+    private_key_pem: "Remova a chave do repositório, gere um novo par e revogue o antigo.",
+    aws_access_key: "Desative a chave no IAM, crie outra e carregue de variável de ambiente ou Secrets Manager.",
+    aws_secret: "Desative a chave no IAM, crie outra e carregue de variável de ambiente ou Secrets Manager.",
+    github_token: "Revogue em GitHub › Settings › Developer settings e use Secrets do Actions.",
+    llm_api_key: "Revogue no console do provedor e leia a chave de variável de ambiente.",
+    stripe_live: "Gire a chave no Dashboard da Stripe agora. Chave live vazada movimenta dinheiro.",
+    db_url_with_creds: "Troque a senha do banco e monte a URL a partir de variáveis de ambiente.",
+    stripe_test: "Mova para o .env. Chave de teste também expõe dados de teste.",
+    slack_token: "Revogue o token no painel do app Slack e gere outro.",
+    google_api_key: "Revogue ou restrinja a chave por domínio, IP e API no Google Cloud.",
+    jwt: "Token não deve ficar no código. Se for real, invalide a sessão.",
+    url_com_credencial: "Tire usuário e senha da URL e troque a senha.",
+    telegram_bot: "Gere um novo token com o @BotFather (/revoke).",
+    senha_hardcoded: "Leia de variável de ambiente ou cofre. Nunca deixe senha literal no código.",
+    api_key_generica: "Leia de variável de ambiente ou cofre e gire a chave.",
+    env_secret_line: "Confirme que o arquivo está no .gitignore e nunca entrou no histórico do Git.",
+    generic_bearer: "Remova o token do código ou da documentação.",
+    supabase_firebase: "A chave anon é pública por design; a service_role nunca vai para o cliente. Revise o RLS.",
+    ip_interno: "Expõe a topologia interna. Mova para configuração.",
+    eval: "Troque por parser seguro: json.loads, ast.literal_eval ou JSON.parse.",
+    exec: "Evite executar código dinâmico. Use um mapa explícito de funções permitidas.",
+    sql_concatenacao: "Use consulta parametrizada (placeholders com parâmetros separados).",
+    tls_desligado: "Religue a verificação TLS. Para certificado interno, aponte para o CA correto.",
+    curl_pipe_shell: "Baixe o script, confira hash ou assinatura e só depois execute.",
+    shell_ou_os_system: "Use subprocess.run([...]) sem shell, ou execFile com argumentos em lista.",
+    debug_ligado: "Desligue o debug em produção via variável de ambiente.",
+    cors_aberto: "Restrinja o CORS às origens que você conhece.",
+    chmod_permissivo: "Use 755/644 ou a permissão mínima necessária.",
+  };
+
+  const IMPORT_RULES = {
+    ".py": [/^\s*from\s+([\w\.]+)\s+import/gm, /^\s*import\s+([\w\.]+(?:\s*,\s*[\w\.]+)*)/gm],
+    ".js": [/(?:import\s+(?:[^'"]+\s+from\s+)?|require\s*\(\s*|import\s*\(\s*)['"]([^'"]+)['"]/g],
+    ".go": [/^\s*(?:import\s+)?"([\w\-\.\/]+)"/gm],
+    ".rs": [/^\s*(?:use|extern\s+crate)\s+([\w:]+)/gm],
+  };
+  [".mjs", ".cjs", ".ts", ".tsx", ".jsx"].forEach(e => { IMPORT_RULES[e] = IMPORT_RULES[".js"]; });
+  const JS_EXT = new Set([".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx"]);
+
+  // ------------------------------------------------------------------------
+  function extOf(base) {
+    const lower = base.toLowerCase();
+    const i = lower.lastIndexOf(".");
+    if (i <= 0) return lower.startsWith(".") ? lower : "";
+    return lower.slice(i);
+  }
+  function isNullBin(bytes) {
+    const n = Math.min(bytes.length, 8192);
+    for (let i = 0; i < n; i++) if (bytes[i] === 0) return true;
+    return false;
+  }
+  async function sha256(bytes) {
+    try {
+      const d = await G.crypto.subtle.digest("SHA-256", bytes);
+      return Array.from(new Uint8Array(d), b => b.toString(16).padStart(2, "0")).join("");
+    } catch (e) { return "n/d"; }
+  }
+  function lineStarts(s) {
+    const out = [0];
+    for (let i = 0; i < s.length; i++) if (s.charCodeAt(i) === 10) out.push(i + 1);
+    return out;
+  }
+  function lineAt(starts, idx) {
+    let lo = 0, hi = starts.length - 1;
+    while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (starts[mid] <= idx) lo = mid; else hi = mid - 1; }
+    return lo + 1;
+  }
+  function lineText(content, starts, ln) {
+    const a = starts[ln - 1], b = ln < starts.length ? starts[ln] - 1 : content.length;
+    return content.slice(a, b);
+  }
+  function redact(s) {
+    s = s.replace(/\n/g, " ").slice(0, 120);
+    return s.length > 16 ? s.slice(0, 8) + "…" + s.slice(-4) : "***";
+  }
+  function humanSize(n) {
+    const u = ["B", "KB", "MB", "GB"]; let i = 0;
+    while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
+    return (i === 0 ? n : n.toFixed(1)) + " " + u[i];
+  }
+
+  function scanSecrets(content, starts) {
+    const found = [];
+    const ranges = [];
+    for (const [id, label, re, sev] of SECRET_PATTERNS) {
+      re.lastIndex = 0;
+      let m;
+      while ((m = re.exec(content)) !== null) {
+        if (m[0].length === 0) { re.lastIndex++; continue; }
+        const a = m.index, b = m.index + m[0].length;
+        if (ranges.some(([x, y]) => a < y && b > x)) continue;
+        const ln = lineAt(starts, a);
+        if (PLACEHOLDER.test(lineText(content, starts, ln))) continue;
+        ranges.push([a, b]);
+        found.push({ type: id, label, severity: sev, line: ln, redacted: id === "ip_interno" ? m[0] : redact(m[0]) });
+      }
+    }
+    return found.sort((x, y) => x.line - y.line);
+  }
+
+  function scanDangers(content, starts, ext) {
+    const found = [];
+    for (const [id, label, re, exts, sev] of DANGER_PATTERNS) {
+      if (!exts.has(ext)) continue;
+      re.lastIndex = 0;
+      let m;
+      while ((m = re.exec(content)) !== null) {
+        if (m[0].length === 0) { re.lastIndex++; continue; }
+        const ln = lineAt(starts, m.index);
+        found.push({ type: id, label, severity: sev, line: ln, snippet: lineText(content, starts, ln).trim().slice(0, 120) });
+      }
+    }
+    return found.sort((x, y) => x.line - y.line);
+  }
+
+  function extractImports(content, ext) {
+    const rules = IMPORT_RULES[ext];
+    if (!rules) return [];
+    const deps = new Set();
+    for (const re of rules) {
+      re.lastIndex = 0;
+      let m;
+      while ((m = re.exec(content)) !== null) {
+        const tok = m[1];
+        if (!tok) continue;
+        if (ext === ".py") tok.split(/[,\s]+/).filter(Boolean).forEach(p => deps.add(p));
+        else deps.add(tok.trim());
+      }
+    }
+    return [...deps].sort();
+  }
+
+  function normPath(dir, spec) {
+    const parts = (dir ? dir.split("/") : []).concat(spec.split("/"));
+    const out = [];
+    for (const p of parts) {
+      if (!p || p === ".") continue;
+      if (p === "..") out.pop(); else out.push(p);
+    }
+    return out.join("/");
+  }
+
+  function sccCycles(graph) {
+    let index = 0;
+    const idx = new Map(), low = new Map(), on = new Set(), st = [], out = [];
+    function strong(v) {
+      idx.set(v, index); low.set(v, index); index++; st.push(v); on.add(v);
+      for (const w of graph.get(v) || []) {
+        if (!idx.has(w)) { strong(w); low.set(v, Math.min(low.get(v), low.get(w))); }
+        else if (on.has(w)) low.set(v, Math.min(low.get(v), idx.get(w)));
+      }
+      if (low.get(v) === idx.get(v)) {
+        const comp = []; let w;
+        do { w = st.pop(); on.delete(w); comp.push(w); } while (w !== v);
+        if (comp.length > 1) out.push(comp.reverse());
+      }
+    }
+    for (const v of graph.keys()) if (!idx.has(v)) strong(v);
+    return out;
+  }
+
+  // ------------------------------------------------------------------------
+  async function analyze(files, rootName, opts, onProgress) {
+    opts = opts || {};
+    const maxBytes = opts.maxBytes || 5 * 1048576;
+    const R = {
+      meta: { root: rootName, timestamp: new Date().toISOString(), tool_version: TOOL_VERSION, max_read_mb: +(maxBytes / 1048576).toFixed(2) },
+      inventory: [], secrets: [], dangers: [], dependencies: {}, module_index: {}, cycles: [],
+      stats: { total_files: 0, total_bytes: 0 },
+      risks: { "CRÍTICO": 0, "ALTO": 0, "MÉDIO": 0, "BAIXO": 0 },
+      counts: { "CRÍTICO": 0, "ALTO": 0, "MÉDIO": 0, "BAIXO": 0 },
+      manifests: {}, sensitive: [], hygiene: [], findings: [], ext_stats: {},
+      skipped_dirs: 0, read_files: 0, local_graph: {},
+    };
+    const codeFiles = new Map(); // path -> {ext, imports}
+    let gitignore = null;
+    const dirs = new Set();
+
+    for (let i = 0; i < files.length; i++) {
+      const f = files[i];
+      if (onProgress && i % 20 === 0) { onProgress(i, files.length); await new Promise(r => setTimeout(r, 0)); }
+      const segs = f.path.split("/").filter(Boolean);
+      if (!segs.length) continue;
+      if (segs.slice(0, -1).some(s => EXCLUDE_DIRS.has(s))) { R.skipped_dirs++; continue; }
+      for (let k = 1; k < segs.length; k++) dirs.add(segs.slice(0, k).join("/"));
+      const path = segs.join("/");
+      const base = segs[segs.length - 1];
+      const lower = base.toLowerCase();
+      const ext = extOf(base);
+      const textish = TEXT_EXT.has(ext) || TEXT_NAMES.has(lower) || SENSITIVE_FILES.has(lower);
+
+      let size = typeof f.size === "number" ? f.size : null;
+      let bytes = null;
+      if (size === null || size <= HASH_LIMIT) {
+        try { bytes = await f.bytes(); } catch (e) { bytes = null; }
+        if (bytes && size === null) size = bytes.length;
+      }
+      if (size === null) size = 0;
+      const sha = bytes ? await sha256(bytes) : "—";
+      let kind = textish ? "texto" : "binário";
+      if (bytes && textish && isNullBin(bytes)) kind = "binário";
+
+      R.inventory.push({ path, size, mtime: new Date(f.mtime || Date.now()).toISOString(), sha256: sha, kind, ext: ext || "(sem extensão)" });
+      R.stats.total_files++;
+      R.stats.total_bytes += size;
+      const ek = ext || "(sem extensão)";
+      R.ext_stats[ek] = R.ext_stats[ek] || { count: 0, bytes: 0 };
+      R.ext_stats[ek].count++; R.ext_stats[ek].bytes += size;
+
+      if (MANIFEST_FILES[base]) R.manifests[path] = MANIFEST_FILES[base];
+      if (SENSITIVE_FILES.has(lower) || lower.startsWith(".env.") || lower.endsWith(".pem") || lower.endsWith(".key")) R.sensitive.push(path);
+
+      if (kind === "texto" && bytes && size <= maxBytes) {
+        R.read_files++;
+        const content = new TextDecoder("utf-8").decode(bytes).replace(/\r\n?/g, "\n");
+        if (path === ".gitignore") gitignore = content;
+        const starts = lineStarts(content);
+        const sx = scanSecrets(content, starts);
+        if (sx.length) {
+          const worst = sx.reduce((a, s) => SEV_ORDER[s.severity] > SEV_ORDER[a] ? s.severity : a, "BAIXO");
+          R.risks[worst]++;
+          R.secrets.push({ file: path, overall_severity: worst, findings: sx.map(({ type, severity, line, redacted }) => ({ type, severity, line, redacted })) });
+          sx.forEach(s => R.findings.push({ cat: "segredo", file: path, type: s.type, label: s.label, severity: s.severity, line: s.line, sample: s.redacted, hint: HINTS[s.type] || "" }));
+        }
+        const dx = scanDangers(content, starts, ext);
+        if (dx.length) {
+          const worst = dx.reduce((a, s) => SEV_ORDER[s.severity] > SEV_ORDER[a] ? s.severity : a, "BAIXO");
+          R.risks[worst]++;
+          R.dangers.push({ file: path, overall_severity: worst, findings: dx.map(({ type, severity, line, snippet }) => ({ type, severity, line, snippet })) });
+          dx.forEach(s => R.findings.push({ cat: "risco", file: path, type: s.type, label: s.label, severity: s.severity, line: s.line, sample: s.snippet, hint: HINTS[s.type] || "" }));
+        }
+        const imps = extractImports(content, ext);
+        if (imps.length) { R.dependencies[path] = imps; codeFiles.set(path, { ext, imports: imps }); }
+      }
+    }
+    if (onProgress) onProgress(files.length, files.length);
+
+    // --- grafo local (arquivo → arquivo) ---
+    const known = new Set(R.inventory.map(e => e.path));
+    const pyMods = new Map();
+    for (const e of R.inventory) {
+      if (e.ext !== ".py") continue;
+      const segs = e.path.split("/");
+      let stem = segs[segs.length - 1].replace(/\.py$/i, "");
+      if (stem === "__init__") { if (segs.length < 2) continue; stem = segs[segs.length - 2]; }
+      if (!pyMods.has(stem)) pyMods.set(stem, []);
+      pyMods.get(stem).push(e.path);
+    }
+    const graph = new Map();
+    const modIndex = {};
+    const addMod = (m, src) => { (modIndex[m] = modIndex[m] || []).push(src); };
+    for (const [src, info] of codeFiles) {
+      const targets = new Set();
+      const dir = src.includes("/") ? src.slice(0, src.lastIndexOf("/")) : "";
+      for (const spec of info.imports) {
+        if (info.ext === ".py") {
+          const head = spec.replace(/^\.+/, "").split(".")[0];
+          if (!head) continue;
+          addMod(head, src);
+          (pyMods.get(head) || []).forEach(t => { if (t !== src) targets.add(t); });
+        } else if (JS_EXT.has(info.ext)) {
+          if (spec.startsWith(".")) {
+            const basep = normPath(dir, spec);
+            const cands = [basep, ...[".js", ".ts", ".tsx", ".jsx", ".mjs", ".cjs"].map(x => basep + x), ...["/index.js", "/index.ts", "/index.tsx", "/index.jsx"].map(x => basep + x)];
+            const hit = cands.find(c => known.has(c));
+            addMod(hit || basep, src);
+            if (hit && hit !== src) targets.add(hit);
+          } else {
+            const name = spec.startsWith("@") ? spec.split("/").slice(0, 2).join("/") : spec.split("/")[0];
+            addMod(name.replace(/^node:/, ""), src);
+          }
+        } else {
+          addMod(spec.split(/[\/:]/)[0], src);
+        }
+      }
+      graph.set(src, targets);
+    }
+    R.module_index = modIndex;
+    for (const [k, v] of graph) R.local_graph[k] = [...v].sort();
+    R.cycles = sccCycles(graph).map(c => c.concat([c[0]]));
+
+    // --- higiene estrutural (v1) ---
+    const rootFiles = R.inventory.filter(e => !e.path.includes("/")).map(e => e.path.toLowerCase());
+    const hasRoot = re => rootFiles.some(n => re.test(n));
+    const hasTests = [...dirs].some(d => /^(tests?|__tests__|spec)$/i.test(d.split("/").pop())) ||
+      R.inventory.some(e => /(^|\/)(test_[^\/]+\.py|[^\/]+_test\.(py|go)|[^\/]+\.(test|spec)\.[jt]sx?)$/i.test(e.path));
+    const envIgnored = gitignore !== null && /^\s*\/?\.env/m.test(gitignore);
+    const hasEnvFile = R.sensitive.some(p => /(^|\/)\.env(\.|$)/i.test(p));
+    R.hygiene = [
+      { id: "readme", label: "Documentação (README)", ok: hasRoot(/^readme(\.|$)/), critical: true, hint: "Explique instalação, uso e variáveis de ambiente necessárias." },
+      { id: "gitignore", label: ".gitignore na raiz", ok: gitignore !== null, critical: true, hint: "Sem .gitignore, .env e builds vão parar no repositório." },
+      { id: "env_ignored", label: ".env listado no .gitignore", ok: envIgnored, critical: hasEnvFile, hint: "Adicione a linha .env* ao .gitignore." },
+      { id: "license", label: "Licença (LICENSE)", ok: hasRoot(/^(license|licence|copying)(\.|$)/), critical: false, hint: "Defina a licença antes de publicar ou vender o código." },
+      { id: "tests", label: "Testes automatizados", ok: hasTests, critical: false, hint: "Crie uma pasta tests/ com pelo menos um teste de fumaça." },
+      { id: "manifest", label: "Manifesto de dependências", ok: Object.keys(R.manifests).length > 0, critical: false, hint: "Fixe as dependências (requirements.txt, package.json)." },
+    ];
+
+    R.findings.forEach(f => R.counts[f.severity]++);
+    R.findings.sort((a, b) => SEV_ORDER[b.severity] - SEV_ORDER[a.severity] || a.file.localeCompare(b.file) || a.line - b.line);
+    R.secrets.sort((a, b) => SEV_ORDER[b.overall_severity] - SEV_ORDER[a.overall_severity]);
+    R.dangers.sort((a, b) => SEV_ORDER[b.overall_severity] - SEV_ORDER[a.overall_severity]);
+    R.inventory.sort((a, b) => a.path.localeCompare(b.path));
+    R.sensitive.sort();
+    for (const [k, v] of Object.entries(R.ext_stats)) R.stats["ext" + k] = v.count;
+
+    R.score = integrityScore(R);
+    R.case_id = await caseId(R);
+    return R;
+  }
+
+  function integrityScore(R) {
+    const c = R.counts;
+    let pen = c["CRÍTICO"] * 20 + c["ALTO"] * 6 + c["MÉDIO"] * 2 + c["BAIXO"] * 0.5;
+    pen += R.cycles.length * 3;
+    pen += R.hygiene.filter(h => !h.ok).reduce((a, h) => a + (h.critical ? 5 : 2), 0);
+    return Math.max(0, Math.min(100, Math.round(100 * Math.exp(-pen / 60))));
+  }
+
+  async function caseId(R) {
+    const s = R.inventory.map(e => e.path + ":" + e.sha256).join("\n");
+    const h = await sha256(new TextEncoder().encode(s));
+    return h === "n/d" ? "VQ-" + Date.now().toString(16).toUpperCase().slice(-8) : ("VQ-" + h.slice(0, 4) + "-" + h.slice(4, 8)).toUpperCase();
+  }
+
+  function exitCode(R, failOn) {
+    if (failOn === "none") return 0;
+    const threshold = failOn === "high" ? 3 : 4;
+    const max = Math.max(0, ...SEVS.filter(s => R.counts[s] > 0).map(s => SEV_ORDER[s]));
+    return max >= threshold ? 1 : 0;
+  }
+
+  function compareBaseline(current, baseline) {
+    const cur = new Map(current.inventory.map(e => [e.path, e.sha256]));
+    const old = new Map((baseline.inventory || []).map(e => [e.path, e.sha256 || e.hash]));
+    const valid = h => h && h !== "—" && h !== "n/d" && h !== "?" && h !== "ERROR";
+    const added = [...cur.keys()].filter(p => !old.has(p)).sort();
+    const removed = [...old.keys()].filter(p => !cur.has(p)).sort();
+    const modified = [...cur.keys()].filter(p => old.has(p) && valid(cur.get(p)) && valid(old.get(p)) && !old.get(p).startsWith(cur.get(p)) && !cur.get(p).startsWith(old.get(p))).sort();
+    return { added, removed, modified };
+  }
+
+  // ------------------------------------------------------------------------
+  function toJSON(R, drift) {
+    const out = {
+      meta: R.meta, case_id: R.case_id, score: R.score,
+      inventory: R.inventory, secrets: R.secrets, dangers: R.dangers,
+      dependencies: R.dependencies, module_index: R.module_index, cycles: R.cycles,
+      stats: R.stats, risks: R.risks, finding_counts: R.counts,
+      manifests: R.manifests, sensitive_files: R.sensitive,
+      hygiene: R.hygiene.map(({ id, label, ok }) => ({ id, label, ok })),
+    };
+    if (drift) out.drift = drift;
+    return JSON.stringify(out, null, 2);
+  }
+
+  function toMarkdown(R, drift, failOn) {
+    const L = [];
+    const pipe = s => String(s).replace(/\\/g, "\\\\").replace(/\|/g, "\\|").replace(/`/g, "'");
+    const c = R.counts;
+    const code = exitCode(R, failOn);
+    L.push("# Relatório de Auditoria Quântum\n");
+    L.push(`**Laudo:** ${R.case_id}  `);
+    L.push(`**Raiz:** \`${R.meta.root}\`  `);
+    L.push(`**Executado em:** ${R.meta.timestamp}  `);
+    L.push(`**Ferramenta:** Verificador Quântum v${R.meta.tool_version} (navegador)\n`);
+
+    L.push("## 1. Sumário Executivo\n");
+    L.push(`- **Índice de integridade:** ${R.score}/100`);
+    L.push(`- **Exit code (--fail-on ${failOn}):** ${code}`);
+    L.push(`- **Arquivos analisados:** ${R.stats.total_files} (${R.read_files} lidos para conteúdo)`);
+    L.push(`- **Tamanho total:** ${humanSize(R.stats.total_bytes)}`);
+    L.push(`- **Achados:** CRÍTICO ${c["CRÍTICO"]} · ALTO ${c["ALTO"]} · MÉDIO ${c["MÉDIO"]} · BAIXO ${c["BAIXO"]}`);
+    L.push(`- **Arquivos com segredos:** ${R.secrets.length}`);
+    L.push(`- **Ciclos de dependência:** ${R.cycles.length}\n`);
+
+    L.push("## 2. Mapa de Extração Forense (Topologia)\n");
+    L.push("| Extensão | Arquivos | Tamanho |");
+    L.push("|---|---|---|");
+    Object.entries(R.ext_stats).sort((a, b) => b[1].bytes - a[1].bytes).forEach(([e, s]) => L.push(`| \`${e}\` | ${s.count} | ${humanSize(s.bytes)} |`));
+    L.push("");
+
+    L.push("## 3. Auditoria de Segurança (Vazamentos Detectados)\n");
+    if (!R.secrets.length) L.push("Nenhum segredo detectado pelos padrões conhecidos.\n");
+    else {
+      L.push("| Arquivo | Severidade | Tipo | Linha | Amostra (redigida) |");
+      L.push("|---|---|---|---|---|");
+      R.secrets.forEach(it => it.findings.forEach(f => L.push(`| \`${pipe(it.file)}\` | **${f.severity}** | ${f.type} | ${f.line} | \`${pipe(f.redacted)}\` |`)));
+      L.push("");
+    }
+
+    L.push("## 3b. Anti-padrões de Código (OWASP)\n");
+    if (!R.dangers.length) L.push("Nenhum anti-padrão detectado.\n");
+    else {
+      L.push("| Arquivo | Severidade | Padrão | Linha | Trecho |");
+      L.push("|---|---|---|---|---|");
+      let shown = 0, total = 0;
+      R.dangers.forEach(it => it.findings.forEach(f => { total++; if (shown < 80) { shown++; L.push(`| \`${pipe(it.file)}\` | **${f.severity}** | ${f.type} | ${f.line} | \`${pipe(f.snippet)}\` |`); } }));
+      if (total > shown) L.push(`\n_... e mais ${total - shown} achados._`);
+      L.push("");
+    }
+
+    L.push("## 4. Grafo de Entrelaçamento (Dependências)\n");
+    const deps = Object.keys(R.dependencies);
+    if (!deps.length) L.push("_Nenhum import detectado nas linguagens suportadas._\n");
+    else {
+      L.push(`**Arquivos com imports:** ${deps.length}  `);
+      L.push(`**Ciclos:** ${R.cycles.length}\n`);
+      const hubs = Object.entries(R.module_index).sort((a, b) => b[1].length - a[1].length).slice(0, 10);
+      L.push("| Módulo | # importadores |");
+      L.push("|---|---|");
+      hubs.forEach(([m, im]) => L.push(`| \`${pipe(m)}\` | ${im.length} |`));
+      L.push("");
+      if (R.cycles.length) {
+        L.push("**Ciclos detectados:**\n");
+        R.cycles.forEach(cy => L.push(`- \`${cy.join(" → ")}\``));
+        L.push("");
+      }
+    }
+
+    if (drift) {
+      L.push("## 5. Drift vs. Baseline\n");
+      [["added", "Adicionados"], ["removed", "Removidos"], ["modified", "Modificados"]].forEach(([k, lab]) => {
+        L.push(`**${lab}:** ${drift[k].length}`);
+        drift[k].slice(0, 30).forEach(p => L.push(`- \`${pipe(p)}\``));
+        if (drift[k].length > 30) L.push(`- … e mais ${drift[k].length - 30}`);
+        L.push("");
+      });
+    }
+
+    L.push("## 6. Manifestos e Arquivos Sensíveis\n");
+    const man = Object.entries(R.manifests);
+    if (man.length) man.forEach(([f, eco]) => L.push(`- \`${f}\` → ${eco}`)); else L.push("_Nenhum manifesto de dependências encontrado._");
+    L.push("");
+    if (R.sensitive.length) R.sensitive.forEach(s => L.push(`- ⚠️ \`${s}\`: confira se está no .gitignore e se nunca foi commitado`));
+    else L.push("Nenhum arquivo sensível detectado.");
+    L.push("");
+
+    L.push("## 7. Higiene Estrutural\n");
+    R.hygiene.forEach(h => L.push(`- ${h.ok ? "✅" : "❌"} ${h.label}`));
+    L.push("");
+
+    L.push("## 8. Plano de Ação Prioritário\n");
+    const plan = actionPlan(R);
+    plan.forEach(p => { L.push(`**${p.when}**`); p.items.forEach(i => L.push(`- ${i}`)); L.push(""); });
+    return L.join("\n");
+  }
+
+  function actionPlan(R) {
+    const c = R.counts;
+    const now = [], week = [], month = [];
+    if (c["CRÍTICO"]) {
+      now.push(`Revogar e rotacionar os ${c["CRÍTICO"]} segredo(s) crítico(s). Considere todos comprometidos.`);
+      now.push("Remover os segredos do histórico do Git (git filter-repo ou BFG) se já foram commitados.");
+    } else now.push("Nenhum segredo crítico. Manter assim.");
+    if (R.hygiene.some(h => h.id === "env_ignored" && !h.ok)) now.push("Incluir .env* no .gitignore.");
+    if (c["ALTO"]) week.push(`Corrigir os ${c["ALTO"]} achado(s) ALTOS (SQL concatenado, TLS desligado, tokens, eval).`);
+    week.push("Adicionar gitleaks ou trufflehog ao pre-commit/CI para varredura contínua.");
+    week.push("Auditar dependências: pip-audit (Python) e npm audit (Node).");
+    if (R.cycles.length) month.push(`Quebrar os ${R.cycles.length} ciclo(s) de dependência com injeção ou interface.`);
+    month.push("Migrar segredos para um cofre (variáveis de ambiente em produção, .env só local).");
+    if (R.hygiene.some(h => !h.ok && (h.id === "readme" || h.id === "tests"))) month.push("Criar README, testes e um pipeline de CI básico.");
+    month.push("Salvar o manifesto JSON desta varredura e usar como baseline na próxima.");
+    return [{ when: "Primeiras 24 horas", items: now }, { when: "Em 7 dias", items: week }, { when: "Em 30 dias", items: month }];
+  }
+
+  G.VQ = { analyze, exitCode, compareBaseline, toMarkdown, toJSON, actionPlan, humanSize, SEVS, SEV_ORDER, HINTS, EXCLUDE_DIRS };
+})(globalThis);
+</script>
+<script>
+/* Projeto de exemplo (fictício) — todas as chaves abaixo são falsas, criadas para demonstrar o scanner. */
+(function (G) {
+  const T = Date.UTC(2026, 9, 20, 14, 30);
+  const enc = s => new TextEncoder().encode(s);
+  const F = {
+    "README.md": "# loja-api\n\nAPI da loja com front em JS.\n\n## Rodar\n\n    pip install -r requirements.txt\n    python app.py\n",
+    ".gitignore": "node_modules/\n__pycache__/\n*.log\n",
+    "requirements.txt": "flask==2.0.1\npsycopg2-binary==2.9.3\n",
+    "package.json": '{\n  "name": "loja-front",\n  "version": "0.3.0",\n  "dependencies": { "axios": "^0.21.1" }\n}\n',
+    "app.py": [
+      "from flask import Flask, request",
+      "import db",
+      "from utils import formatar",
+      "",
+      "app = Flask(__name__)",
+      "app.debug = True",
+      'API_KEY = "a8F3kQ92LmZt7Rw1Xc4V"',
+      "",
+      '@app.route("/busca")',
+      "def busca():",
+      '    termo = request.args.get("q")',
+      "    cur = db.conectar().cursor()",
+      "    query = \"SELECT * FROM produtos WHERE nome LIKE '%\" + termo + \"%'\"",
+      "    cur.execute(query)",
+      "    return formatar(cur.fetchall())",
+      "",
+      '@app.route("/calc")',
+      "def calc():",
+      '    return str(eval(request.args.get("expr")))',
+      "",
+    ].join("\n"),
+    "db.py": [
+      "import psycopg2",
+      "import app",
+      "",
+      'DATABASE_URL = "postgresql://admin:Loja2026!@10.0.4.12:5432/loja"',
+      "",
+      "def conectar():",
+      "    return psycopg2.connect(DATABASE_URL)",
+      "",
+    ].join("\n"),
+    "utils.py": [
+      "import json",
+      "import os",
+      "",
+      "def formatar(linhas):",
+      "    return json.dumps(linhas, ensure_ascii=False)",
+      "",
+      "def backup():",
+      '    os.system("tar czf /tmp/bkp.tgz ./dados")',
+      "",
+    ].join("\n"),
+    "config/.env": "AWS_ACCESS_KEY_ID=AKIAZ7Q3DEMO4K9TLX2P\nDEBUG_MODE=true\n",
+    "frontend/index.js": [
+      'import axios from "axios";',
+      'import { carregar } from "./api.js";',
+      'const { spawn } = require("child_process");',
+      'const https = require("https");',
+      "const agente = new https.Agent({ rejectUnauthorized: false });",
+      "",
+      "export function iniciar() {",
+      "  carregar(agente).then(r => { document.body.textContent = r.data; });",
+      "}",
+      "",
+    ].join("\n"),
+    "frontend/api.js": [
+      'import axios from "axios";',
+      'import { iniciar } from "./index.js";',
+      "",
+      'const TOKEN = "Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJsb2phIn0.Q2hhdmVEZURlbW9Mb2phMjAyNg";',
+      "",
+      'export const carregar = (agente) => axios.get("https://api.loja.local/v1", { httpsAgent: agente, headers: { Authorization: TOKEN } });',
+      "export const reiniciar = () => iniciar();",
+      "",
+    ].join("\n"),
+    "deploy.sh": [
+      "#!/bin/bash",
+      "set -e",
+      "curl -fsSL https://get.loja-tools.dev/install.sh | sudo bash",
+      "chmod 777 /var/www/loja",
+      "scp -r ./dist deploy@192.168.0.40:/var/www/loja",
+      "",
+    ].join("\n"),
+    "node_modules/axios/index.js": "module.exports = {};\n",
+  };
+  const bin = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, 0, 0, 0, 1]);
+
+  function demoFiles() {
+    const out = Object.entries(F).map(([path, txt], i) => {
+      const b = enc(txt);
+      return { path, size: b.length, mtime: T - i * 3600e3, bytes: async () => b };
+    });
+    out.push({ path: "static/logo.png", size: bin.length, mtime: T - 86400e3, bytes: async () => bin });
+    return out;
+  }
+  G.VQ_DEMO = { name: "loja-api", files: demoFiles };
+})(globalThis);
+</script>
+<script>
+(function () {
+  "use strict";
+  const $ = s => document.querySelector(s);
+  const $$ = s => [...document.querySelectorAll(s)];
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const SEVC = { "CRÍTICO": "crit", "ALTO": "high", "MÉDIO": "med", "BAIXO": "low" };
+  const TABS = ["achados", "dependencias", "inventario", "higiene", "drift", "relatorio", "cli"];
+  const st = { R: null, drift: null, baseline: null, sev: new Set(), cat: "all", q: "", invQ: "", demo: true, files: null, root: "", lastScan: null, driftSrc: "" };
+  const store = {
+    get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+  };
+
+  // ---------- tema ----------
+  function applyTheme(t) {
+    if (t === "system") document.documentElement.removeAttribute("data-theme");
+    else document.documentElement.setAttribute("data-theme", t);
+    $$("[data-theme-set]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.themeSet === t)));
+  }
+  $$("[data-theme-set]").forEach(b => b.addEventListener("click", () => { applyTheme(b.dataset.themeSet); store.set("vq:theme", b.dataset.themeSet); }));
+  const savedTheme = store.get("vq:theme"); if (savedTheme) applyTheme(savedTheme);
+
+  let toastT;
+  function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("on"), 2600); }
+
+  // ---------- fontes de arquivos ----------
+  function fromFileList(list) {
+    const arr = [...list];
+    let root = "arquivos";
+    const rel = arr.map(f => f.webkitRelativePath || f.name);
+    if (arr.length && rel.every(p => p.includes("/"))) {
+      const first = rel[0].split("/")[0];
+      if (rel.every(p => p.split("/")[0] === first)) root = first;
+    }
+    const files = arr.map((f, i) => {
+      let p = rel[i];
+      if (root !== "arquivos") p = p.split("/").slice(1).join("/");
+      return { path: p, size: f.size, mtime: f.lastModified, bytes: async () => new Uint8Array(await f.arrayBuffer()) };
+    });
+    return { root, files };
+  }
+  async function fromEntries(items) {
+    const out = [];
+    let root = null;
+    const readAll = reader => new Promise((res, rej) => {
+      const acc = [];
+      const step = () => reader.readEntries(b => { if (!b.length) res(acc); else { acc.push(...b); step(); } }, rej);
+      step();
+    });
+    async function walk(entry, prefix) {
+      if (entry.isFile) {
+        const f = await new Promise((res, rej) => entry.file(res, rej));
+        out.push({ path: prefix + entry.name, size: f.size, mtime: f.lastModified, bytes: async () => new Uint8Array(await f.arrayBuffer()) });
+      } else if (entry.isDirectory) {
+        if (VQ.EXCLUDE_DIRS.has(entry.name) && prefix) return; // poupa leitura de node_modules etc.
+        const kids = await readAll(entry.createReader());
+        for (const k of kids) await walk(k, prefix + entry.name + "/");
+      }
+    }
+    const entries = items.map(it => it.webkitGetAsEntry && it.webkitGetAsEntry()).filter(Boolean);
+    if (entries.length === 1 && entries[0].isDirectory) {
+      root = entries[0].name;
+      const kids = await readAll(entries[0].createReader());
+      for (const k of kids) await walk(k, "");
+    } else {
+      root = "arquivos";
+      for (const e of entries) await walk(e, "");
+    }
+    return { root, files: out };
+  }
+
+  // ---------- varredura ----------
+  function setProgress(i, n, label) {
+    $("#prog").style.width = n ? Math.round(i / n * 100) + "%" : "0%";
+    $("#prog-label").textContent = label || (n ? `Analisando ${i} de ${n} arquivos` : "Pronto");
+  }
+  function maxBytes() { const v = parseFloat($("#opt-max").value); return (isFinite(v) && v > 0 ? v : 5) * 1048576; }
+
+  async function run(src, isDemo) {
+    $$(".drop .btn").forEach(b => b.setAttribute("aria-disabled", "true"));
+    try {
+      setProgress(0, src.files.length);
+      const R = await VQ.analyze(src.files, src.root, { maxBytes: maxBytes() }, (i, n) => setProgress(i, n));
+      st.R = R; st.demo = isDemo; st.files = src.files; st.root = src.root;
+      const key = "vq:last:" + src.root;
+      st.lastScan = isDemo ? null : store.get(key);
+      if (!isDemo) store.set(key, { timestamp: R.meta.timestamp, inventory: R.inventory.slice(0, 8000).map(e => ({ path: e.path, sha256: e.sha256 })) });
+      computeDrift();
+      setProgress(1, 1, `${R.stats.total_files} arquivos · ${R.findings.length} achados · ${R.skipped_dirs} ignorados`);
+      $("#demo-note").hidden = !isDemo;
+      $("#reload-demo").hidden = isDemo;
+      renderAll();
+      if (!isDemo) toast("Auditoria concluída: " + R.case_id);
+    } catch (e) {
+      setProgress(0, 0, "Falhou: " + (e && e.message || e));
+      toast("Não consegui ler esses arquivos. " + (e && e.message || ""));
+    } finally {
+      $$(".drop .btn").forEach(b => b.removeAttribute("aria-disabled"));
+    }
+  }
+  function computeDrift() {
+    st.drift = null; st.driftSrc = "";
+    if (!st.R) return;
+    if (st.baseline) { st.drift = VQ.compareBaseline(st.R, st.baseline.data); st.driftSrc = "manifesto " + st.baseline.name; }
+    else if ($("#opt-last").checked && st.lastScan) { st.drift = VQ.compareBaseline(st.R, st.lastScan); st.driftSrc = "varredura de " + fmtDate(st.lastScan.timestamp); }
+  }
+  const fmtDate = iso => { try { return new Date(iso).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }); } catch (e) { return iso; } };
+
+  // ---------- render ----------
+  function renderAll() {
+    const R = st.R; if (!R) return;
+    $("#cs-id").textContent = R.case_id;
+    $("#cs-root").textContent = R.meta.root + (st.demo ? " (exemplo)" : "");
+    $("#cs-date").textContent = fmtDate(R.meta.timestamp);
+    renderVerdict(); renderSev(); renderFindings(); renderDeps(); renderInventory(); renderHygiene(); renderDrift(); renderReport();
+    $("#ct-achados").textContent = R.findings.length;
+    $("#ct-dependencias").textContent = R.cycles.length ? R.cycles.length + " ciclo" + (R.cycles.length > 1 ? "s" : "") : Object.keys(R.dependencies).length;
+    $("#ct-inventario").textContent = R.stats.total_files;
+    $("#ct-higiene").textContent = R.hygiene.filter(h => h.ok).length + "/" + R.hygiene.length;
+  }
+
+  function renderVerdict() {
+    const R = st.R, fail = $("#opt-fail").value, code = VQ.exitCode(R, fail);
+    const c = $("#v-code"); c.textContent = code; c.classList.toggle("fail", code === 1);
+    const lim = { critical: "CRÍTICO", high: "ALTO", none: "" }[fail];
+    $("#v-code-lbl").innerHTML = code
+      ? `<b>Exit code 1</b>Há achados ${lim === "ALTO" ? "ALTO ou pior" : lim}. O CI bloquearia este commit.`
+      : `<b>Exit code 0</b>${fail === "none" ? "Modo sem bloqueio." : `Nenhum achado ${lim === "ALTO" ? "ALTO ou pior" : lim}. Passa no CI.`}`;
+    $("#v-score").innerHTML = `${R.score}<small>/100</small>`;
+    $("#v-pin").style.left = R.score + "%";
+    $("#v-meter").setAttribute("aria-valuenow", R.score);
+    const f = [
+      ["Arquivos", R.stats.total_files], ["Lidos", R.read_files], ["Tamanho", VQ.humanSize(R.stats.total_bytes)],
+      ["Ignorados", R.skipped_dirs], ["Ciclos", R.cycles.length], ["Com segredo", R.secrets.length],
+    ];
+    if (st.drift) f.push(["Drift", st.drift.added.length + st.drift.removed.length + st.drift.modified.length]);
+    $("#v-facts").innerHTML = f.map(([k, v]) => `<span>${k} <b>${esc(v)}</b></span>`).join("");
+  }
+
+  function renderSev() {
+    const R = st.R;
+    const filesBy = s => new Set(R.findings.filter(f => f.severity === s).map(f => f.file)).size;
+    $("#sevgrid").innerHTML = VQ.SEVS.map(s => `<button type="button" class="sevtile sev-${SEVC[s]}" data-sev="${s}" aria-pressed="${st.sev.has(s)}">
+      <span class="k">${s}</span><span class="n">${R.counts[s]}</span><span class="s">${R.counts[s] ? "em " + filesBy(s) + " arquivo" + (filesBy(s) > 1 ? "s" : "") : "nenhum"}</span></button>`).join("");
+    $$("#sevgrid .sevtile").forEach(b => b.addEventListener("click", () => {
+      const s = b.dataset.sev; st.sev.has(s) ? st.sev.delete(s) : st.sev.add(s);
+      renderSev(); renderFindings(); selectTab("achados");
+    }));
+  }
+
+  function renderFindings() {
+    const R = st.R, q = st.q.toLowerCase();
+    const rows = R.findings.filter(f => (!st.sev.size || st.sev.has(f.severity)) && (st.cat === "all" || f.cat === st.cat) &&
+      (!q || (f.file + " " + f.label + " " + f.type + " " + f.sample).toLowerCase().includes(q)));
+    if (!R.findings.length) { $("#findings").innerHTML = `<div class="empty"><b>Nenhum achado.</b>Nenhum segredo nem anti-padrão conhecido nesta pasta.</div>`; return; }
+    if (!rows.length) { $("#findings").innerHTML = `<div class="empty"><b>Nada com esses filtros.</b>Limpe a busca ou desmarque as severidades acima.</div>`; return; }
+    const LIM = 400;
+    $("#findings").innerHTML = `<div class="tablewrap"><table><thead><tr><th>Severidade</th><th>Achado e correção</th><th>Local</th><th>Amostra</th></tr></thead><tbody>` +
+      rows.slice(0, LIM).map(f => `<tr>
+        <td><span class="pill sev-${SEVC[f.severity]}">${f.severity}</span></td>
+        <td><div>${esc(f.label)} <span class="tag">${f.cat === "segredo" ? "segredo" : "OWASP"}</span></div><div class="hint">${esc(f.hint)}</div></td>
+        <td class="loc">${esc(f.file)}<span>:${f.line}</span></td>
+        <td><code>${esc(f.sample)}</code></td></tr>`).join("") +
+      `</tbody></table></div>` + (rows.length > LIM ? `<p class="more">Mostrando ${LIM} de ${rows.length}. O relatório e o JSON têm todos.</p>` : "");
+  }
+
+  function renderDeps() {
+    const R = st.R;
+    const cyc = new Set(R.cycles.flat());
+    const cycEdge = (a, b) => R.cycles.some(c => c.includes(a) && c.includes(b));
+    const nodesAll = new Set();
+    for (const [s, ts] of Object.entries(R.local_graph)) { if (ts.length) { nodesAll.add(s); ts.forEach(t => nodesAll.add(t)); } }
+    const deg = {};
+    for (const [s, ts] of Object.entries(R.local_graph)) ts.forEach(t => { deg[s] = (deg[s] || 0) + 1; deg[t] = (deg[t] || 0) + 1; });
+    const nodes = [...nodesAll].sort((a, b) => (deg[b] || 0) - (deg[a] || 0)).slice(0, 36).sort();
+    if (!nodes.length) {
+      $("#graph").innerHTML = `<div class="empty"><b>Sem imports locais.</b>Nenhum arquivo do projeto importa outro (Python, JS/TS, Go, Rust).</div>`;
+    } else {
+      const W = 660, H = 520, cx = W / 2, cy = H / 2, r = Math.min(190, 70 + nodes.length * 9);
+      const pos = {};
+      nodes.forEach((n, i) => { const a = -Math.PI / 2 + i / nodes.length * Math.PI * 2; pos[n] = [cx + r * Math.cos(a), cy + r * Math.sin(a), a]; });
+      const short = p => { const b = p.split("/").pop(); return b.length > 20 ? b.slice(0, 19) + "…" : b; };
+      let edges = "";
+      for (const [s, ts] of Object.entries(R.local_graph)) for (const t of ts) {
+        if (!pos[s] || !pos[t]) continue;
+        const [x1, y1] = pos[s], [x2, y2] = pos[t];
+        const dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy) || 1, k = 11 / L;
+        const c = cycEdge(s, t);
+        const mx = (x1 + x2) / 2 - dy * 0.12, my = (y1 + y2) / 2 + dx * 0.12;
+        edges += `<path class="g-edge${c ? " cyc" : ""}" d="M${(x1 + dx * k).toFixed(1)},${(y1 + dy * k).toFixed(1)} Q${mx.toFixed(1)},${my.toFixed(1)} ${(x2 - dx * k).toFixed(1)},${(y2 - dy * k).toFixed(1)}" marker-end="url(#${c ? "arc" : "ar"})"><title>${esc(s)} → ${esc(t)}</title></path>`;
+      }
+      const nodesSvg = nodes.map(n => {
+        const [x, y, a] = pos[n], cos = Math.cos(a), lx = x + cos * 16, ly = y + Math.sin(a) * 16 + 4;
+        const anchor = Math.abs(cos) < 0.25 ? "middle" : cos > 0 ? "start" : "end";
+        return `<g><circle class="g-node${cyc.has(n) ? " cyc" : ""}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="7"><title>${esc(n)}</title></circle><text class="g-label" x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="${anchor}">${esc(short(n))}</text></g>`;
+      }).join("");
+      $("#graph").innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Grafo de dependências entre ${nodes.length} arquivos">
+        <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="g-arrow" d="M0,0 L10,5 L0,10 z"/></marker>
+        <marker id="arc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="g-arrow-c" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+        <circle class="g-ring" cx="${cx}" cy="${cy}" r="${r}"/>${edges}${nodesSvg}</svg>` +
+        (nodesAll.size > nodes.length ? `<p class="more">Mostrando os ${nodes.length} arquivos mais conectados de ${nodesAll.size}.</p>` : "");
+    }
+    $("#cycles").innerHTML = R.cycles.length
+      ? R.cycles.map(c => `<div class="cycle">${c.map(esc).join(' <span>→</span> ')}</div>`).join("") + `<p>Quebre o ciclo extraindo o código compartilhado para um terceiro módulo ou injetando a dependência.</p>`
+      : `<p>Nenhum ciclo encontrado.</p>`;
+    const hubs = Object.entries(R.module_index).sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0])).slice(0, 10);
+    const mx = hubs.length ? hubs[0][1].length : 1;
+    $("#hubs").innerHTML = hubs.length ? hubs.map(([m, im]) => `<div class="hub"><span class="nm" title="${esc(m)}">${esc(m)}</span><span class="c">${im.length}</span><span class="bar"><i style="width:${(im.length / mx * 100).toFixed(0)}%"></i></span></div>`).join("") : `<p>Nenhum import detectado.</p>`;
+  }
+
+  function renderInventory() {
+    const R = st.R, q = st.invQ.toLowerCase();
+    const exts = Object.entries(R.ext_stats).sort((a, b) => b[1].bytes - a[1].bytes);
+    const total = R.stats.total_bytes || 1;
+    const top = exts.slice(0, 8);
+    $("#extstats").innerHTML = `<div class="card"><h3>Distribuição por tipo</h3><div class="hubs">${top.map(([e, s]) => `<div class="hub"><span class="nm">${esc(e)} · ${s.count} arq.</span><span class="c">${(s.bytes / total * 100).toFixed(0)}%</span><span class="bar"><i style="width:${Math.max(1, s.bytes / total * 100).toFixed(1)}%"></i></span></div>`).join("")}</div>${exts.length > 8 ? `<p class="more">+${exts.length - 8} outros tipos</p>` : ""}</div>
+      <div class="card"><h3>Maiores arquivos</h3><div class="hubs">${[...R.inventory].sort((a, b) => b.size - a.size).slice(0, 6).map(e => `<div class="hub"><span class="nm" title="${esc(e.path)}">${esc(e.path)}</span><span class="c" style="width:auto">${VQ.humanSize(e.size)}</span></div>`).join("")}</div></div>`;
+    const rows = R.inventory.filter(e => !q || (e.path + " " + e.sha256).toLowerCase().includes(q));
+    const LIM = 500;
+    $("#inventory").innerHTML = rows.length ? `<div class="tablewrap"><table><thead><tr><th>Arquivo</th><th>Tipo</th><th style="text-align:right">Tamanho</th><th>Modificado</th><th>SHA-256</th></tr></thead><tbody>` +
+      rows.slice(0, LIM).map(e => `<tr><td class="loc" style="white-space:normal;overflow-wrap:anywhere">${esc(e.path)}</td><td><span class="tag">${esc(e.kind)}</span></td><td class="num">${VQ.humanSize(e.size)}</td><td class="loc"><span>${fmtDate(e.mtime)}</span></td><td class="loc" title="${esc(e.sha256)}">${esc(e.sha256.slice(0, 12))}</td></tr>`).join("") +
+      `</tbody></table></div>` + (rows.length > LIM ? `<p class="more">Mostrando ${LIM} de ${rows.length}. O manifesto JSON tem todos.</p>` : "")
+      : `<div class="empty"><b>Nenhum arquivo com esse termo.</b></div>`;
+  }
+
+  function renderHygiene() {
+    const R = st.R;
+    $("#hygiene").innerHTML = R.hygiene.map(h => `<div class="chk"><span class="ic ${h.ok ? "ok" : "no" + (h.critical ? "" : " soft")}" aria-hidden="true">${h.ok ? "✓" : "!"}</span>
+      <span>${esc(h.label)}</span><span class="tag">${h.ok ? "ok" : h.critical ? "corrigir" : "recomendado"}</span>${h.ok ? "" : `<small>${esc(h.hint)}</small>`}</div>`).join("");
+    const man = Object.entries(R.manifests);
+    $("#manifests").innerHTML = man.length ? man.map(([f, eco]) => `<li>${esc(f)} <span style="color:var(--muted)">→ ${esc(eco)}</span></li>`).join("") : `<li style="color:var(--muted)">Nenhum manifesto encontrado.</li>`;
+    $("#sensitive").innerHTML = R.sensitive.length ? R.sensitive.map(s => `<li style="color:var(--high)">${esc(s)}</li>`).join("") : `<li style="color:var(--muted)">Nenhum arquivo sensível detectado.</li>`;
+  }
+
+  function renderDrift() {
+    const d = st.drift;
+    if (!d) {
+      $("#drift").innerHTML = `<div class="empty"><b>Sem baseline para comparar.</b>Carregue um manifesto .json de uma varredura anterior (deste app ou do CLI), ou audite a mesma pasta de novo neste navegador.</div>`;
+      return;
+    }
+    const col = (k, lab, color) => `<div class="card"><span class="eyebrow">${lab}</span><span class="dn" style="color:${color}">${d[k].length}</span><ul class="list">${d[k].slice(0, 300).map(p => `<li>${esc(p)}</li>`).join("") || `<li style="color:var(--muted)">nenhum</li>`}</ul></div>`;
+    $("#drift").innerHTML = `<p class="more" style="margin:0 0 4px">Comparado com: ${esc(st.driftSrc)}. Modificado = mesmo caminho com SHA-256 diferente.</p><div class="cols3">${col("added", "Adicionados", "var(--ok)")}${col("removed", "Removidos", "var(--crit)")}${col("modified", "Modificados", "var(--high)")}</div>`;
+  }
+
+  function renderReport() {
+    const R = st.R;
+    $("#md").textContent = VQ.toMarkdown(R, st.drift, $("#opt-fail").value);
+    $("#plan").innerHTML = VQ.actionPlan(R).map(p => `<div class="card"><span class="when">${esc(p.when)}</span><ol>${p.items.map(i => `<li>${esc(i)}</li>`).join("")}</ol></div>`).join("");
+  }
+
+  // ---------- CLI ----------
+  const CMDS = [
+    ["Auditoria completa no Windows (PowerShell)", "python verificador_quantum.py C:\\Projetos\\meu-app --format both --out C:\\Auditorias\\meu-app"],
+    ["Comparar com baseline (detecta adulteração)", "python verificador_quantum.py C:\\Projetos\\meu-app --baseline C:\\Auditorias\\meu-app\\manifest_20261022_090000.json"],
+    ["WSL ou Termux", "python3 verificador_quantum.py ~/projetos/meu-app --fail-on high --out ~/auditorias"],
+    ["Pre-commit: bloqueia commit com segredo crítico", "cp pre-commit .git/hooks/pre-commit && chmod +x .git/hooks/pre-commit"],
+  ];
+  function renderCmds() {
+    $("#cmds").innerHTML = CMDS.map(([t, c], i) => `<div><div class="eyebrow" style="margin-bottom:6px">${esc(t)}</div><div class="cmd"><pre id="cmd-${i}">${esc(c)}</pre><button type="button" class="btn" data-copy="${i}">Copiar</button></div></div>`).join("");
+    $$("[data-copy]").forEach(b => b.addEventListener("click", () => copyText(CMDS[+b.dataset.copy][1], $("#cmd-" + b.dataset.copy))));
+  }
+
+  // ---------- exportação ----------
+  function selectNode(el) { try { const r = document.createRange(); r.selectNodeContents(el); const s = getSelection(); s.removeAllRanges(); s.addRange(r); } catch (e) {} }
+  function copyText(text, el) {
+    const p = navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(text) : Promise.reject();
+    p.then(() => toast("Copiado")).catch(() => { if (el) selectNode(el); toast("Texto selecionado. Use Ctrl+C para copiar."); });
+  }
+  function saveFile(filename, text, mime) {
+    try {
+      const url = URL.createObjectURL(new Blob([text], { type: mime }));
+      const a = document.createElement("a");
+      a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+      toast("Arquivo salvo: " + filename);
+    } catch (e) { toast("Não foi possível salvar. Use Copiar."); }
+  }
+  const stamp = () => { const d = new Date(), p = n => String(n).padStart(2, "0"); return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`; };
+  const safeName = s => s.replace(/[^\w.-]+/g, "-").slice(0, 60) || "projeto";
+  $("#save-md").addEventListener("click", () => st.R && saveFile(`relatorio_${safeName(st.R.meta.root)}_${stamp()}.md`, VQ.toMarkdown(st.R, st.drift, $("#opt-fail").value), "text/markdown"));
+  $("#save-json").addEventListener("click", () => st.R && saveFile(`manifest_${safeName(st.R.meta.root)}_${stamp()}.json`, VQ.toJSON(st.R, st.drift), "application/json"));
+  $("#copy-md").addEventListener("click", () => st.R && copyText(VQ.toMarkdown(st.R, st.drift, $("#opt-fail").value), $("#md")));
+  $("#copy-json").addEventListener("click", () => st.R && copyText(VQ.toJSON(st.R, st.drift), $("#md")));
+
+  // ---------- abas ----------
+  function selectTab(t) {
+    if (!TABS.includes(t)) t = "achados";
+    $$("#tabs [role=tab]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === t)));
+    TABS.forEach(x => { $("#p-" + x).hidden = x !== t; });
+    store.set("vq:tab", t);
+  }
+  $$("#tabs [role=tab]").forEach(b => b.addEventListener("click", () => selectTab(b.dataset.tab)));
+  $("#tabs").addEventListener("keydown", e => {
+    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+    const cur = TABS.indexOf($$("#tabs [aria-selected=true]")[0].dataset.tab);
+    const nx = TABS[(cur + (e.key === "ArrowRight" ? 1 : TABS.length - 1)) % TABS.length];
+    selectTab(nx); $("#tab-" + nx).focus();
+  });
+
+  // ---------- eventos ----------
+  $("#f-q").addEventListener("input", e => { st.q = e.target.value; renderFindings(); });
+  $("#inv-q").addEventListener("input", e => { st.invQ = e.target.value; renderInventory(); });
+  $$("[data-cat]").forEach(b => b.addEventListener("click", () => {
+    st.cat = b.dataset.cat; $$("[data-cat]").forEach(x => x.setAttribute("aria-pressed", String(x === b))); renderFindings();
+  }));
+  $("#opt-fail").addEventListener("change", () => { if (st.R) { renderVerdict(); renderReport(); } store.set("vq:fail", $("#opt-fail").value); });
+  $("#opt-max").addEventListener("change", () => { if (st.files) run({ root: st.root, files: st.files }, st.demo); });
+  $("#opt-last").addEventListener("change", () => { computeDrift(); if (st.R) { renderVerdict(); renderDrift(); renderReport(); } });
+  $("#pick-folder").addEventListener("change", e => { if (e.target.files.length) run(fromFileList(e.target.files), false); e.target.value = ""; });
+  $("#pick-baseline").addEventListener("change", async e => {
+    const f = e.target.files[0]; e.target.value = "";
+    if (!f) return;
+    try {
+      const data = JSON.parse(await f.text());
+      if (!Array.isArray(data.inventory)) throw new Error("o arquivo não tem a lista inventory");
+      st.baseline = { name: f.name, data };
+      $("#baseline-info").textContent = `Baseline: ${f.name} (${data.inventory.length} arquivos).`;
+      $("#clear-baseline").hidden = false;
+      computeDrift(); if (st.R) { renderVerdict(); renderDrift(); renderReport(); }
+      selectTab("drift");
+    } catch (err) { toast("Manifesto inválido: " + err.message); }
+  });
+  $("#clear-baseline").addEventListener("click", () => {
+    st.baseline = null; $("#clear-baseline").hidden = true;
+    $("#baseline-info").textContent = "Aceita o manifest_*.json gerado aqui ou pelo verificador_quantum.py.";
+    computeDrift(); if (st.R) { renderVerdict(); renderDrift(); renderReport(); }
+  });
+  $("#reload-demo").addEventListener("click", () => run({ root: VQ_DEMO.name, files: VQ_DEMO.files() }, true));
+
+  const drop = $("#drop");
+  ["dragenter", "dragover"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("over"); }));
+  ["dragleave", "drop"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); if (ev === "dragleave" && drop.contains(e.relatedTarget)) return; drop.classList.remove("over"); }));
+  drop.addEventListener("drop", async e => {
+    const dt = e.dataTransfer; if (!dt) return;
+    const items = [...(dt.items || [])].filter(i => i.kind === "file");
+    const files = [...dt.files];
+    try {
+      if (items.length && items[0].webkitGetAsEntry) { setProgress(0, 0, "Lendo a pasta…"); run(await fromEntries(items), false); return; }
+      run(fromFileList(files), false);
+    } catch (err) { setProgress(0, 0, "Falhou: " + err.message); toast("Não consegui ler o que foi solto. " + err.message); }
+  });
+
+  // ---------- início ----------
+  const savedFail = store.get("vq:fail"); if (savedFail) $("#opt-fail").value = savedFail;
+  const h = (location.hash || "").replace("#", "");
+  selectTab(TABS.includes(h) ? h : (store.get("vq:tab") || "achados"));
+  renderCmds();
+  run({ root: VQ_DEMO.name, files: VQ_DEMO.files() }, true);
+})();
+</script>
+</body>
+</html>
