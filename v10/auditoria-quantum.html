@@ -810,7 +810,7 @@ pre.doc{margin:0;background:var(--sunken);border:1px solid var(--line);border-ra
 
   function toMarkdown(R, drift, failOn) {
     const L = [];
-    const pipe = s => String(s).replace(/\|/g, "\\|").replace(/`/g, "'");
+    const pipe = s => String(s).replace(/\\/g, "\\\\").replace(/\|/g, "\\|").replace(/`/g, "'");
     const c = R.counts;
     const code = exitCode(R, failOn);
     L.push("# Relatório de Auditoria Quântum\n");
