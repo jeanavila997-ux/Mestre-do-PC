@@ -1233,7 +1233,6 @@ const server = http.createServer(async (req, res) => {
       if (!isAuthorized(req)) return sendJson(res, 403, { success: false, reason: "Cliente não autorizado." }, allowedOrigin);
       const body = await readBody(req, 4096);
       const client = headerValue(req, "x-mestre-client");
-      if (body.enabled === true && !exigirAdmin(req, res, allowedOrigin)) return;
       if (body.enabled === true) {
         if (client === "mcp") {
           if (!body.approvalId) {
