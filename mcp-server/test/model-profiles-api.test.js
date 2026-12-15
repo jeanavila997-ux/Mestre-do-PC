@@ -1,3 +1,4 @@
+import { ADMIN_TEST_ENV } from "./helpers/admin-login.js";
 import test from "node:test";
 import "./helpers/launcher-test-env.js";
 import { dashboardHeaders } from "./helpers/dashboard-session.js";
@@ -31,6 +32,7 @@ test("salvar perfil exige sessão, valida o nome e mostra a Transcrição", asyn
     cwd: join(root, "v10"),
     env: {
       ...process.env,
+      ...ADMIN_TEST_ENV,
       MPC_PORT: String(port),
       MESTRE_PROFILE_OVERRIDES_PATH: join(dir, "overrides.json"),
     },

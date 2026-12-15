@@ -1,4 +1,4 @@
-#!/usr/bin/env pwsh
+﻿#!/usr/bin/env pwsh
 # Wrapper do monitor de marca para a tarefa agendada.
 # Roda uma execução, acrescenta o resultado em logs/brand-monitor.log e repassa o exit code.
 

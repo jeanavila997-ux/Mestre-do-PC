@@ -70,7 +70,7 @@ test("script: BOM, confirmação, desfazer e nada perigoso", async () => {
   const buf = await readFile(SCRIPT);
   assert.deepEqual([...buf.subarray(0, 3)], [0xef, 0xbb, 0xbf]);
   const s = buf.toString("utf8");
-  assert.match(s, /ValidateSet\('diagnostico','otimizar'\)/);
+  assert.match(s, /ValidateSet\('diagnostico','analisar','otimizar'\)/);
   assert.match(s, /if \(-not \$Confirmar\)/);
   assert.match(s, /desfazer\.ps1/);
   assert.match(s, /rodar-como-admin\.ps1/);

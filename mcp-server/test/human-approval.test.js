@@ -1,4 +1,5 @@
 import test from "node:test";
+import { ADMIN_TEST_ENV } from "./helpers/admin-login.js";
 import { TEST_MCP_TOKEN } from "./helpers/launcher-test-env.js";
 import { dashboardHeaders, readDashboardSession } from "./helpers/dashboard-session.js";
 import assert from "node:assert/strict";
@@ -31,7 +32,7 @@ async function startLauncher(t, extraEnv = {}) {
   const base = `http://127.0.0.1:${port}`;
   const child = spawn(process.execPath, [join(root, "v10", "launcher.js")], {
     cwd: join(root, "v10"),
-    env: { ...process.env, MPC_PORT: String(port), ...extraEnv },
+    env: { ...process.env, ...ADMIN_TEST_ENV, MPC_PORT: String(port), ...extraEnv },
     windowsHide: true,
     stdio: "ignore",
   });

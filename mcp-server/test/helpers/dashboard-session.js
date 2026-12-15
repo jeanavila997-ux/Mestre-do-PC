@@ -1,4 +1,5 @@
 import http from "node:http";
+import { adminCookie } from "./admin-login.js";
 
 function rawRequest(base, path, headers) {
   const url = new URL(path, base);
@@ -38,6 +39,7 @@ export async function dashboardHeaders(base, extra = {}) {
     "X-Mestre-Client": "v10-web",
     Origin: base,
     "X-Mestre-Session": token,
+    Cookie: await adminCookie(base),
     ...extra,
   };
 }
