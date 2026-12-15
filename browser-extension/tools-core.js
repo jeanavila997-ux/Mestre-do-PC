@@ -613,3 +613,52 @@ export function isAnalyzableUrl(url = "") {
     return false;
   }
 }
+
+const SEV_ORDEM = { alta: 0, media: 1, baixa: 2, info: 3 };
+const NOME_SEGREDO_RE = /(token|jwt|secret|api[_-]?key|apikey|bearer|credential|passw|senha|auth)/i;
+
+/**
+ * Auditoria azul passiva de uma página (dados de collectSecurityInfo).
+ * Só aponta o que o dono da página deve corrigir; não testa nem ataca nada.
+ * Devolve [{ id, severidade: alta|media|baixa|info, titulo, detalhe, correcao }].
+ */
+export function auditarSegurancaPagina(info = {}) {
+  const f = [];
+  const add = (id, severidade, titulo, detalhe, correcao) => f.push({ id, severidade, titulo, detalhe, correcao });
+  const h = info.headers || {};
+  const https = info.https === true;
+  const csp = h["content-security-policy"] || info.metaCsp || "";
+  if (!https) add("sem-https", "alta", "Página sem HTTPS", "O tráfego pode ser lido ou alterado na rede.", "Sirva o site só por HTTPS e redirecione http para https.");
+  if (info.headersLidos) {
+    if (https && !h["strict-transport-security"]) add("sem-hsts", "media", "Sem HSTS", "O navegador aceita voltar para http.", "Envie Strict-Transport-Security: max-age=31536000; includeSubDomains.");
+    if (!csp) add("sem-csp", "media", "Sem Content-Security-Policy", "Qualquer script injetado roda sem restrição.", "Defina uma CSP começando por default-src 'self'.");
+    else if (/'unsafe-inline'|'unsafe-eval'/.test(csp) && /script-src|default-src/.test(csp)) add("csp-fraca", "media", "CSP permite unsafe-inline/unsafe-eval", "Isso reduz muito a proteção contra XSS.", "Troque por nonces ou hashes nos scripts.");
+    if (!h["x-frame-options"] && !/frame-ancestors/.test(csp)) add("sem-clickjacking", "media", "Sem proteção contra clickjacking", "A página pode ser embutida em outro site.", "Use X-Frame-Options: DENY ou CSP frame-ancestors 'none'.");
+    if (!/nosniff/i.test(h["x-content-type-options"] || "")) add("sem-nosniff", "baixa", "Sem X-Content-Type-Options: nosniff", "O navegador pode adivinhar o tipo dos arquivos.", "Envie X-Content-Type-Options: nosniff.");
+    if (!h["referrer-policy"]) add("sem-referrer", "baixa", "Sem Referrer-Policy", "URLs completas podem vazar para outros sites.", "Use Referrer-Policy: strict-origin-when-cross-origin.");
+    if (h["x-powered-by"]) add("x-powered-by", "info", "Cabeçalho X-Powered-By visível", `Revela a tecnologia (${String(h["x-powered-by"]).slice(0, 60)}).`, "Remova o cabeçalho no servidor.");
+  } else {
+    add("cabecalhos-nao-lidos", "info", "Cabeçalhos não puderam ser lidos", "O servidor não respondeu ao HEAD da própria página.", "Confira os cabeçalhos com a aba Rede do DevTools.");
+  }
+  if (https && (info.mista || []).length) add("conteudo-misto", "alta", `Conteúdo misto (${info.mista.length})`, `Recursos http numa página https: ${info.mista.slice(0, 5).join(", ")}.`, "Troque esses recursos por https.");
+  const senhaHttp = (info.formsSenha || []).filter((x) => x.acaoHttp).length;
+  if (senhaHttp) add("senha-em-http", "alta", "Campo de senha enviado por http", `${senhaHttp} formulário(s) de senha sem HTTPS.`, "Envie o formulário por https.");
+  const semSri = (info.scriptsTerceiros || []).filter((s) => s.semSri);
+  if (semSri.length) add("script-sem-sri", "media", `Scripts de terceiros sem SRI (${semSri.length})`, `Hosts: ${[...new Set(semSri.map((s) => s.host))].slice(0, 6).join(", ")}.`, "Adicione integrity + crossorigin ou hospede o arquivo.");
+  if ((info.iframesSemSandbox || 0) > 0) add("iframe-sem-sandbox", "baixa", `iframes externos sem sandbox (${info.iframesSemSandbox})`, "Conteúdo de terceiros roda com poderes demais.", "Adicione o atributo sandbox com só o necessário.");
+  if ((info.blankSemNoopener || 0) > 0) add("blank-sem-noopener", "baixa", `Links target=_blank sem rel=noopener (${info.blankSemNoopener})`, "Navegadores atuais já isolam, mas versões antigas não.", "Use rel=\"noopener noreferrer\".");
+  f.push(...auditarArmazenamento(info));
+  return f.sort((a, b) => SEV_ORDEM[a.severidade] - SEV_ORDEM[b.severidade]);
+}
+
+/** Cookies e storage: só nomes e tamanhos; nunca valores. */
+export function auditarArmazenamento(info = {}) {
+  const f = [];
+  const jwts = [...(info.localStorage || []), ...(info.sessionStorage || [])].filter((e) => e.pareceJwt);
+  if (jwts.length) f.push({ id: "jwt-no-storage", severidade: "alta", titulo: `Token (JWT) em localStorage/sessionStorage (${jwts.length})`, detalhe: `Chaves: ${jwts.slice(0, 5).map((e) => e.nome).join(", ")}. Qualquer XSS consegue ler.`, correcao: "Guarde a sessão em cookie HttpOnly; Secure; SameSite." });
+  const segredos = [...(info.localStorage || []), ...(info.sessionStorage || [])].filter((e) => !e.pareceJwt && NOME_SEGREDO_RE.test(e.nome) && e.tamanho > 8);
+  if (segredos.length) f.push({ id: "segredo-no-storage", severidade: "media", titulo: `Chaves com nome de segredo no storage (${segredos.length})`, detalhe: `Nomes: ${segredos.slice(0, 6).map((e) => e.nome).join(", ")}.`, correcao: "Não guarde tokens ou chaves de API no navegador; use cookie HttpOnly." });
+  const visiveis = (info.cookieNomes || []).filter((n) => NOME_SEGREDO_RE.test(n) || /^(sess|sid|php?sessid|connect\.sid)/i.test(n));
+  if (visiveis.length) f.push({ id: "cookie-sessao-legivel", severidade: "media", titulo: `Cookie de sessão legível por script (${visiveis.length})`, detalhe: `Nomes: ${visiveis.slice(0, 6).join(", ")}. Sem HttpOnly, um XSS rouba a sessão.`, correcao: "Marque o cookie como HttpOnly; Secure; SameSite=Lax/Strict." });
+  return f;
+}
