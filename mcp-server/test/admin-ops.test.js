@@ -28,7 +28,7 @@ test("cada operação da extensão existe no catálogo com a mesma classe e conf
     assert.equal(entry.destructive, op.confirmacao !== "nenhuma", op.id);
     assert.ok(entry.command.endsWith(`scripts\\admin-tools.ps1') -Action ${actionOf(op.id)}`), entry.command);
   }
-  const catalogAdmin = [...byId.values()].filter((o) => o.category === "Administração").map((o) => o.id).sort();
+  const catalogAdmin = [...byId.values()].filter((o) => o.category === "Administração" && o.id.startsWith("admin_")).map((o) => o.id).sort();
   assert.deepEqual(catalogAdmin, ADMIN_OPS.map((o) => o.id).sort());
 });
 

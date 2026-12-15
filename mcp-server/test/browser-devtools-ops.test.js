@@ -1,3 +1,4 @@
+import { ADMIN_TEST_ENV } from "./helpers/admin-login.js";
 import test from "node:test";
 import { TEST_MCP_TOKEN } from "./helpers/launcher-test-env.js";
 import assert from "node:assert/strict";
@@ -99,7 +100,7 @@ test("/classify aprova ids de navegador e marca fechar-abas como destrutivo", as
   const base = `http://127.0.0.1:${port}`;
   const child = spawn(process.execPath, [join(root, "v10", "launcher.js")], {
     cwd: join(root, "v10"),
-    env: { ...process.env, MPC_PORT: String(port) },
+    env: { ...process.env, ...ADMIN_TEST_ENV, MPC_PORT: String(port) },
     windowsHide: true,
     stdio: "ignore",
   });

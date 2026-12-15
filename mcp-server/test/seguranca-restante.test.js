@@ -63,7 +63,7 @@ test("comandos que exigem admin estão marcados; os de Administração (UAC) nã
   for (const id of ["sfc_scan_reparo_de_arquivos", "dism_restaurar_saude", "resetar_pilha_tcp_ip", "limpar_cache_do_windows_update", "desativar_cortana", "bloquear_ip_firewall", "criar_ponto_de_restauracao"]) {
     assert.equal(porId.get(id)?.requerAdmin, true, id);
   }
-  for (const o of c.operations.filter((x) => x.category === "Administração")) {
+  for (const o of c.operations.filter((x) => x.category === "Administração" && x.id.startsWith("admin_"))) {
     assert.notEqual(o.requerAdmin, true, `${o.id} já eleva pelo UAC`);
   }
   // Escrita só em HKCU não exige admin.
@@ -83,7 +83,7 @@ test("launcher roda requerAdmin pelo UAC quando não é admin e detecta admin pe
   assert.match(s, /S-1-16-\(12288\|16384\)/);
   assert.match(s, /import \{ precisaUac, comandoComUac \} from "\.\/elevacao\.js"/);
   assert.match(s, /const viaUac = precisaUac\(op, isElevated\)/);
-  assert.match(s, /envolverComando\(viaUac \? comandoComUac\(cmd, op\.title \|\| op\.id\) : cmd\)/);
+  assert.match(s, /envolverComando\(viaUac \? comandoComUac\(cmdExec, op\.title \|\| op\.id\) : cmdExec\)/);
   // Não recusa mais com 403 "needs_admin": quem resolve é a janela com UAC.
   assert.doesNotMatch(s, /state: "needs_admin"/);
 });

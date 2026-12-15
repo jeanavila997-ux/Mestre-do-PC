@@ -52,7 +52,7 @@ const APPROVAL_TTL_MS = Math.min(120_000, Math.max(1, Number(process.env.MESTRE_
 const approvals = createApprovalStore({ ttlMs: APPROVAL_TTL_MS });
 const PROJECT_DIR = join(__dirname, "..");
 // Login do administrador (dono): exigido para ligar o Modo Livre e aprovar comandos.
-const adminAuth = criarAdminAuth({ arquivo: join(PROJECT_DIR, "data", "admin.json") });
+const adminAuth = criarAdminAuth({ arquivo: process.env.MESTRE_ADMIN_FILE || join(PROJECT_DIR, "data", "admin.json") });
 const ADMIN_TTL_SEG = 8 * 60 * 60;
 /**
  * Token da extensão do navegador. Prioridade: variável de ambiente
@@ -1233,7 +1233,9 @@ const server = http.createServer(async (req, res) => {
       if (!isAuthorized(req)) return sendJson(res, 403, { success: false, reason: "Cliente não autorizado." }, allowedOrigin);
       const body = await readBody(req, 4096);
       const client = headerValue(req, "x-mestre-client");
-      if (body.enabled === true && !exigirAdmin(req, res, allowedOrigin)) return;
+      // Pela interface liga só com o login de administrador. O cliente mcp só pede:
+      // quem libera é a aprovação de uso único, que também exige o login (/aprovacoes/:id/permitir).
+      if (body.enabled === true && client !== "mcp" && !exigirAdmin(req, res, allowedOrigin)) return;
       if (body.enabled === true) {
         if (client === "mcp") {
           if (!body.approvalId) {

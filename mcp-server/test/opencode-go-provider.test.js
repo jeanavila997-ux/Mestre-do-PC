@@ -1,3 +1,4 @@
+import { ADMIN_TEST_ENV } from "./helpers/admin-login.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, writeFileSync } from "node:fs";
@@ -237,6 +238,7 @@ test("POST /providers/chat sem chave responde 400 e o launcher continua no ar", 
     cwd: join(root, "v10"),
     env: {
       ...process.env,
+      ...ADMIN_TEST_ENV,
       MPC_PORT: String(port),
       MPC_PROVIDERS_FILE: join(mkdtempSync(join(tmpdir(), "opencode-go-spawn-")), "providers.json"),
       OPENCODE_GO_API_KEY: "",
