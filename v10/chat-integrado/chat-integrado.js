@@ -2323,7 +2323,7 @@ async function openLocalModelInstaller(requestText = "") {
       progressBody.textContent = `Instalado: ${entry.model} (${index + 1}/${selected.length}).`;
     }
 
-    const [tags, running] = await Promise.all([apiGet("/ollama/tags"), apiGet("/ollama/ps")]);
+    const [tags, running] = await Promise.all([apiGet("/ollama/tags").catch(() => ({ models: [] })), apiGet("/ollama/ps").catch(() => ({ models: [] }))]);
     await loadProfiles();
     const installedNames = (tags.models || []).map((entry) => entry.name || entry.model).filter(Boolean);
     const runningNames = (running.models || []).map((entry) => {

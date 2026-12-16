@@ -1,4 +1,4 @@
-#requires -Version 5.1
+﻿#requires -Version 5.1
 <#
 .SYNOPSIS
   Lista todos os defeitos do projeto Mestre do PC (varredura somente leitura).
@@ -21,7 +21,7 @@
    8. TODOs pendentes (TODO/FIXME/HACK/XXX)
    9. Testes unitarios de v10 (node --test)
 
-  Nao modifica nenhum arquivo. Nao executa comandos da whitelist.
+  Nao modifica os arquivos do projeto; o passo 9 executa a suite de testes unitarios, que escreve logs de auditoria. Nao executa comandos da whitelist.
 
 .PARAMETER Root
   Pasta raiz do projeto. Padrao: $env:MESTRE_PROJETO_PATH ou a pasta pai de scripts\.
@@ -175,7 +175,7 @@ foreach ($f in $jsonFiles) {
     continue
   }
   try {
-    $null = (Read-TextFile $f.FullName) | ConvertFrom-Json -Depth 100 -ErrorAction Stop
+    $null = (Read-TextFile $f.FullName) | ConvertFrom-Json -ErrorAction Stop
   } catch {
     $msg = $_.Exception.Message -replace '\s+', ' '
     if ($msg.Length -gt 160) { $msg = $msg.Substring(0, 160) + '...' }
@@ -190,7 +190,7 @@ $opsPath = Join-Path $Root 'v10\allowed-operations.json'
 $antes = $script:defeitos.Count
 if (Test-Path -LiteralPath $opsPath) {
   $opsData = $null
-  try { $opsData = (Read-TextFile $opsPath) | ConvertFrom-Json -Depth 100 -ErrorAction Stop } catch { }
+  try { $opsData = (Read-TextFile $opsPath) | ConvertFrom-Json -ErrorAction Stop } catch { }
   if (-not $opsData) {
     Add-Defeito -Sev 'CRITICO' -Area 'Whitelist' -Msg 'Nao foi possivel carregar allowed-operations.json' -File 'v10\allowed-operations.json'
   } else {
@@ -257,7 +257,7 @@ foreach ($sf in $skillFiles) {
   $full = Join-Path $Root $sf.Rel
   if (-not (Test-Path -LiteralPath $full)) { continue }
   $data = $null
-  try { $data = (Read-TextFile $full) | ConvertFrom-Json -Depth 100 -ErrorAction Stop } catch { continue }
+  try { $data = (Read-TextFile $full) | ConvertFrom-Json -ErrorAction Stop } catch { continue }
   $items = @($data.items)
   Write-Host ("  {0}: {1} itens." -f $sf.Label, $items.Count) -ForegroundColor DarkGray
   $dups = $items | Group-Object id | Where-Object { $_.Count -gt 1 }

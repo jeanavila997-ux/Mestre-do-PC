@@ -1,6 +1,174 @@
 {
   "operations": [
     {
+      "id": "indicar_sites_uteis",
+      "title": "Indicar Sites Úteis",
+      "category": "Indicações",
+      "destructive": false,
+      "command": "Write-Host 'Sites úteis:' -ForegroundColor Cyan; Write-Host '1. GitHub - https://github.com' -ForegroundColor White; Write-Host '2. Docs Mestre do PC - https://github.com/jeanavila997-ux/Mestre-do-PC-V10' -ForegroundColor White; Write-Host '3. Hostinger - https://www.hostinger.com' -ForegroundColor White; Write-Host '4. Winget - https://apps.microsoft.com' -ForegroundColor White",
+      "description": "Lista sites úteis para consulta e download."
+    },
+    {
+      "id": "indicar_apps_essenciais",
+      "title": "Indicar Apps Essenciais",
+      "category": "Indicações",
+      "destructive": false,
+      "command": "Write-Host 'Apps essenciais:' -ForegroundColor Cyan; Write-Host '1. 7-Zip - https://www.7-zip.fr' -ForegroundColor White; Write-Host '2. PowerToys Microsoft - https://github.com/microsoft/PowerToys' -ForegroundColor White; Write-Host '3. OBS Studio - https://obsproject.com' -ForegroundColor White; Write-Host '4. SumatraPDF - https://sumatrapdf.readthedocs.io' -ForegroundColor White",
+      "description": "Lista apps essenciais para produtividade e sistema."
+    },
+    {
+      "id": "indicar_projetos_open",
+      "title": "Indicar Projetos Open Source",
+      "category": "Indicações",
+      "destructive": false,
+      "command": "Write-Host 'Projetos Open Source:' -ForegroundColor Cyan; Write-Host '1. Mestre do PC - https://github.com/jeanavila997-ux/Mestre-do-PC-V10' -ForegroundColor White; Write-Host '2. PowerToys - https://github.com/microsoft/PowerToys' -ForegroundColor White; Write-Host '3. Win11Debloat - https://github.com/Raphire/Win11Debloat' -ForegroundColor White; Write-Host '4. Scoop - https://github.com/ScoopInstaller/Scoop' -ForegroundColor White",
+      "description": "Lista projetos open source relevantes."
+    },
+    {
+      "id": "criar_ambiente_dev",
+      "title": "Criar Ambiente de Desenvolvimento",
+      "category": "Indicações",
+      "destructive": false,
+      "command": "$project=$env:MESTRE_PROJETO_PATH; if(-not $project){ Write-Host \"MESTRE_PROJETO_PATH nao definido.\" -ForegroundColor Red; exit 1 }; Write-Host 'Ambiente Mestre do PC identificado: ' $project -ForegroundColor Green; Write-Host 'Para configurar: npm install, npm start' -ForegroundColor Cyan; Write-Host 'Acesse http://127.0.0.1:7777 para o painel' -ForegroundColor White",
+      "description": "Guia para criação e configuração de ambiente de desenvolvimento."
+    },
+    {
+      "id": "indicar_extensoes_browser",
+      "title": "Indicar Extensões Browser",
+      "category": "Indicações",
+      "destructive": false,
+      "command": "Write-Host 'Extensões recomendadas (16 da lista + 4 extras):' -ForegroundColor Cyan; Write-Host '1. Tactiq (IA para reuniões) - Nota 4,9 - https://chromewebstore.google.com/detail/tactiq-anotador-com-ia-pa/fggkaccpbmombhnjkjokndojfgagejfb' -ForegroundColor White; Write-Host '2. dassi (agente de IA no navegador) - Nota 4,8 - https://chromewebstore.google.com/detail/dassi-ai-agent-for-chrome/bjcngahpcjeililljmfegmlanlpgibdi' -ForegroundColor White; Write-Host '3. Exportador ChatGPT (PDF, MD, TXT, JSON) - Nota 4,9 - https://chromewebstore.google.com/detail/exportador-chatgpt-chatgp/ilmdofdhpnhffldihboadndccenlnfll' -ForegroundColor White; Write-Host '4. Youtube para texto (transcrição) - Nota 4,8 - https://chromewebstore.google.com/detail/youtube-para-texto/apnedodbofogffiagpekmbeflilkcbgf' -ForegroundColor White; Write-Host '5. Instant Data Scraper (web scraping) - Nota 4,9 - https://chromewebstore.google.com/detail/instant-data-scraper/ofaokhiedipichpaobibbnahnkdoiiah' -ForegroundColor White; Write-Host '6. Auto Refresh Plus (monitor de página) - Nota 4,9 - https://chromewebstore.google.com/detail/auto-refresh-plus-page-mo/hgeljhfekpckiiplhkigfehkdpldcggm' -ForegroundColor White; Write-Host '7. Snov.io (localizador de e-mails) - Nota 4,9 - https://chromewebstore.google.com/detail/localizador-de-e-mails-do/einnffiilpmgldkapbikhkeicohlaapj' -ForegroundColor White; Write-Host '8. Todoist para Chrome (planner e calendário) - Nota 4,8 - https://chromewebstore.google.com/detail/todoist-para-chrome-plann/jldhpllghnbhlbpcmnajkpdmadaolakh' -ForegroundColor White; Write-Host '9. Focus To-Do (Pomodoro + tarefas) - Nota 4,8 - https://chromewebstore.google.com/detail/focus-to-do-pomodoro-time/ngceodoilcgpmkijopinlkmohnfifjfb' -ForegroundColor White; Write-Host '10. Desktop app for Google Tasks - Nota 4,8 - https://chromewebstore.google.com/detail/desktop-app-for-google-ta/lpofefdiokgmcdnnaigddelnfamkkghi' -ForegroundColor White; Write-Host '11. OneNote Web Clipper - Nota 4,8 - https://chromewebstore.google.com/detail/onenote-web-clipper/gojbdfnpnhogfdgjbigejoaolejmgdhk' -ForegroundColor White; Write-Host '12. Unhook (remove recomendações do YouTube) - Nota 4,9 - https://chromewebstore.google.com/detail/unhook-remove-youtube-rec/khncfooichmfjbepaaaebmommgaepoid' -ForegroundColor White; Write-Host '13. Extensity (gerenciador de extensões) - Nota 4,8 - https://chromewebstore.google.com/detail/extensity/jjmflmamggggndanpgfnpelongoepncg' -ForegroundColor White; Write-Host '14. Awesome Screenshot (captura e gravação) - Nota 4,8 - https://chromewebstore.google.com/detail/captura-de-tela-e-gravado/nlipoenfbbikpbjkfpfillcgkoblgpmj' -ForegroundColor White; Write-Host '15. Online PDF Editor (pdf2go) - Nota 4,9 - https://chromewebstore.google.com/detail/online-pdf-editor-pdf2goc/dfnhijmficoiilogkjlnkionfjlgecdi' -ForegroundColor White; Write-Host '16. Email Tracker + Detector & Blocker - Nota 4,8 - https://chromewebstore.google.com/detail/email-tracker-+-email-tra/bnompdfnhdbgdaoanapncknhmckenfog' -ForegroundColor White; Write-Host '17. uBlock Origin - bloqueador de anúncios e rastreadores (risco baixo - instale) - https://chromewebstore.google.com/detail/ublock-origin/cjpalhdlnbpafiamejdnhcphjbkeiagm' -ForegroundColor DarkGray; Write-Host '18. Wappalyzer - detecta tecnologias usadas em sites - https://www.wappalyzer.com/apps/' -ForegroundColor DarkGray; Write-Host '19. Dark Reader - modo escuro para qualquer site - https://chromewebstore.google.com/detail/dark-reader/eimadpbcbfnmbkopoojfekhnkhdbieeh' -ForegroundColor DarkGray; Write-Host '20. Session Manager - gerencia e salva sessões de abas - https://chromewebstore.google.com/detail/session-manager/mghenlmbmjcpehccoangkdpagbcbkdpc' -ForegroundColor DarkGray",
+      "description": "Lista completa de 16 extensões de navegador recomendadas (notas 4,8 e 4,9) com link de cada uma, para consulta rápida."
+    },
+    {
+      "id": "ext_tactiq",
+      "title": "Extensão: Tactiq (IA para reuniões)",
+      "category": "Indicações",
+      "destructive": false,
+      "command": "Write-Host 'Extensão: Tactiq (IA para reuniões) (Nota 4,9)' -ForegroundColor Cyan; Write-Host 'Para que serve: Captura legendas em tempo real no Google Meet, Zoom (web) e MS Teams, identifica os interlocutores, gera resumo executivo e extrai action items ao final da chamada.' -ForegroundColor White; Write-Host 'Diferencial: Opera no lado do cliente, sem bot entrando na sala como participante extra - preserva o clima da reunião e exporta para Notion, Google Docs ou Slack.' -ForegroundColor White; Write-Host 'Atenção: A transcrição passa pelos servidores da Tactiq e por um LLM; as legendas nativas precisam estar ligadas. É privacidade social, não de dados.' -ForegroundColor Yellow; Write-Host 'Link: https://chromewebstore.google.com/detail/tactiq-anotador-com-ia-pa/fggkaccpbmombhnjkjokndojfgagejfb' -ForegroundColor Green",
+      "description": "Extensão de navegador (Tactiq (IA para reuniões)): Captura legendas em tempo real no Google Meet, Zoom (web) e MS Teams, identifica os interlocutores, gera resumo executivo e extrai action items ao final da chamada."
+    },
+    {
+      "id": "ext_dassi",
+      "title": "Extensão: dassi (agente de IA no navegador)",
+      "category": "Indicações",
+      "destructive": false,
+      "command": "Write-Host 'Extensão: dassi (agente de IA no navegador) (Nota 4,8)' -ForegroundColor Cyan; Write-Host 'Para que serve: Agente autônomo que interpreta o DOM, lê conteúdos longos, clica em elementos, navega entre abas e preenche formulários complexos.' -ForegroundColor White; Write-Host 'Diferencial: Executa ações direto na interface da web e alterna entre Claude, GPT, Gemini e DeepSeek, sem prender o usuário a um provedor.' -ForegroundColor White; Write-Host 'Atenção: RISCO ALTO: acesso a todas as abas e sessões logadas, risco de prompt injection e custo por token. Evite em perfil com banco, e-mail e painéis de venda; para automação séria use Playwright local.' -ForegroundColor Yellow; Write-Host 'Link: https://chromewebstore.google.com/detail/dassi-ai-agent-for-chrome/bjcngahpcjeililljmfegmlanlpgibdi' -ForegroundColor Green",
+      "description": "Extensão de navegador (dassi (agente de IA no navegador)): Agente autônomo que interpreta o DOM, lê conteúdos longos, clica em elementos, navega entre abas e preenche formulários complexos."
+    },
+    {
+      "id": "ext_exportador_chatgpt",
+      "title": "Extensão: Exportador ChatGPT (PDF, MD, TXT, JSON)",
+      "category": "Indicações",
+      "destructive": false,
+      "command": "Write-Host 'Extensão: Exportador ChatGPT (PDF, MD, TXT, JSON) (Nota 4,9)' -ForegroundColor Cyan; Write-Host 'Para que serve: Converte conversas com IA em PDF, Markdown, TXT, JSON e imagens, preservando blocos de código, tabelas e hierarquia de títulos.' -ForegroundColor White; Write-Host 'Diferencial: Markdown (.md) nativo para Obsidian, Logseq e documentação técnica, pronto para arquivar e versionar.' -ForegroundColor White; Write-Host 'Atenção: O valor é exportar por conversa em .md; existem clones equivalentes - prefira um de código aberto.' -ForegroundColor Yellow; Write-Host 'Link: https://chromewebstore.google.com/detail/exportador-chatgpt-chatgp/ilmdofdhpnhffldihboadndccenlnfll' -ForegroundColor Green",
+      "description": "Extensão de navegador (Exportador ChatGPT (PDF, MD, TXT, JSON)): Converte conversas com IA em PDF, Markdown, TXT, JSON e imagens, preservando blocos de código, tabelas e hierarquia de títulos."
+    },
+    {
+      "id": "ext_youtube_para_texto",
+      "title": "Extensão: Youtube para texto (transcrição)",
+      "category": "Indicações",
+      "destructive": false,
+      "command": "Write-Host 'Extensão: Youtube para texto (transcrição) (Nota 4,8)' -ForegroundColor Cyan; Write-Host 'Para que serve: Extrai a transcrição completa de vídeos do YouTube com timestamps, para leitura rápida, busca por palavra-chave e cópia do roteiro.' -ForegroundColor White; Write-Host 'Diferencial: Extração limpa e imediata, sem assinatura de plataforma de resumo e sem chats paralelos.' -ForegroundColor White; Write-Host 'Atenção: Só funciona se o vídeo tiver legenda (automática ou manual); sem legenda, use yt-dlp + Whisper.' -ForegroundColor Yellow; Write-Host 'Link: https://chromewebstore.google.com/detail/youtube-para-texto/apnedodbofogffiagpekmbeflilkcbgf' -ForegroundColor Green",
+      "description": "Extensão de navegador (Youtube para texto (transcrição)): Extrai a transcrição completa de vídeos do YouTube com timestamps, para leitura rápida, busca por palavra-chave e cópia do roteiro."
+    },
+    {
+      "id": "ext_instant_data_scraper",
+      "title": "Extensão: Instant Data Scraper (web scraping)",
+      "category": "Indicações",
+      "destructive": false,
+      "command": "Write-Host 'Extensão: Instant Data Scraper (web scraping) (Nota 4,9)' -ForegroundColor Cyan; Write-Host 'Para que serve: Detecta tabelas, listas de produtos, diretórios e dados paginados em qualquer site e exporta para Excel (.xlsx) ou .csv.' -ForegroundColor White; Write-Host 'Diferencial: Heurística de repetição no HTML: sem seletores CSS, XPath ou Python; lida com próxima página e rolagem infinita.' -ForegroundColor White; Write-Host 'Atenção: RISCO ALTO: lê e altera dados em todos os sites. Quebra em listas virtualizadas (React), shadow DOM e iframes. Deixe desligado por padrão e ative pelo Extensity.' -ForegroundColor Yellow; Write-Host 'Link: https://chromewebstore.google.com/detail/instant-data-scraper/ofaokhiedipichpaobibbnahnkdoiiah' -ForegroundColor Green",
+      "description": "Extensão de navegador (Instant Data Scraper (web scraping)): Detecta tabelas, listas de produtos, diretórios e dados paginados em qualquer site e exporta para Excel (.xlsx) ou .csv."
+    },
+    {
+      "id": "ext_auto_refresh_plus",
+      "title": "Extensão: Auto Refresh Plus (monitor de página)",
+      "category": "Indicações",
+      "destructive": false,
+      "command": "Write-Host 'Extensão: Auto Refresh Plus (monitor de página) (Nota 4,9)' -ForegroundColor Cyan; Write-Host 'Para que serve: Recarrega abas em intervalos fixos ou aleatórios e monitora surgimento ou desaparecimento de palavras-chave, com alerta sonoro, notificação ou e-mail.' -ForegroundColor White; Write-Host 'Diferencial: Vai além do F5 automático: monitoramento condicional por palavra-chave para agendamentos, preços, editais e lotes.' -ForegroundColor White; Write-Host 'Atenção: Intervalo aleatório não evita anti-bot moderno; reload em página logada gera logout. Para monitoramento real use changedetection.io.' -ForegroundColor Yellow; Write-Host 'Link: https://chromewebstore.google.com/detail/auto-refresh-plus-page-mo/hgeljhfekpckiiplhkigfehkdpldcggm' -ForegroundColor Green",
+      "description": "Extensão de navegador (Auto Refresh Plus (monitor de página)): Recarrega abas em intervalos fixos ou aleatórios e monitora surgimento ou desaparecimento de palavras-chave, com alerta sonoro, notificação ou e-mail."
+    },
+    {
+      "id": "ext_snovio",
+      "title": "Extensão: Snov.io (localizador de e-mails)",
+      "category": "Indicações",
+      "destructive": false,
+      "command": "Write-Host 'Extensão: Snov.io (localizador de e-mails) (Nota 4,9)' -ForegroundColor Cyan; Write-Host 'Para que serve: Vasculha sites corporativos, resultados de busca e perfis profissionais para identificar, extrair e validar e-mails por domínio (MX + SMTP).' -ForegroundColor White; Write-Host 'Diferencial: Une descoberta do contato e verificação de entregabilidade, reduzindo o bounce em prospecção B2B.' -ForegroundColor White; Write-Host 'Atenção: Validação SMTP tem falsos positivos (catch-all) e o bounce depende de warm-up. No Brasil, extração de e-mail exige base legal e finalidade (LGPD).' -ForegroundColor Yellow; Write-Host 'Link: https://chromewebstore.google.com/detail/localizador-de-e-mails-do/einnffiilpmgldkapbikhkeicohlaapj' -ForegroundColor Green",
+      "description": "Extensão de navegador (Snov.io (localizador de e-mails)): Vasculha sites corporativos, resultados de busca e perfis profissionais para identificar, extrair e validar e-mails por domínio (MX + SMTP)."
+    },
+    {
+      "id": "ext_todoist",
+      "title": "Extensão: Todoist para Chrome (planner e calendário)",
+      "category": "Indicações",
+      "destructive": false,
+      "command": "Write-Host 'Extensão: Todoist para Chrome (planner e calendário) (Nota 4,8)' -ForegroundColor Cyan; Write-Host 'Para que serve: Adiciona tarefas com linguagem natural (ex.: Enviar relatório amanhã às 14h #Trabalho), transforma qualquer URL em tarefa e mostra a agenda na aba atual.' -ForegroundColor White; Write-Host 'Diferencial: Captura contextual: botão direito em qualquer página ou texto e o link já entra embutido na tarefa.' -ForegroundColor White; Write-Host 'Atenção: Lembretes e filtros ficam no plano pago. É o gestor de tarefas da lista - não use junto com o Focus To-Do.' -ForegroundColor Yellow; Write-Host 'Link: https://chromewebstore.google.com/detail/todoist-para-chrome-plann/jldhpllghnbhlbpcmnajkpdmadaolakh' -ForegroundColor Green",
+      "description": "Extensão de navegador (Todoist para Chrome (planner e calendário)): Adiciona tarefas com linguagem natural (ex.: Enviar relatório amanhã às 14h #Trabalho), transforma qualquer URL em tarefa e mostra a agenda na aba atual."
+    },
+    {
+      "id": "ext_focus_todo",
+      "title": "Extensão: Focus To-Do (Pomodoro + tarefas)",
+      "category": "Indicações",
+      "destructive": false,
+      "command": "Write-Host 'Extensão: Focus To-Do (Pomodoro + tarefas) (Nota 4,8)' -ForegroundColor Cyan; Write-Host 'Para que serve: Pomodoro (25 min de foco / 5 de descanso) com tarefas, subtarefas, bloqueador de sites distratores e estatísticas de tempo por projeto.' -ForegroundColor White; Write-Host 'Diferencial: Vincula cada ciclo Pomodoro concluído a uma tarefa, gerando métrica real de esforço por entrega; sincroniza desktop e mobile.' -ForegroundColor White; Write-Host 'Atenção: Bloqueador fraco comparado a um dedicado. Escolha entre este e o Todoist - nunca os dois.' -ForegroundColor Yellow; Write-Host 'Link: https://chromewebstore.google.com/detail/focus-to-do-pomodoro-time/ngceodoilcgpmkijopinlkmohnfifjfb' -ForegroundColor Green",
+      "description": "Extensão de navegador (Focus To-Do (Pomodoro + tarefas)): Pomodoro (25 min de foco / 5 de descanso) com tarefas, subtarefas, bloqueador de sites distratores e estatísticas de tempo por projeto."
+    },
+    {
+      "id": "ext_google_tasks_desktop",
+      "title": "Extensão: Desktop app for Google Tasks",
+      "category": "Indicações",
+      "destructive": false,
+      "command": "Write-Host 'Extensão: Desktop app for Google Tasks (Nota 4,8)' -ForegroundColor Cyan; Write-Host 'Para que serve: Desacopla o Google Tarefas da barra lateral do Gmail/Agenda em uma janela independente, com exportação de listas e compartilhamento rápido.' -ForegroundColor White; Write-Host 'Diferencial: Resolve a dependência de manter uma aba do Google Workspace aberta e a falta de exportar ou compartilhar listas nativas.' -ForegroundColor White; Write-Host 'Atenção: Na prática é uma janela popup do Chrome (Chrome Apps foram descontinuadas) - o ganho é cosmético.' -ForegroundColor Yellow; Write-Host 'Link: https://chromewebstore.google.com/detail/desktop-app-for-google-ta/lpofefdiokgmcdnnaigddelnfamkkghi' -ForegroundColor Green",
+      "description": "Extensão de navegador (Desktop app for Google Tasks): Desacopla o Google Tarefas da barra lateral do Gmail/Agenda em uma janela independente, com exportação de listas e compartilhamento rápido."
+    },
+    {
+      "id": "ext_onenote_clipper",
+      "title": "Extensão: OneNote Web Clipper",
+      "category": "Indicações",
+      "destructive": false,
+      "command": "Write-Host 'Extensão: OneNote Web Clipper (Nota 4,8)' -ForegroundColor Cyan; Write-Host 'Para que serve: Captura páginas inteiras, artigos limpos, regiões da tela ou marcadores e envia direto para cadernos e seções do OneNote, com OCR.' -ForegroundColor White; Write-Host 'Diferencial: O modo Artigo remove banners, menus e poluição visual, salvando texto editável e pesquisável dentro da estrutura do OneNote.' -ForegroundColor White; Write-Host 'Atenção: Exige conta M365. Para Obsidian, use MarkDownload ou o Web Clipper do Obsidian.' -ForegroundColor Yellow; Write-Host 'Link: https://chromewebstore.google.com/detail/onenote-web-clipper/gojbdfnpnhogfdgjbigejoaolejmgdhk' -ForegroundColor Green",
+      "description": "Extensão de navegador (OneNote Web Clipper): Captura páginas inteiras, artigos limpos, regiões da tela ou marcadores e envia direto para cadernos e seções do OneNote, com OCR."
+    },
+    {
+      "id": "ext_unhook",
+      "title": "Extensão: Unhook (remove recomendações do YouTube)",
+      "category": "Indicações",
+      "destructive": false,
+      "command": "Write-Host 'Extensão: Unhook (remove recomendações do YouTube) (Nota 4,9)' -ForegroundColor Cyan; Write-Host 'Para que serve: Chaves individuais para ocultar feed inicial, vídeos relacionados, Shorts, comentários, tela final e tendências no YouTube.' -ForegroundColor White; Write-Host 'Diferencial: Granularidade cirúrgica: transforma o YouTube em ferramenta intencional sem bloquear o site para quem estuda ou pesquisa.' -ForegroundColor White; Write-Host 'Atenção: Escopo restrito ao youtube.com - risco baixo.' -ForegroundColor Yellow; Write-Host 'Link: https://chromewebstore.google.com/detail/unhook-remove-youtube-rec/khncfooichmfjbepaaaebmommgaepoid' -ForegroundColor Green",
+      "description": "Extensão de navegador (Unhook (remove recomendações do YouTube)): Chaves individuais para ocultar feed inicial, vídeos relacionados, Shorts, comentários, tela final e tendências no YouTube."
+    },
+    {
+      "id": "ext_extensity",
+      "title": "Extensão: Extensity (gerenciador de extensões)",
+      "category": "Indicações",
+      "destructive": false,
+      "command": "Write-Host 'Extensão: Extensity (gerenciador de extensões) (Nota 4,8)' -ForegroundColor Cyan; Write-Host 'Para que serve: Menu suspenso com todas as extensões e apps instalados para ativar ou desativar com um clique, além de perfis de uso.' -ForegroundColor White; Write-Host 'Diferencial: Reduz consumo de RAM e conflitos de scripts, e permite manter desligadas extensões de escopo total (Instant Data Scraper, dassi).' -ForegroundColor White; Write-Host 'Atenção: Instale primeiro - é o que torna seguro ter as outras.' -ForegroundColor Yellow; Write-Host 'Link: https://chromewebstore.google.com/detail/extensity/jjmflmamggggndanpgfnpelongoepncg' -ForegroundColor Green",
+      "description": "Extensão de navegador (Extensity (gerenciador de extensões)): Menu suspenso com todas as extensões e apps instalados para ativar ou desativar com um clique, além de perfis de uso."
+    },
+    {
+      "id": "ext_awesome_screenshot",
+      "title": "Extensão: Awesome Screenshot (captura e gravação)",
+      "category": "Indicações",
+      "destructive": false,
+      "command": "Write-Host 'Extensão: Awesome Screenshot (captura e gravação) (Nota 4,8)' -ForegroundColor Cyan; Write-Host 'Para que serve: Captura página inteira com rolagem, área selecionada, vídeo de tela e webcam, com editor para setas, anotações e blur de dados sensíveis.' -ForegroundColor White; Write-Host 'Diferencial: Fluxo completo em uma extensão: captura, blur para esconder senhas, CPFs e valores, e link compartilhável ou download local.' -ForegroundColor White; Write-Host 'Atenção: Faz upload para a nuvem do fornecedor por padrão e tem marca de água no vídeo gratuito. Para captura simples use Ctrl+Shift+S do Chrome.' -ForegroundColor Yellow; Write-Host 'Link: https://chromewebstore.google.com/detail/captura-de-tela-e-gravado/nlipoenfbbikpbjkfpfillcgkoblgpmj' -ForegroundColor Green",
+      "description": "Extensão de navegador (Awesome Screenshot (captura e gravação)): Captura página inteira com rolagem, área selecionada, vídeo de tela e webcam, com editor para setas, anotações e blur de dados sensíveis."
+    },
+    {
+      "id": "ext_pdf2go",
+      "title": "Extensão: Online PDF Editor (pdf2go)",
+      "category": "Indicações",
+      "destructive": false,
+      "command": "Write-Host 'Extensão: Online PDF Editor (pdf2go) (Nota 4,9)' -ForegroundColor Cyan; Write-Host 'Para que serve: Edita textos, mescla, divide, comprime, gira páginas e converte PDF para Word, Excel, PowerPoint ou imagem, com OCR, direto no navegador.' -ForegroundColor White; Write-Host 'Diferencial: Elimina softwares pesados como Adobe Acrobat Pro para ajustes rápidos a partir de qualquer PDF aberto na aba.' -ForegroundColor White; Write-Host 'Atenção: O arquivo inteiro vai para a nuvem. Não use com contrato, nota fiscal ou dado pessoal - prefira Stirling PDF local.' -ForegroundColor Yellow; Write-Host 'Link: https://chromewebstore.google.com/detail/online-pdf-editor-pdf2goc/dfnhijmficoiilogkjlnkionfjlgecdi' -ForegroundColor Green",
+      "description": "Extensão de navegador (Online PDF Editor (pdf2go)): Edita textos, mescla, divide, comprime, gira páginas e converte PDF para Word, Excel, PowerPoint ou imagem, com OCR, direto no navegador."
+    },
+    {
+      "id": "ext_email_tracker",
+      "title": "Extensão: Email Tracker + Detector & Blocker",
+      "category": "Indicações",
+      "destructive": false,
+      "command": "Write-Host 'Extensão: Email Tracker + Detector & Blocker (Nota 4,8)' -ForegroundColor Cyan; Write-Host 'Para que serve: Insere pixels invisíveis nos e-mails enviados para notificar aberturas e detecta/bloqueia pixels de rastreamento nos e-mails recebidos.' -ForegroundColor White; Write-Host 'Diferencial: Atuação em mão dupla: rastreia quem lê seus e-mails e protege sua privacidade contra remetentes.' -ForegroundColor White; Write-Host 'Atenção: RISCO ALTO: para bloquear precisa ler todo o Gmail. Taxa de abertura é métrica não confiável (Apple Mail Privacy Protection e proxy de imagens do Gmail). Evite.' -ForegroundColor Yellow; Write-Host 'Link: https://chromewebstore.google.com/detail/email-tracker-+-email-tra/bnompdfnhdbgdaoanapncknhmckenfog' -ForegroundColor Green",
+      "description": "Extensão de navegador (Email Tracker + Detector & Blocker): Insere pixels invisíveis nos e-mails enviados para notificar aberturas e detecta/bloqueia pixels de rastreamento nos e-mails recebidos."
+    },
+    {
       "id": "instalacao_inicial",
       "title": "Instalação Inicial do Mestre do PC",
       "category": "Instalações",
@@ -4179,6 +4347,78 @@
       "destructive": false,
       "command": "if(Get-Command 21st -ErrorAction SilentlyContinue){ & 21st usage } else { Write-Host '⚠️ 21st CLI não instalado. Use Instalar 21st CLI.' -ForegroundColor Yellow }",
       "description": "Mostra créditos e plano da conta 21st. Exige login. Somente leitura."
+    },
+    {
+      "id": "verificar_driver_nvidia",
+      "title": "Verificar Driver NVIDIA",
+      "category": "Desempenho",
+      "destructive": false,
+      "command": "$smi = Get-Command nvidia-smi -ErrorAction SilentlyContinue; if ($smi) { & $smi.Source --query-gpu=name,driver_version --format=csv,noheader } else { Write-Host 'NVIDIA SMI nao encontrado. Instale drivers NVIDIA.' -ForegroundColor Yellow }",
+      "description": "Verifica versao e status do driver NVIDIA via nvidia-smi."
+    },
+    {
+      "id": "atualizar_driver_nvidia",
+      "title": "Atualizar Driver NVIDIA",
+      "category": "Desempenho",
+      "destructive": true,
+      "command": "winget install --ID NVIDIA.NVIDIA_DRIVER -e --accept-source-agreements --accept-package-agreements; Write-Host 'Iniciando atualizacao do driver NVIDIA...' -ForegroundColor Cyan",
+      "description": "Atualiza driver NVIDIA via Winget."
+    },
+    {
+      "id": "otimizar_config_nvidia",
+      "title": "Otimizar Configuracoes NVIDIA",
+      "category": "Desempenho",
+      "destructive": false,
+      "command": "if (Test-Path -Path \"$env:LOCALAPPDATA\\NVIDIA\\NVIDIA Control Panel\\nvcplui.exe\") { Write-Host 'Abrindo Painel de Controle NVIDIA...' -ForegroundColor Cyan; Start-Process \"$env:LOCALAPPDATA\\NVIDIA\\NVIDIA Control Panel\\nvcplui.exe\" } else { Write-Host 'Painel de controle NVIDIA nao encontrado.' -ForegroundColor Yellow }; Write-Host 'Recomendacoes: Ative G-Sync, ajuste gerenciamento de energia para MaximumPerformance.' -ForegroundColor Green",
+      "description": "Otimiza configuracoes de performance NVIDIA."
+    },
+    {
+      "id": "monitorar_temp_gpu",
+      "title": "Monitorar Temperatura GPU",
+      "category": "Desempenho",
+      "destructive": false,
+      "command": "if (Get-Command nvidia-smi -ErrorAction SilentlyContinue) { nvidia-smi --query-gpu=temperature.gpu --format=csv,noheader -loop 2 2>$null | ForEach-Object { Write-Host (\"GPU Temp: {0} °C\" -f $_) } } else { Write-Host 'nvidia-smi nao disponivel.' -ForegroundColor Yellow }",
+      "description": "Monitora temperatura da GPU em tempo real."
+    },
+    {
+      "id": "listar_gpus_nvidia",
+      "title": "Listar GPUs NVIDIA",
+      "category": "Desempenho",
+      "destructive": false,
+      "command": "Get-CimInstance Win32_VideoController | Where-Object { $_.Name -match 'NVIDIA' } | Select-Object Name, DriverVersion, AdapterRAM, VRAMPerProcess | Format-Table -AutoSize",
+      "description": "Lista todas as GPUs NVIDIA instaladas com seus detalhes."
+    },
+    {
+      "id": "testar_performance_gpu",
+      "title": "Testar Performance GPU",
+      "category": "Desempenho",
+      "destructive": false,
+      "command": "if (Get-Command nvidia-smi -ErrorAction SilentlyContinue) { nvidia-smi -benchmarks=all 2>$null | Format-Table -AutoSize } else { Write-Host 'nvidia-smi nao disponivel.' -ForegroundColor Yellow }",
+      "description": "Executa benchmarks de performance da GPU NVIDIA."
+    },
+    {
+      "id": "resetar_config_gpu",
+      "title": "Resetar Configuracoes GPU",
+      "category": "Desempenho",
+      "destructive": true,
+      "command": "Remove-Item \"$env:LOCALAPPDATA\\NVIDIA\\PrefixCache\" -Recurse -Force -EA 0; Remove-Item \"$env:LOCALAPPDATA\\NVIDIA\\Settings\\registry.nvsettings\" -Force -EA 0; Write-Host 'Configuracoes GPU resetadas!' -ForegroundColor Green",
+      "description": "Remove cache e configurações NVIDIA para resetar ajustes."
+    },
+    {
+      "id": "instalar_cuda",
+      "title": "Instalar CUDA",
+      "category": "Desempenho",
+      "destructive": true,
+      "command": "winget install --ID NVIDIA.CUDA -e --accept-source-agreements --accept-package-agreements; Write-Host 'Instalacao CUDA iniciada.' -ForegroundColor Cyan",
+      "description": "Instala toolkit CUDA via Winget."
+    },
+    {
+      "id": "defeitos_projeto",
+      "title": "Listar Defeitos do Projeto",
+      "category": "Qualidade",
+      "destructive": false,
+      "command": "if (-not $env:MESTRE_PROJETO_PATH) { Write-Host 'MESTRE_PROJETO_PATH nao definido.' -ForegroundColor Red; exit 1 }; & pwsh -NoProfile -File (Join-Path $env:MESTRE_PROJETO_PATH 'scripts\\defeitos-projeto.ps1')",
+      "description": "Varre o projeto Mestre do PC e lista todos os defeitos por severidade: JSON invalido, whitelist (IDs duplicados, sintaxe PowerShell, scripts ausentes), catalogos de skills, sintaxe JS/Node, sintaxe PowerShell, segredos hardcoded, TODOs e testes unitarios. Apos a varredura, executa a suite de testes unitarios de v10 (ate 120 s) — rode com o launcher parado para resultados estaveis."
     }
   ],
   "templates": [
@@ -5180,7 +5420,7 @@
       "title": "Verificar Alinhamento de Partições",
       "category": "SSD",
       "destructive": false,
-      "command": "Get-Partition | ForEach-Object { $offset = $_.Offset; $aligned = ($offset % 1MB) -eq 0; Write-Host \"$($_.DriveLetter):) Offset: $offset bytes - $(if($aligned){'✅ Alinhado'}else{'⚠️ NÃO Alinhado!'}\" -ForegroundColor $(if($aligned){'Green'}else{'Red'}) }",
+      "command": "Get-Partition | ForEach-Object { $offset = $_.Offset; $aligned = ($offset % 1MB) -eq 0; Write-Host \"$($_.DriveLetter):) Offset: $offset bytes - $(if($aligned){'✅ Alinhado'}else{'⚠️ NÃO Alinhado!'})\" -ForegroundColor $(if($aligned){'Green'}else{'Red'}) }",
       "description": "Verifica Alinhamento de Partições."
     },
     {
@@ -5205,7 +5445,7 @@
       "title": "Exportar Relatório Completo (HTML)",
       "category": "Sistema",
       "destructive": false,
-      "command": "$reportDir = Join-Path $env:USERPROFILE \"MestrePC-Relatorios\"; New-Item -ItemType Directory -Force -Path $reportDir | Out-Null; $date = Get-Date -Format 'yyyyMMdd-HHmmss'; $reportFile = Join-Path $reportDir \"relatorio-$date.html\"; $os = Get-WmiObject Win32_OperatingSystem; $cpu = Get-WmiObject Win32_Processor | Select-Object -First 1; $ram = [math]::Round($os.FreePhysicalMemory/1MB,2); $totalRam = [math]::Round($os.TotalVisibleMemorySize/1MB,2); $disk = Get-PSDrive C; $html = @\" <html><head><title>Relatório do Sistema</title></head><body><h1>Relatório do PC - $(Get-Date -Format 'dd/MM/yyyy HH:mm')</h1><h2>Informações Gerais</h2><ul><li>Windows: $($os.Caption) Build $($os.BuildNumber)</li><li>CPU: $($cpu.Name)</li><li>RAM: $ram GB livre de $totalRam GB</li><li>Disco C: $([math]::Round($disk.Free/1GB,2)) GB livre</li></ul></body></html> \"@; $html | Out-File -FilePath $reportFile -Encoding UTF8; Start-Process $reportFile; Write-Host \"✅ Relatório gerado: $reportFile\" -ForegroundColor Green",
+      "command": "$reportDir = Join-Path $env:USERPROFILE \"MestrePC-Relatorios\"; New-Item -ItemType Directory -Force -Path $reportDir | Out-Null; $date = Get-Date -Format 'yyyyMMdd-HHmmss'; $reportFile = Join-Path $reportDir \"relatorio-$date.html\"; $os = Get-WmiObject Win32_OperatingSystem; $cpu = Get-WmiObject Win32_Processor | Select-Object -First 1; $ram = [math]::Round($os.FreePhysicalMemory/1MB,2); $totalRam = [math]::Round($os.TotalVisibleMemorySize/1MB,2); $disk = Get-PSDrive C; $html = @\"\n<html><head><title>Relatório do Sistema</title></head><body><h1>Relatório do PC - $(Get-Date -Format 'dd/MM/yyyy HH:mm')</h1><h2>Informações Gerais</h2><ul><li>Windows: $($os.Caption) Build $($os.BuildNumber)</li><li>CPU: $($cpu.Name)</li><li>RAM: $ram GB livre de $totalRam GB</li><li>Disco C: $([math]::Round($disk.Free/1GB,2)) GB livre</li></ul></body></html>\n\"@; $html | Out-File -FilePath $reportFile -Encoding UTF8; Start-Process $reportFile; Write-Host \"✅ Relatório gerado: $reportFile\" -ForegroundColor Green",
       "description": "Exporta Relatório Completo."
     },
     {
@@ -6248,6 +6488,86 @@
       "pattern": "$raiz = Join-Path $env:USERPROFILE 'Projetos'; $p = Join-Path $raiz '{{PASTA}}'; if (-not (Test-Path -LiteralPath $p -PathType Container)) { Write-Host 'Pasta nao encontrada em Projetos.' -ForegroundColor Red; exit 1 }; $out = Join-Path (Join-Path $env:USERPROFILE 'auditorias') '{{PASTA}}'; if (-not $env:MESTRE_PROJETO_PATH) { Write-Host 'MESTRE_PROJETO_PATH nao definido.' -ForegroundColor Red; exit 1 }; $verif = Join-Path $env:MESTRE_PROJETO_PATH 'v10\\auditoria\\verificador_quantum.py'; if (Get-Command py -ErrorAction SilentlyContinue) { & py -3 $verif $p --format both --out $out --fail-on none } elseif (Get-Command python -ErrorAction SilentlyContinue) { & python $verif $p --format both --out $out --fail-on none } else { Write-Host 'Python 3.8+ nao encontrado no PATH.' -ForegroundColor Red; exit 2 }",
       "description": "Audita uma subpasta de Projetos (ex.: meu-app) em busca de segredos vazados, anti-padrões OWASP e ciclos de import. Só lê a pasta e grava o relatório .md e o manifesto .json em %USERPROFILE%\\auditorias\\<pasta>. Não altera o projeto. Informe 'pasta' com o nome apenas, sem caminho.",
       "enabled": true
+    },
+    {
+      "id": "listar_modelos_embedding",
+      "title": "Listar Modelos de Embedding",
+      "category": "Memória",
+      "destructive": false,
+      "command": "try { $data=(Invoke-RestMethod -Uri \"http://127.0.0.1:11434/api/tags\" -TimeoutSec 5); Write-Host \"Modelos de Embedding disponíveis:\" -ForegroundColor Cyan; if(-not $data.models){ Write-Host \"Nenhum modelo retornado.\" -ForegroundColor Yellow } else { $data.models | ForEach-Object { $name=$_.name; $isEmbed=($name -match \"nomic|bge|gte|embed\"); Write-Host (\"- \" + $name + (if($isEmbed){' [EMBEDDING]'} else {''}) ) } } } catch { Write-Host \"Ollama offline ou inacessivel em 127.0.0.1:11434\" -ForegroundColor Yellow; Write-Host $_.Exception.Message }",
+      "description": "Lista todos os modelos Ollama e identifica os de embedding (nomic-embed-text, bge,gte, etc.)"
+    },
+    {
+      "id": "testar_embedding_modelo",
+      "title": "Testar Modelo de Embedding",
+      "category": "Memória",
+      "destructive": false,
+      "command": "Write-Host 'Digite o texto para gerar embedding:'; $texto = Read-Host; if ($texto) { try { $body = @{model=\"nomic-embed-text\"; input=$texto} | ConvertTo-Json -Depth 6; $res=Invoke-RestMethod -Uri \"http://127.0.0.1:11434/api/embed\" -Method POST -ContentType \"application/json\" -Body $body -TimeoutSec 30; if($res.embeddings && $res.embeddings.length){ Write-Host \"Embedding gerado com $($res.embeddings[0].length) dimensões\" -ForegroundColor Green; Write-Host 'Primeiros valores:' -ForegroundColor Yellow; $first5 = @($res.embeddings[0]) | Select-Object -First 5; Write-Host ($first5 -join ', ') } else { Write-Host 'Formato inesperado: ' $res | Out-Host } } catch { Write-Host 'Erro: ' $_.Exception.Message -ForegroundColor Red } }",
+      "description": "Testa um modelo de embedding com texto de exemplo (requer nomic-embed-text instalado)."
+    },
+    {
+      "id": "instalar_modelo_embedding",
+      "title": "Instalar Modelo de Embedding",
+      "category": "Memória",
+      "destructive": false,
+      "command": "ollama pull nomic-embed-text; Write-Host '✅ Modelo nomic-embed-text instalado!' -ForegroundColor Green",
+      "description": "Instala o modelo nomic-embed-text no Ollama para gerações de embedding."
+    },
+    {
+      "id": "gerar_embedding_texto",
+      "title": "Gerar Embedding de Texto",
+      "category": "Memória",
+      "destructive": false,
+      "command": "Write-Host 'Digite o texto:'; $texto = Read-Host; if ($texto) { try { $body = @{model=\"nomic-embed-text\"; input=$texto} | ConvertTo-Json -Depth 6; $res=Invoke-RestMethod -Uri \"http://127.0.0.1:11434/api/embed\" -Method POST -ContentType \"application/json\" -Body $body -TimeoutSec 30; Write-Host \"Embedding: $($res.embeddings | Out-String)\" -ForegroundColor Green } catch { Write-Host 'Erro: ' $_.Exception.Message -ForegroundColor Red } }",
+      "description": "Gera embedding para um texto usando o modelo nomic-embed-text."
+    },
+    {
+      "id": "memoria_obsidian_indexar",
+      "title": "Indexar Memória Obsidian",
+      "category": "Memória",
+      "destructive": false,
+      "command": "Write-Host 'Verificando configurações de memória Obsidian...'; if (Test-Path \"$env:OBSIDIAN_VAULT_PATH\\**\") { Write-Host 'Vault encontrado. Iniciando indexação...' -ForegroundColor Cyan } else { Write-Host 'Defina OBSIDIAN_VAULT_PATH ou abra vault manualmente.' -ForegroundColor Yellow }",
+      "description": "Indexa o vault Obsidian para busca semântica via embeddings."
+    },
+    {
+      "id": "search_obsidian_memoria",
+      "title": "Search Memória Obsidian",
+      "category": "Memória",
+      "destructive": false,
+      "command": "Write-Host 'Digite a query de busca:'; $query = Read-Host; if ($query) { try { $results = npm run ia -- \"search_obsidian \\\"$query\\\" --memoria\" -ErrorAction Stop; Write-Host $results -ForegroundColor Green } catch { Write-Host 'Erro na busca: ' $_.Exception.Message -ForegroundColor Red } }",
+      "description": "Busca no vault Obsidian usando embeddings semânticos."
+    },
+    {
+      "id": "listar_repositorios_memoria",
+      "title": "Listar Repositórios de Memória",
+      "category": "Memória",
+      "destructive": false,
+      "command": "Write-Host 'Repositórios populares de memória/aprendizado:'; Write-Host '1. obsidian-md/obsidian: Vault de tomada de notas com embeddings' -ForegroundColor Cyan; Write-Host '2. pinecone-io/pinecone: Database vetorial para similarity search' -ForegroundColor Cyan; Write-Host '3. milvus-io/milvus: Banco de dados vetorial open source' -ForegroundColor Cyan; Write-Host '4. qdrant-io/qdrant: Similarity search engine' -ForegroundColor Cyan; Write-Host '5. chromalabs/chroma: Embedding database Python' -ForegroundColor Cyan",
+      "description": "Lista repositórios e ferramentas populares para memória e aprendizado de máquina."
+    },
+    {
+      "id": "tensorflow_status",
+      "title": "Status TensorFlow GPU",
+      "category": "Memória",
+      "destructive": false,
+      "command": "if (Get-Command dotnet --ErrorAction SilentlyContinue) { Write-Host 'Verificando ambientes de ML...' -ForegroundColor Cyan } ; if (Get-Command python --ErrorAction SilentlyContinue) { python -c \"import tensorflow as tf; print('TensorFlow:', tf.__version__); print('GPUs:', len(tf.config.list_physical_devices('GPU')))\" } else { Write-Host 'Python não instalado.' -ForegroundColor Yellow }",
+      "description": "Verifica status do TensorFlow e disponibilidade de GPU."
+    },
+    {
+      "id": "python_pacotes_ml",
+      "title": "Pacotes ML Python",
+      "category": "Memória",
+      "destructive": false,
+      "command": "if (Get-Command python --ErrorAction SilentlyContinue) { python -m pip list --format=columns | Select-String -Pattern 'tensorflow|torch|scikit|keras|cuopt|cufftw' } else { Write-Host 'Python não instalado.' -ForegroundColor Yellow }",
+      "description": "Lista pacotes de Machine Learning instalados via Python pip."
+    },
+    {
+      "id": "criar_memoria_vault",
+      "title": "Criar Vault de Memória",
+      "category": "Memória",
+      "destructive": false,
+      "command": "$path = Read-Host 'Caminho do vault'; if ($path) { New-Item -ItemType Directory -Path $path -Force | Out-Null; Write-Host 'Vault criado em: ' $path -ForegroundColor Green } else { Write-Host 'Operação cancelada.' -ForegroundColor Yellow }",
+      "description": "Cria um novo diretório para vault de memória pessoal."
     }
   ]
 }

@@ -41,18 +41,11 @@ POST /v1/chat/completions
   - Streaming support
   - Model: meta-llama/Llama-3.1-8B-Instruct
 
-POST /v1/models
-  - List available models
-  - Get model metadata
-
-POST /v1/responses
-  - OpenAI Responses API format
+GET /v1/models
+  - Lista modelos disponíveis na conta
 
 GET /v1/health/ready
   - Readiness probe
-
-GET /v1/metrics
-  - Prometheus-compatible metrics
 ```
 
 ### 📚 Documentação Relacionada
@@ -70,17 +63,17 @@ GET /v1/metrics
 
 - **NVIDIA Driver Download**: https://www.nvidia.com/Download/index.aspx
 - **NVIDIA Container Toolkit**: https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html
-- **NVIDIA CUDA Toolkit**: Install via `winget install --ID NVIDIA.CUDA`
+- **NVIDIA CUDA Toolkit**: https://developer.nvidia.com/cuda-downloads
 - **NVIDIA Control Panel**: `Start-Process $env:LOCALAPPDATA\NVIDIA\NVIDIA Control Panel\nvcplui.exe`
 
 ### Modelos Ollama NVIDIA Populares
 
-Modelos disponíveis via Ollama (local):
-- `nemotron-3.5-lightning` - 30B MoE, 3B ativos, thinking tools
-- `qwen4` - Novo modelo Alibaba, vision, tools, thinking, 1M token window
-- `gemma4` - Google, vision, tools, thinking, audio, cloud
-- `qwen3.8` - Qwen3.8 27B, vision, tools, thinking (atualizado semana passada)
-- `phi4` - Microsoft 14B, reasoning specialist
+Modelos locais suportados pelo Mestre (catálogo em `v10/local-model-catalog.json`):
+- `qwen2.5-coder:3b-instruct` - chat local básico (padrão)
+- `qwen3-vl:4b` - visão local (opcional)
+- `tev1:0.8b` - roteador leve (uso interno, não é modelo de conversa)
+
+Para outros modelos, confirme a tag exata na biblioteca oficial do Ollama antes de baixar; o instalador do Mestre aceita somente os IDs do catálogo local.
 
 ## 🛠️ Operações Disponíveis
 

@@ -40,7 +40,12 @@ import { isLocalMcpEnabled, validateLocalMcpToken, ensureLocalMcpToken, isLegacy
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const APP_VERSION = JSON.parse(readFileSync(join(__dirname, "package.json"), "utf8")).version;
-const LOCAL_MODEL_CATALOG = JSON.parse(readFileSync(join(__dirname, "local-model-catalog.json"), "utf8"));
+let LOCAL_MODEL_CATALOG = { models: [] };
+try {
+  LOCAL_MODEL_CATALOG = JSON.parse(readFileSync(join(__dirname, "local-model-catalog.json"), "utf8"));
+} catch (error) {
+  console.warn(`[launcher] Catálogo de modelos locais indisponível (${error.message}); pulls pelo catálogo desativados.`);
+}
 const LOCAL_MODEL_PULL_ALLOWLIST = new Set((LOCAL_MODEL_CATALOG.models || []).map((entry) => entry.model));
 const PORT = process.env.MPC_PORT ? Number(process.env.MPC_PORT) : 7777;
 const HOST = process.env.MPC_HOST || "127.0.0.1";
