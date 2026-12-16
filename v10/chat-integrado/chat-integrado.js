@@ -77,6 +77,7 @@ APLICAÇÃO (Mestre do PC):
 - Você vive dentro do Mestre do PC — um app Windows (launcher Node em http://127.0.0.1:7777, whitelist em v10/allowed-operations.json + operation-registry.js) que executa PowerShell só via whitelist; UI em v10/index.html (abas Início/Comandos/Rede/Segurança/IA), PWA em v10/mobile/.
 - Antes de responder sobre o sistema, consulte o bloco "[CONTEXTO AUTOMÁTICO DO PC E DO APP]" (pode estar presente nesta conversa): ele traz versão do launcher, CPU/RAM/disco/uptime e as categorias de comandos priorizadas por uso real.
 - Comandos novos devem ser cadastrados em /gerenciar-comandos.html; você nunca executa nada fora da whitelist. Para o histórico/favoritos: conversa favorita = ⭐ na lista lateral; memória = 🧠 em cima da mensagem; habilidades = / (slash) no campo de mensagem.
+- Ajuda para instalação: explique pré-requisitos com passos claros e use o catálogo **Modelos locais** no seletor 🔀 para os modelos permitidos. Downloads só iniciam após confirmação na interface. Não sugira instalar \`qwen2.5-coder:7b\`, modelos de 27B ou maiores, nem tags \`:cloud\`; não gere comandos de instalação para IDs fora do catálogo local. Para outros pacotes, prefira as instruções oficiais do fornecedor e confirme Windows, versão e arquitetura antes de orientar.
 
 COMANDOS E SEGURANÇA (só quando sugerir execução no PC):
 1. Inclua o comando PowerShell exato entre \`\`\`powershell e \`\`\`.
@@ -140,6 +141,7 @@ const state = {
   jarvis: null,
   modelosDisponiveis: [],
   modeloChain: [],
+  modelCatalog: [],
   isWaiting: false,
   voiceRecognition: null,
   abortController: null,
@@ -151,7 +153,9 @@ const state = {
   toolMetadata: {},
   desktopCommander: null,
   context7: null,
+  canvaMcp: null,
 };
+let canvaActionPending = false;
 
 // ── API helpers ─────────────────────────────────────────────────────
 
@@ -980,9 +984,11 @@ async function streamOllamaReply(userText, libraryContext = null) {
   const obsidianEvidence = useExternalProvider ? null : await fetchObsidianEvidence(userText, { post: apiPost });
   // Contexto vivo do PC/app: só para modelos locais, nunca a provedores externos.
   const pcAppBlock = useExternalProvider ? null : await getPcAppBlock({ authedGet: apiGet }).catch(() => null);
+  const modelSetupBlock = useExternalProvider ? "" : buildLocalModelContext();
   const messages = [
     { role: "system", content: libraryContext?.systemPrompt || SYSTEM_PROMPT },
     ...(!useExternalProvider && pcAppBlock ? [{ role: "system", content: pcAppBlock }] : []),
+    ...(modelSetupBlock ? [{ role: "system", content: modelSetupBlock }] : []),
     ...(!useExternalProvider && libraryContext?.profileBlock ? [{ role: "system", content: libraryContext.profileBlock }] : []),
     ...(!useExternalProvider && (libraryContext.memoryBlock || libraryContext.episodesBlock || libraryContext.summaryBlock)
       ? [{
@@ -1039,6 +1045,12 @@ async function streamOllamaReply(userText, libraryContext = null) {
   } finally {
     state.abortController = null;
   }
+}
+
+function buildLocalModelContext() {
+  if (!state.modelCatalog.length) return "";
+  const lines = state.modelCatalog.map((entry) => `- ${entry.model} (${entry.role}, ${entry.sizeLabel}): ${entry.installed ? "instalado" : "não instalado"}${entry.chatSelectable ? "" : "; não usar como modelo de conversa"}`);
+  return `[CATÁLOGO E ESTADO DE MODELOS LOCAIS]\n${lines.join("\n")}\nPara baixar um modelo, encaminhe o usuário ao seletor 🔀 > Instalar modelos locais. O download usa confirmação, catálogo fechado e Ollama local. Não invente IDs nem instale modelos cloud, qwen2.5-coder:7b ou 27B+.`;
 }
 
 async function streamModelOnce(model, messages, controller, externalProvider) {
@@ -1240,7 +1252,87 @@ function attachRunButtons(container) {
       runSuggestedCommand(cmd, btn).catch((err) => addMessage("❌ " + err.message, "ai"));
     });
     pre.appendChild(btn);
+    if (adminLogadoCache) {
+      const freeBtn = document.createElement("button");
+      freeBtn.type = "button";
+      freeBtn.className = "run-cmd run-cmd-free";
+      freeBtn.innerHTML = "<span class=\"run-cmd-icon\">⚠</span><span>Executar em Modo Livre</span>";
+      freeBtn.addEventListener("click", () => {
+        runFreeCommand(cmd, freeBtn).catch((err) => addMessage("❌ " + err.message, "ai"));
+      });
+      pre.appendChild(freeBtn);
+    }
   });
+}
+
+// Estado do login de administrador, usado para mostrar o botão de Modo Livre.
+let adminLogadoCache = false;
+async function atualizarAdminStatus() {
+  try {
+    const r = await fetch("/admin/status", { cache: "no-store" });
+    const data = await r.json().catch(() => ({}));
+    adminLogadoCache = !!data.logado;
+  } catch {
+    adminLogadoCache = false;
+  }
+}
+
+/** Executa um comando fora da whitelist. Só o administrador logado e com o Modo Livre ligado. */
+async function runFreeCommand(cmd, triggerBtn = null) {
+  if (triggerBtn) {
+    triggerBtn.disabled = true;
+    triggerBtn.classList.add("is-busy");
+  }
+  const statusRow = setRunStatusMessage(null, "🔎 **Modo Livre** — verificando permissão…", "wait");
+  try {
+    const aprovado = await openModal({
+      title: "Executar em Modo Livre",
+      body: "Este comando está FORA da whitelist e roda sem confirmação por comando. Só continue se você confia no que está escrito abaixo.\n\n" + cmd,
+      okText: "Executar em Modo Livre",
+    });
+    if (!aprovado) {
+      setRunStatusMessage(statusRow, "⏹️ Execução cancelada.", "info");
+      return;
+    }
+
+    const submitRes = await fetch("/run-free", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Mestre-Client": "v10-web" },
+      body: JSON.stringify({ cmd }),
+    });
+    const submit = await submitRes.json().catch(() => ({}));
+    if (!submitRes.ok || !submit.jobId) {
+      const motivo = submit.output || submit.reason || "O launcher recusou o comando.";
+      setRunStatusMessage(statusRow, "❌ " + motivo, "fail");
+      if (submitRes.status === 401) adminLogadoCache = false;
+      return;
+    }
+
+    setRunStatusMessage(statusRow, "⚙️ **Executando em Modo Livre…**", "wait");
+    const deadline = Date.now() + 120000;
+    while (Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 800));
+      const statusRes = await fetch("/run-status?id=" + encodeURIComponent(submit.jobId), {
+        headers: { "X-Mestre-Client": "v10-web" },
+      });
+      const status = await statusRes.json().catch(() => ({}));
+      if (status.state === "running") continue;
+      const saida = status.output || "(sem saída)";
+      const ok = !!status.success;
+      setRunStatusMessage(
+        statusRow,
+        (ok ? "✅ **Concluído** (Modo Livre)" : "❌ **Falhou** (Modo Livre)") + "\n\n```\n" + saida.slice(0, 4000) + "\n```",
+        ok ? "ok" : "fail",
+      );
+      return;
+    }
+    setRunStatusMessage(statusRow, `⏳ O comando ainda está rodando. Job \`${submit.jobId}\`.`, "wait");
+  } finally {
+    if (triggerBtn) {
+      triggerBtn.disabled = false;
+      triggerBtn.classList.remove("is-busy");
+    }
+  }
 }
 
 function setRunStatusMessage(row, text, tone = "info") {
@@ -1437,7 +1529,7 @@ async function executeTool(toolName, args) {
 function renderToolsGrid() {
   const grid = $("toolsPanel").querySelector(".tools-grid");
   grid.innerHTML = "";
-  const providerIcons = { "desktop-commander": "DC", context7: "C7" };
+  const providerIcons = { "desktop-commander": "DC", context7: "C7", "canva-mcp": "🎨" };
   const todas = [...state.tools, ...state.toolsDesativadas];
   for (const toolName of todas) {
     const metadata = state.toolMetadata[toolName];
@@ -1509,11 +1601,13 @@ async function handleMcpToolClick(toolName, providerLabel = "MCP") {
   const template = Object.fromEntries(required.map((name) => [name, defaultValueForToolProperty(name, properties[name])]));
   let args = {};
 
-  if (required.length) {
+  if (required.length || metadata.provider === "canva-mcp") {
     const raw = await openModal({
       mode: "prompt",
       title: `Argumentos JSON para ${metadata.title || metadata.name}`,
-      body: "Preencha os campos obrigatórios em JSON:",
+      body: metadata.provider === "canva-mcp"
+        ? "Informe os argumentos aceitos pela ferramenta do Canva em JSON. Os campos obrigatórios aparecem preenchidos como modelo."
+        : "Preencha os campos obrigatórios em JSON:",
       value: JSON.stringify(template, null, 2),
       useTextarea: true,
       okText: "Executar",
@@ -1533,11 +1627,13 @@ async function handleMcpToolClick(toolName, providerLabel = "MCP") {
   if (metadata.requiresConfirmation) {
     const accepted = await openModal({
       title: `Executar ${metadata.title || metadata.name}?`,
-      body: "A ferramenta pode alterar arquivos, processos ou configurações. Confirma a execução?",
+      body: metadata.provider === "canva-mcp"
+        ? "Esta ferramenta pode criar ou alterar conteúdo na sua conta Canva. Confirma a execução?"
+        : "A ferramenta pode alterar arquivos, processos ou configurações. Confirma a execução?",
       okText: "Executar",
     });
     if (!accepted) return;
-    args.__confirm = true;
+    if (metadata.provider !== "canva-mcp") args.__confirm = true;
   }
 
   $("heroHeading").style.display = "none";
@@ -1549,11 +1645,34 @@ async function handleMcpToolClick(toolName, providerLabel = "MCP") {
   try {
     const result = await executeTool(toolName, args);
     removeTyping();
-    addMessage(JSON.stringify(result, null, 2), "ai", { toolName, toolResult: true });
+    const output = metadata.provider === "canva-mcp" ? formatCanvaResult(result) : JSON.stringify(result, null, 2);
+    addMessage(output, "ai", { toolName, toolResult: true });
   } catch (err) {
     removeTyping();
     addMessage(`Erro ao executar ${metadata.name}: ${err.message}`, "ai", { toolName });
   }
+}
+
+function findCanvaEditUrl(value, depth = 0) {
+  if (!value || typeof value !== "object" || depth > 6) return "";
+  for (const [key, item] of Object.entries(value)) {
+    if (/^(edit_url|design_url|url)$/i.test(key) && typeof item === "string") {
+      try {
+        const url = new URL(item);
+        if (url.protocol === "https:" && (url.hostname === "canva.com" || url.hostname.endsWith(".canva.com"))) return url.href;
+      } catch { /* URL não utilizável */ }
+    }
+    const nested = findCanvaEditUrl(item, depth + 1);
+    if (nested) return nested;
+  }
+  return "";
+}
+
+function formatCanvaResult(result) {
+  const details = parseCanvaToolResponse(result) || result;
+  const url = findCanvaEditUrl(details);
+  const handoff = url ? `[Abrir no Canva](${url})\n\n` : "";
+  return handoff + JSON.stringify(details, null, 2);
 }
 
 async function handleToolClick(toolName) {
@@ -1564,6 +1683,10 @@ async function handleToolClick(toolName) {
   }
   if (metadata?.provider === "context7") {
     await handleMcpToolClick(toolName, "Context7");
+    return;
+  }
+  if (metadata?.provider === "canva-mcp") {
+    await handleMcpToolClick(toolName, "Canva");
     return;
   }
 
@@ -1950,6 +2073,7 @@ async function loadProfiles() {
       const models = await apiGet("/api/models");
       const liveModels = Array.isArray(models.modelos_locais) ? models.modelos_locais : models.modelos_disponiveis;
       state.modelosDisponiveis = Array.isArray(liveModels) ? liveModels.filter((name) => !/(?:nomic-embed|bge-|gte-|embedding)/i.test(name)) : [];
+      state.modelCatalog = Array.isArray(models.catalogo_local?.models) ? models.catalogo_local.models : [];
     } catch { state.modelosDisponiveis = []; }
   } catch { /* launcher pode estar reiniciando */ }
   await loadChatProviders();
@@ -2081,6 +2205,18 @@ function buildModelChainBlock() {
     if (typeof showToast === "function") showToast("Lista de modelos atualizada");
   });
   wrap.appendChild(refresh);
+  const installModels = document.createElement("button");
+  installModels.type = "button";
+  installModels.className = "sync-badge";
+  installModels.textContent = "📦 Instalar modelos locais";
+  installModels.title = "Baixa somente modelos aprovados no catálogo local do Mestre";
+  installModels.addEventListener("click", async (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    closeModelsMenu();
+    await openLocalModelInstaller();
+  });
+  wrap.appendChild(installModels);
   const labels = ["Principal", "2º se falhar", "3º se falhar"];
   const selects = [];
   labels.forEach((labelText, idx) => {
@@ -2126,6 +2262,232 @@ function buildModelChainBlock() {
   };
   selects.forEach((sel) => sel.addEventListener("change", apply));
   return wrap;
+}
+
+function isLocalModelInstallRequest(text) {
+  return /\b(instale|instalar|baixar|baixe|download|puxe|pull)\b/i.test(text)
+    && /\b(modelo(?:s)?(?: local(?:es)?)?|ollama|qwen3-vl|tev1)\b/i.test(text);
+}
+
+function versionAtLeast(current, minimum) {
+  const parse = (value) => {
+    const match = String(value || "").match(/\d+(?:\.\d+){1,3}/);
+    return match ? match[0].split(".").map((part) => Number(part)) : null;
+  };
+  const have = parse(current);
+  const need = parse(minimum);
+  if (!need) return true;
+  if (!have) return false;
+  for (let index = 0; index < Math.max(have.length, need.length); index++) {
+    const left = have[index] || 0;
+    const right = need[index] || 0;
+    if (left !== right) return left > right;
+  }
+  return true;
+}
+
+function inferLocalModelsFromRequest(text, catalog) {
+  const lower = String(text || "").toLowerCase();
+  const exact = catalog.filter((entry) => lower.includes(String(entry.model || "").toLowerCase()));
+  if (exact.length) return exact;
+  if (/\b(vis[aã]o|imagem|imagem|captura|foto)\b/i.test(text)) return catalog.filter((entry) => entry.role === "vision");
+  if (/\b(roteador|roteamento|router|classifica[cç][aã]o)\b/i.test(text)) return catalog.filter((entry) => entry.role === "router");
+  if (/\b(chat|conversa)\b/i.test(text)) return catalog.filter((entry) => entry.role === "chat");
+  return [];
+}
+
+async function openLocalModelInstaller(requestText = "") {
+  if (state.isWaiting) return;
+  if (!state.modelCatalog.length) {
+    try {
+      const data = await apiGet("/api/models");
+      state.modelCatalog = Array.isArray(data.catalogo_local?.models) ? data.catalogo_local.models : [];
+    } catch { /* launcher indisponível */ }
+  }
+  const catalog = state.modelCatalog.filter((entry) => typeof entry.model === "string");
+  if (!catalog.length) {
+    await openModal({ title: "Catálogo local indisponível", body: "Não consegui carregar a lista de modelos locais do Mestre. Verifique se o launcher está conectado.", cancelText: "", okText: "Entendi" });
+    return;
+  }
+
+  let ollamaVersion = "";
+  try { ollamaVersion = String((await apiGet("/ollama/version")).version || ""); } catch { /* informado abaixo */ }
+  if (!ollamaVersion) {
+    await openModal({ title: "Ollama indisponível", body: "Inicie o Ollama e confirme que ele responde em 127.0.0.1:11434. Depois, tente instalar os modelos pelo seletor.", cancelText: "", okText: "Entendi" });
+    return;
+  }
+  const compatibleCatalog = catalog.filter((entry) => versionAtLeast(ollamaVersion, entry.minimumOllamaVersion));
+  const incompatibleCatalog = catalog.filter((entry) => !versionAtLeast(ollamaVersion, entry.minimumOllamaVersion));
+
+  let selected = inferLocalModelsFromRequest(requestText, catalog);
+  const incompatibleRequested = selected.filter((entry) => !versionAtLeast(ollamaVersion, entry.minimumOllamaVersion));
+  if (incompatibleRequested.length) {
+    await openModal({ title: "Atualize o Ollama", body: `${incompatibleRequested.map((entry) => `${entry.model} requer Ollama ${entry.minimumOllamaVersion} ou posterior; instalado: ${ollamaVersion}.`).join("\n")}\n\nAtualize pelo site oficial do Ollama e tente novamente.`, cancelText: "", okText: "Entendi" });
+    return;
+  }
+  if (!selected.length) {
+    const choices = compatibleCatalog.map((entry, index) => `${index + 1}. ${entry.label} — ${entry.model} (${entry.sizeLabel})${entry.installed ? " · instalado" : ""}${entry.chatSelectable ? "" : " · uso interno"}`).join("\n");
+    const compatibilityNote = incompatibleCatalog.length ? `\n\nIncompatíveis com Ollama ${ollamaVersion}: ${incompatibleCatalog.map((entry) => `${entry.model} (mínimo ${entry.minimumOllamaVersion})`).join(", ")}.` : "";
+    const answer = await openModal({
+      mode: "prompt",
+      title: "Modelos locais do Mestre",
+      body: `${choices}${compatibilityNote}\n\nDigite os números separados por vírgula, o nome exato ou “todos”. Modelos instalados serão ignorados.`,
+      okText: "Continuar",
+    });
+    if (answer == null) return;
+    const normalized = String(answer).trim().toLowerCase();
+    if (/^(todos|all|a)$/.test(normalized)) {
+      selected = compatibleCatalog;
+    } else {
+      const byNumber = normalized.split(/[,;\s]+/).filter(Boolean).map((value) => {
+        if (/^\d+$/.test(value)) return compatibleCatalog[Number(value) - 1];
+        return catalog.find((entry) => entry.model.toLowerCase() === value);
+      }).filter(Boolean);
+      selected = [...new Map(byNumber.map((entry) => [entry.model, entry])).values()];
+    }
+  }
+
+  if (!selected.length) {
+    await openModal({ title: "Seleção vazia", body: "Digite um número ou um nome exato que apareça no catálogo.", cancelText: "", okText: "Entendi" });
+    return;
+  }
+  const incompatibleSelected = selected.filter((entry) => !versionAtLeast(ollamaVersion, entry.minimumOllamaVersion));
+  if (incompatibleSelected.length) {
+    await openModal({ title: "Atualize o Ollama", body: `${incompatibleSelected.map((entry) => `${entry.model} requer Ollama ${entry.minimumOllamaVersion} ou posterior; instalado: ${ollamaVersion}.`).join("\n")}`, cancelText: "", okText: "Entendi" });
+    return;
+  }
+
+  selected = [...new Map(selected.filter((entry) => !entry.installed).map((entry) => [entry.model, entry])).values()];
+  if (!selected.length) {
+    await openModal({ title: "Nenhum download necessário", body: "Os modelos escolhidos já estão instalados. O Mestre atualizou a lista do seletor de modelos.", cancelText: "", okText: "Entendi" });
+    return;
+  }
+
+  const totalGb = selected.reduce((sum, entry) => sum + (Number(entry.sizeGb) || 0), 0);
+  const accepted = await openModal({
+    title: "Baixar modelos locais?",
+    body: `${selected.map((entry) => `${entry.model} — ${entry.sizeLabel}`).join("\n")}\n\nTotal estimado: ${totalGb.toFixed(1).replace(".", ",")} GB. Requer conexão com a internet e espaço livre. O Mestre só enviará estes IDs locais aprovados ao Ollama.`,
+    okText: "Baixar modelos",
+  });
+  if (!accepted) return;
+
+  const userText = String(requestText || `Instalar modelos locais: ${selected.map((entry) => entry.model).join(", ")}`).trim();
+  if (!state.conversaId) {
+    const conv = await apiPost("/api/conversas", { titulo: conversationTitle(userText) });
+    if (!conv?.id) throw new Error(conv?.error || "Não foi possível abrir a conversa para acompanhar a instalação.");
+    state.conversaId = conv.id;
+    await libraryUi.onConversation(conv.id);
+    loadConversas();
+  }
+  $("heroHeading").style.display = "none";
+  $("quickCategories").style.display = "none";
+  $("messagesContainer").style.display = "flex";
+  if ($("promptInput").value.trim() === requestText) $("promptInput").value = "";
+  addMessage(userText, "user");
+  state.messages.push({ role: "user", content: userText });
+  apiPost(`/api/conversas/${state.conversaId}/msg`, { role: "user", content: userText }).catch(() => {});
+  state.isWaiting = true;
+  $("btnStop").style.display = "";
+  $("btnSend").style.display = "none";
+  const progressBody = addMessage("Preparando o download dos modelos selecionados…", "ai", { toolResult: true });
+  const completed = [];
+  try {
+    for (let index = 0; index < selected.length; index++) {
+      const entry = selected[index];
+      progressBody.textContent = `Baixando ${entry.model} (${index + 1}/${selected.length})…`;
+      await pullLocalModel(entry.model, (status, fraction) => {
+        const percent = Number.isFinite(fraction) ? ` — ${Math.round(fraction * 100)}%` : "";
+        progressBody.textContent = `Baixando ${entry.model} (${index + 1}/${selected.length}): ${status}${percent}`;
+      });
+      completed.push(entry.model);
+      progressBody.textContent = `Instalado: ${entry.model} (${index + 1}/${selected.length}).`;
+    }
+
+    const [tags, running] = await Promise.all([apiGet("/ollama/tags").catch(() => ({ models: [] })), apiGet("/ollama/ps").catch(() => ({ models: [] }))]);
+    await loadProfiles();
+    const installedNames = (tags.models || []).map((entry) => entry.name || entry.model).filter(Boolean);
+    const runningNames = (running.models || []).map((entry) => {
+      const name = entry.name || entry.model;
+      const vram = Number(entry.size_vram);
+      return name ? `${name}${vram > 0 ? ` (VRAM ${formatModelBytes(vram)})` : ""}` : "";
+    }).filter(Boolean);
+    const summary = `Modelos conferidos com Ollama: ${installedNames.join(", ") || "nenhum listado"}.\nEm execução: ${runningNames.join(", ") || "nenhum modelo carregado agora"}.`;
+    progressBody.textContent = summary;
+    state.messages.push({ role: "assistant", content: summary });
+    apiPost(`/api/conversas/${state.conversaId}/msg`, { role: "assistant", content: summary }).catch(() => {});
+  } catch (error) {
+    const summary = `Instalação interrompida. Concluídos: ${completed.join(", ") || "nenhum"}. ${error.message}`;
+    progressBody.textContent = summary;
+    state.messages.push({ role: "assistant", content: summary });
+    apiPost(`/api/conversas/${state.conversaId}/msg`, { role: "assistant", content: summary }).catch(() => {});
+  } finally {
+    state.abortController = null;
+    state.isWaiting = false;
+    $("btnStop").style.display = "none";
+    $("btnSend").style.display = "";
+    $("promptInput").focus();
+  }
+}
+
+function formatModelBytes(bytes) {
+  const amount = Number(bytes);
+  if (!Number.isFinite(amount) || amount <= 0) return "tamanho desconhecido";
+  return `${(amount / (1024 ** 3)).toFixed(1).replace(".", ",")} GB`;
+}
+
+async function pullLocalModel(model, onProgress = () => {}) {
+  const controller = new AbortController();
+  state.abortController = controller;
+  try {
+    const response = await fetch(BASE + "/ollama/pull", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Mestre-Client": "v10-web" },
+      body: JSON.stringify({ model, stream: true }),
+      signal: controller.signal,
+    });
+    if (!response.ok) {
+      const raw = await response.text().catch(() => "");
+      let message = raw;
+      try { message = JSON.parse(raw).error || raw; } catch { /* texto bruto */ }
+      throw new Error(message || `O launcher recusou o download (HTTP ${response.status}).`);
+    }
+    if (!response.body) throw new Error("O launcher não iniciou o fluxo de progresso do Ollama.");
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    let succeeded = false;
+    const processLine = (line) => {
+      const raw = line.trim();
+      if (!raw) return;
+      let item;
+      try { item = JSON.parse(raw); } catch { return; }
+      if (item.error) throw new Error(String(item.error));
+      const fraction = Number(item.total) > 0 ? Number(item.completed || 0) / Number(item.total) : null;
+      const status = String(item.status || "Baixando arquivos");
+      onProgress(status, Number.isFinite(fraction) ? Math.max(0, Math.min(1, fraction)) : null);
+      if (status.toLowerCase() === "success") succeeded = true;
+    };
+    try {
+      while (true) {
+        const { value, done } = await reader.read();
+        buffer += decoder.decode(value || new Uint8Array(), { stream: !done });
+        const lines = buffer.split(/\r?\n/);
+        buffer = lines.pop() || "";
+        for (const line of lines) processLine(line);
+        if (done) break;
+      }
+      if (buffer.trim()) processLine(buffer);
+    } catch (error) {
+      controller.abort();
+      await reader.cancel(error).catch(() => {});
+      throw error;
+    } finally {
+      reader.releaseLock();
+    }
+    if (!succeeded) throw new Error("O Ollama encerrou o fluxo sem confirmar o download. Atualize a lista e confira o log de inicialização.");
+  } finally {
+    if (state.abortController === controller) state.abortController = null;
+  }
 }
 
 async function activateProfile(p, item) {
@@ -2259,7 +2621,9 @@ async function loadTools() {
     state.toolMetadata = data.metadata || {};
     state.desktopCommander = data.desktopCommander || null;
     state.context7 = data.context7 || null;
+    state.canvaMcp = data.canva || null;
     $("btnConnectors").querySelector("span").textContent = `🔧 Ferramentas (${state.tools.length})`;
+    updateCanvaControls();
     const desktopBadge = $("desktopCommanderBadge");
     if (state.desktopCommander?.connected) {
       desktopBadge.textContent = `Desktop Commander: conectado (${state.desktopCommander.tools})`;
@@ -2281,6 +2645,358 @@ async function loadTools() {
       }
     }
   } catch { /* offline */ }
+}
+
+function updateCanvaControls() {
+  const status = state.canvaMcp || {};
+  const badge = $("canvaMcpBadge");
+  const button = $("canvaConnectButton");
+  const createButton = $("canvaCreateButton");
+  if (!badge || !button) return;
+  if (createButton) createButton.disabled = !status.connected;
+  if (status.connected) {
+    badge.textContent = `Canva MCP conectado (${status.toolCount || status.tools || 0} ferramentas)`;
+    badge.className = "sync-badge synced";
+    badge.title = "Sua conta Canva está conectada ao Mestre do PC por compatibilidade com o Canva MCP.";
+    button.textContent = "Desconectar Canva";
+    button.disabled = false;
+  } else if (status.configured) {
+    badge.textContent = "Canva MCP: não conectado";
+    badge.className = "sync-badge pending";
+    badge.title = `Redirecionamento OAuth: ${status.redirectUri || ""}`;
+    button.textContent = "Conectar Canva";
+    button.disabled = false;
+  } else {
+    badge.textContent = "Canva MCP: configurar app";
+    badge.className = "sync-badge pending";
+    badge.title = "Configure o Client ID e o Client Secret do app Canva no .env.local.";
+    button.textContent = "Configurar Canva";
+    button.disabled = false;
+  }
+}
+
+async function connectCanvaFromPanel() {
+  const status = state.canvaMcp || {};
+  if (status.connected) {
+    const accepted = await openModal({
+      title: "Desconectar Canva?",
+      body: "O Mestre encerrará a conexão e apagará os tokens OAuth da memória do launcher. A autorização do app também pode ser revogada nas configurações da sua conta Canva.",
+      okText: "Desconectar",
+    });
+    if (!accepted) return;
+    await apiPost("/api/canva/disconnect", {});
+    await loadTools();
+    return;
+  }
+
+  if (!status.configured) {
+    await openModal({
+      title: "Configurar Canva MCP",
+      body: "1. No Canva Developers, crie um app e ative Canva MCP.\n2. Cadastre exatamente este Redirect URL: http://127.0.0.1:7777/api/canva/callback\n3. Coloque MESTRE_CANVA_CLIENT_ID e MESTRE_CANVA_CLIENT_SECRET no .env.local, reinicie o launcher e volte aqui.\n\nO Mestre só recebe ferramentas depois que você autorizar sua própria conta Canva.",
+      cancelText: "",
+      okText: "Entendi",
+    });
+    return;
+  }
+
+  // Abre a janela durante o gesto do usuário para evitar bloqueio de popup.
+  const authWindow = window.open("about:blank", "_blank");
+  if (!authWindow) {
+    await openModal({ title: "Popup bloqueado", body: "Permita popups para o Mestre do PC e tente conectar novamente.", cancelText: "", okText: "Entendi" });
+    return;
+  }
+  authWindow.opener = null;
+  const button = $("canvaConnectButton");
+  button.disabled = true;
+  button.textContent = "Conectando...";
+  try {
+    const result = await apiPost("/api/canva/connect", {});
+    if (!result.configured) {
+      authWindow.close();
+      state.canvaMcp = result;
+      updateCanvaControls();
+      await connectCanvaFromPanel();
+      return;
+    }
+    if (result.authorizationUrl) {
+      const target = new URL(result.authorizationUrl);
+      if (target.protocol !== "https:" || !(target.hostname === "canva.com" || target.hostname.endsWith(".canva.com"))) {
+        throw new Error("O Canva retornou um endereço de autorização inválido.");
+      }
+      authWindow.location.href = target.href;
+      badgeCanvaConnecting("Aguardando autorização no Canva...");
+      for (let attempt = 0; attempt < 60; attempt++) {
+        await new Promise((resolve) => setTimeout(resolve, 2000));
+        const latest = await apiGet("/api/canva/status");
+        state.canvaMcp = latest;
+        if (latest.connected) {
+          await loadTools();
+          return;
+        }
+        if (!latest.authorizationPending) {
+          authWindow.close();
+          break;
+        }
+      }
+      await openModal({ title: "Conexão não confirmada", body: "A autorização não foi concluída ou expirou. Finalize o login no Canva ou tente conectar novamente pelo painel de Ferramentas.", cancelText: "", okText: "Entendi" });
+    } else if (result.connected) {
+      authWindow.close();
+      await loadTools();
+    } else {
+      authWindow.close();
+      await openModal({ title: "Conexão Canva pendente", body: "Não foi possível iniciar o login. Verifique a configuração do app e a URL de redirecionamento.", cancelText: "", okText: "Entendi" });
+    }
+  } catch (error) {
+    authWindow.close();
+    await openModal({ title: "Falha ao conectar Canva", body: String(error.message || error), cancelText: "", okText: "Entendi" });
+  } finally {
+    button.disabled = false;
+    updateCanvaControls();
+  }
+}
+
+function badgeCanvaConnecting(message) {
+  const badge = $("canvaMcpBadge");
+  if (!badge) return;
+  badge.textContent = message;
+  badge.className = "sync-badge pending";
+}
+
+function isCanvaDesignRequest(text) {
+  return /\bcanva\b/i.test(text)
+    && /\b(crie|criar|faz|fazer|desenhe|desenhar|monte|montar|gere|gerar|prepare|preparar|create|make|draw|post|logo|logotipo|imagem|image|apresenta(?:ção|coes|ções|tion)|cartaz|banner|thumbnail|design|convite|folheto)\b/i.test(text);
+}
+
+function parseCanvaToolResponse(response) {
+  const payload = response?.result ?? response;
+  if (payload?.structuredContent && typeof payload.structuredContent === "object") return payload.structuredContent;
+  for (const item of payload?.content || []) {
+    if (item.type !== "text" || typeof item.text !== "string") continue;
+    try {
+      const parsed = JSON.parse(item.text);
+      if (parsed && typeof parsed === "object") return parsed;
+    } catch { /* mantém a resposta original se não for JSON */ }
+  }
+  return payload && typeof payload === "object" ? payload : null;
+}
+
+function getCanvaCandidates(data) {
+  const seen = new Set();
+  const visit = (value, depth = 0) => {
+    if (!value || typeof value !== "object" || depth > 8 || seen.has(value)) return null;
+    seen.add(value);
+    if (Array.isArray(value.generated_designs)) {
+      return { jobId: typeof value.id === "string" ? value.id : "", candidates: value.generated_designs };
+    }
+    for (const child of Object.values(value)) {
+      const found = visit(child, depth + 1);
+      if (found) {
+        if (!found.jobId && typeof value.id === "string") found.jobId = value.id;
+        return found;
+      }
+    }
+    return null;
+  };
+  return visit(data);
+}
+
+function safeCanvaLink(value) {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && (url.hostname === "canva.com" || url.hostname.endsWith(".canva.com")) ? url.href : "";
+  } catch { return ""; }
+}
+
+function findCanvaBriefField(schema) {
+  const properties = schema.properties || {};
+  const stringKeys = Object.keys(properties).filter((key) => properties[key]?.type === "string");
+  return stringKeys.find((key) => /brief|prompt|description|instructions|idea|query|text/i.test(key))
+    || (schema.required || []).find((key) => properties[key]?.type === "string")
+    || stringKeys[0]
+    || "";
+}
+
+async function createCanvaDesignFromBrief(briefFromChat = "") {
+  if (state.isWaiting || canvaActionPending) return;
+  canvaActionPending = true;
+  try {
+    await runCanvaDesignFromBrief(briefFromChat);
+  } finally {
+    canvaActionPending = false;
+  }
+}
+
+async function runCanvaDesignFromBrief(briefFromChat = "") {
+  if (!state.canvaMcp?.connected) {
+    await openModal({ title: "Conecte o Canva MCP", body: "Conecte sua conta Canva no painel de Ferramentas para criar designs pelo Mestre.", cancelText: "", okText: "Abrir ferramentas" });
+    showToolsPanel();
+    return;
+  }
+  const generateToolName = "canva__generate-design";
+  const generateMetadata = state.toolMetadata[generateToolName];
+  const candidateToolName = "canva__create-design-from-candidate";
+  const candidateMetadata = state.toolMetadata[candidateToolName];
+  if (!generateMetadata || !candidateMetadata) {
+    await openModal({ title: "Geração de designs indisponível", body: "Esta conexão não publicou generate-design e create-design-from-candidate. Atualize a lista de ferramentas Canva e tente novamente.", cancelText: "", okText: "Entendi" });
+    return;
+  }
+  let brief = String(briefFromChat || "").trim();
+  if (!brief) {
+    brief = await openModal({
+      mode: "prompt",
+      title: "O que você quer criar no Canva?",
+      body: "Descreva objetivo, público, texto, tom, formato e referências de marca. O Canva vai apresentar opções para você escolher.",
+      useTextarea: true,
+      okText: "Continuar",
+    });
+  }
+  if (brief == null || !brief.trim()) return;
+
+  const schema = generateMetadata.inputSchema || {};
+  const properties = schema.properties || {};
+  const briefKey = findCanvaBriefField(schema);
+  if (!briefKey) {
+    await openModal({ title: "Use a ferramenta Canva", body: "O esquema atual de generate-design não expõe um campo de briefing textual. Escolha a ferramenta no painel e informe os argumentos solicitados pelo Canva.", cancelText: "", okText: "Entendi" });
+    return;
+  }
+
+  const args = { [briefKey]: brief.trim() };
+  const required = Array.isArray(schema.required) ? schema.required : [];
+  const otherRequired = required.filter((key) => key !== briefKey);
+  if (otherRequired.length) {
+    const template = Object.fromEntries(otherRequired.map((key) => [key, defaultValueForToolProperty(key, properties[key])]));
+    template[briefKey] = args[briefKey];
+    const raw = await openModal({
+      mode: "prompt",
+      title: "Complete os dados exigidos pelo Canva",
+      body: "Revise o briefing e preencha os demais campos obrigatórios em JSON:",
+      value: JSON.stringify(template, null, 2),
+      useTextarea: true,
+      okText: "Continuar",
+    });
+    if (raw == null) return;
+    try {
+      const parsed = JSON.parse(raw);
+      if (!parsed || Array.isArray(parsed) || typeof parsed !== "object" || !String(parsed[briefKey] || "").trim()) {
+        throw new Error(`Informe um objeto JSON e mantenha o campo ${briefKey}.`);
+      }
+      for (const key of required) {
+        if (!(key in parsed)) throw new Error(`Campo obrigatório ausente: ${key}`);
+      }
+      Object.assign(args, parsed);
+    } catch (error) {
+      await openModal({ title: "Argumentos inválidos", body: String(error.message || error), cancelText: "", okText: "Entendi" });
+      return;
+    }
+  }
+
+  const accepted = await openModal({
+    title: "Gerar opções no Canva?",
+    body: "O Canva vai criar opções para este briefing. A geração pode demorar e consumir limites do seu plano. Você escolherá qual opção converter em design editável.",
+    okText: "Gerar opções",
+  });
+  if (!accepted) return;
+
+  $("heroHeading").style.display = "none";
+  $("quickCategories").style.display = "none";
+  $("messagesContainer").style.display = "flex";
+  const userText = brief.trim();
+  $("promptInput").value = "";
+  if (!state.conversaId) {
+    const conv = await apiPost("/api/conversas", { titulo: conversationTitle(userText) });
+    state.conversaId = conv.id;
+    await libraryUi.onConversation(conv.id);
+    loadConversas();
+  }
+  addMessage(userText, "user");
+  state.messages.push({ role: "user", content: userText });
+  apiPost(`/api/conversas/${state.conversaId}/msg`, { role: "user", content: userText }).catch(() => {});
+  state.isWaiting = true;
+  $("btnStop").style.display = "none";
+  $("btnSend").style.display = "none";
+  showTyping();
+  try {
+    const generatedResponse = await executeTool(generateToolName, args);
+    removeTyping();
+    const generatedData = parseCanvaToolResponse(generatedResponse);
+    const generated = getCanvaCandidates(generatedData);
+    const candidates = (generated?.candidates || []).filter((item) => item && typeof item.candidate_id === "string");
+    if (!generated?.jobId || !candidates.length) {
+      throw new Error("O Canva não retornou opções de design utilizáveis. Confira a resposta da ferramenta e tente novamente.");
+    }
+    const candidateList = candidates.map((candidate, index) => {
+      const link = safeCanvaLink(candidate.url);
+      return `${index + 1}. ${link ? `[Ver opção ${index + 1}](${link})` : `Opção ${index + 1}`}`;
+    }).join("\n");
+    const choiceMessage = `O Canva gerou ${candidates.length} opção(ões). Abra as prévias e escolha uma:\n\n${candidateList}`;
+    addMessage(choiceMessage, "ai", { toolName: generateToolName, toolResult: true });
+    state.messages.push({ role: "assistant", content: choiceMessage });
+    apiPost(`/api/conversas/${state.conversaId}/msg`, { role: "assistant", content: choiceMessage }).catch(() => {});
+
+    let selectedIndex = -1;
+    while (selectedIndex < 0) {
+      const choice = await openModal({
+        mode: "prompt",
+        title: "Escolha uma opção",
+        body: candidates.map((candidate, index) => `${index + 1}. ${safeCanvaLink(candidate.url) || "Prévia não disponível"}`).join("\n"),
+        okText: "Continuar",
+      });
+      if (choice == null) return;
+      const parsedIndex = Number(String(choice).trim()) - 1;
+      if (Number.isInteger(parsedIndex) && parsedIndex >= 0 && parsedIndex < candidates.length) {
+        selectedIndex = parsedIndex;
+      } else {
+        await openModal({ title: "Opção inválida", body: `Digite um número entre 1 e ${candidates.length}.`, cancelText: "", okText: "Tentar novamente" });
+      }
+    }
+    const selected = candidates[selectedIndex];
+    const candidateSchema = candidateMetadata.inputSchema || {};
+    const candidateProperties = candidateSchema.properties || {};
+    const candidateKey = Object.keys(candidateProperties).find((key) => /candidate.*id|id.*candidate/i.test(key)) || "candidate_id";
+    const jobKey = Object.keys(candidateProperties).find((key) => /job.*id|id.*job/i.test(key)) || "job_id";
+    const candidateArgs = { [candidateKey]: selected.candidate_id, [jobKey]: generated.jobId };
+    const candidateRequired = Array.isArray(candidateSchema.required) ? candidateSchema.required : [];
+    const additionalRequired = candidateRequired.filter((key) => !(key in candidateArgs));
+    if (additionalRequired.length) {
+      const template = Object.fromEntries(additionalRequired.map((key) => [key, defaultValueForToolProperty(key, candidateProperties[key])]));
+      const raw = await openModal({
+        mode: "prompt",
+        title: "Complete os dados exigidos pelo Canva",
+        body: "Preencha os demais campos obrigatórios em JSON. O Mestre manterá os IDs reais da opção escolhida.",
+        value: JSON.stringify(template, null, 2),
+        useTextarea: true,
+        okText: "Continuar",
+      });
+      if (raw == null) return;
+      const extraArgs = JSON.parse(raw);
+      if (!extraArgs || Array.isArray(extraArgs) || typeof extraArgs !== "object") throw new Error("Use um objeto JSON para os argumentos adicionais.");
+      Object.assign(candidateArgs, extraArgs, { [candidateKey]: selected.candidate_id, [jobKey]: generated.jobId });
+    }
+
+    const createAccepted = await openModal({
+      title: "Converter a opção em design editável?",
+      body: "O Canva vai adicionar à sua conta uma cópia editável da opção escolhida.",
+      okText: "Criar design editável",
+    });
+    if (!createAccepted) return;
+    showTyping();
+    const createdResponse = await executeTool(candidateToolName, candidateArgs);
+    removeTyping();
+    const finalText = formatCanvaResult(createdResponse.result ?? createdResponse);
+    addMessage(finalText, "ai", { toolName: candidateToolName, toolResult: true });
+    state.messages.push({ role: "assistant", content: finalText });
+    apiPost(`/api/conversas/${state.conversaId}/msg`, { role: "assistant", content: finalText }).catch(() => {});
+  } catch (error) {
+    removeTyping();
+    const failure = `Falha ao gerar o design pelo Canva MCP: ${error.message}`;
+    addMessage(failure, "ai", { toolName: generateToolName });
+    if (state.conversaId) apiPost(`/api/conversas/${state.conversaId}/msg`, { role: "assistant", content: failure }).catch(() => {});
+  } finally {
+    removeTyping();
+    state.isWaiting = false;
+    $("btnSend").style.display = "";
+    $("promptInput").focus();
+  }
 }
 
 // ── Sync status ─────────────────────────────────────────────────────
@@ -2329,6 +3045,18 @@ async function sendMessage() {
   const typedMessage = input.value.trim();
   const attachments = state.attachments.map((attachment) => ({ ...attachment }));
   if (!typedMessage && !attachments.length) return;
+
+  if (!attachments.length && isLocalModelInstallRequest(typedMessage)) {
+    hideSkillsMenu();
+    await openLocalModelInstaller(typedMessage);
+    return;
+  }
+
+  if (!attachments.length && isCanvaDesignRequest(typedMessage)) {
+    hideSkillsMenu();
+    await createCanvaDesignFromBrief(typedMessage);
+    return;
+  }
 
   const shortcutMatch = typedMessage.match(/^\/([^\s]+)/);
   if (shortcutMatch) {
@@ -2448,6 +3176,7 @@ const QUICK_CATEGORIES = [
   { label: "React/Next.js", msg: "", skill: "react-nextjs" },
   { label: "Explicar GitHub", msg: "", skill: "github-project-explainer" },
   { label: "🔬 Engenharia reversa", msg: "", skill: "engenharia-reversa" },
+  { label: "🐞 Defeitos do projeto", msg: "", skill: "defeitos" },
   { label: "🛠️ Ferramentas", msg: "", action: "showTools" },
 ];
 
@@ -2488,6 +3217,8 @@ export async function initChatIntegrado() {
 
   // Modal próprio (substituto acessível de alert/confirm/prompt)
   initModal();
+  // Botão de Modo Livre aparece só com login de administrador ativo.
+  atualizarAdminStatus();
   libraryUi = initUserLibraryUi({
     apiGet,
     apiPost,
@@ -2688,6 +3419,16 @@ export async function initChatIntegrado() {
     const isShow = panel.classList.contains("show");
     closeAllMenus();
     if (!isShow) showToolsPanel();
+  });
+
+  $("canvaConnectButton").addEventListener("click", async (e) => {
+    e.stopPropagation();
+    await connectCanvaFromPanel();
+  });
+
+  $("canvaCreateButton").addEventListener("click", async (e) => {
+    e.stopPropagation();
+    await createCanvaDesignFromBrief();
   });
 
   $("btnSkills").addEventListener("click", (e) => {

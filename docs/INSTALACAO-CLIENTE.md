@@ -115,7 +115,21 @@ docker exec -it ollama ollama pull qwen2.5-coder:3b-instruct
 - No Windows com Docker Desktop, certifique-se de que a opção **WSL 2** está habilitada.
 - O container expõe a API em `http://127.0.0.1:11434` (mesmo endpoint do Ollama nativo).
 
-### Baixar um modelo (todas as plataformas)
+### Modelos locais no instalador Windows
+
+O instalador instala Ollama pelo winget após confirmação se ele ainda não estiver disponível. Depois instala o modelo de chat padrão, caso esteja ausente, e oferece modelos locais opcionais:
+
+| Modelo | Uso | Download aproximado |
+|---|---|---:|
+| `qwen2.5-coder:3b-instruct` | Chat local e orientação de dependências | ~2 GB |
+| `qwen3-vl:4b` | Visão e análise de imagens | ~3,3 GB |
+| `tev1:0.8b` | Classificação e roteamento interno | ~0,8–1,5 GB |
+
+Também é possível instalar depois em **Chat → seletor de modelos 🔀 → Instalar modelos locais**. O chat explica os pré-requisitos e encaminha ao catálogo; o Mestre pede confirmação, mostra o tamanho estimado e baixa apenas IDs locais aprovados. O instalador confere `ollama list` e `ollama ps` ao terminar. Esses modelos não são embeddings, então não exigem reindexação vetorial.
+
+O catálogo não instala `qwen2.5-coder:7b`, modelos de 27B ou maiores, nem IDs `:cloud`. O modelo `tev1` exige Ollama 0.35 ou posterior; `qwen3-vl:4b` exige 0.12.7 ou posterior.
+
+### Baixar um modelo manualmente (todas as plataformas)
 ```bash
 ollama pull qwen2.5-coder:3b-instruct     # modelo local leve (~2 GB) — PADRÃO do V10, funciona sem login
 ollama run qwen2.5-coder:3b-instruct      # testar

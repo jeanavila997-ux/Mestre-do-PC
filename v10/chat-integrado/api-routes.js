@@ -9,6 +9,10 @@
  *   GET  /api/skills/:id          — detalhe com body completo
  *   GET  /api/tools              — lista ferramentas disponíveis
  *   POST /api/tools/:name        — executa uma ferramenta
+ *   GET  /api/canva/status       — status da conexão Canva MCP
+ *   POST /api/canva/connect      — inicia o OAuth individual do Canva
+ *   GET  /api/canva/callback     — recebe o retorno OAuth validado por state
+ *   POST /api/canva/disconnect  — encerra a conexão e limpa tokens da memória
  *   GET  /api/profiles           — lista perfis de modelo
  *   POST /api/profiles/activate  — ativa um perfil
  *   GET  /api/conversas          — lista conversas
@@ -55,6 +59,14 @@ import {
   isContext7Tool,
   listContext7Tools,
 } from "./context7-client.js";
+import {
+  callCanvaTool,
+  completeCanvaOAuth,
+  connectCanva,
+  disconnectCanva,
+  getCanvaStatus,
+  listCanvaTools,
+} from "./canva-mcp.js";
 
 let syncStarted = false;
 let skillsCache = null;
@@ -63,6 +75,7 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const MCP_SKILLS_FILE = join(__dirname, "../../mcp-server/mcp-skills.json");
 const CHAT_SKILLS_FILE = join(__dirname, "chat-skills.json");
 const OPERATIONS_FILE = join(__dirname, "../allowed-operations.json");
+const LOCAL_MODEL_CATALOG_FILE = join(__dirname, "../local-model-catalog.json");
 
 async function skillsCatalogStamp() {
   const parts = [];
@@ -161,14 +174,18 @@ async function getToolCatalog() {
 
   const desktopStatus = await getDesktopCommanderStatus();
   const context7Status = await getContext7Status();
+  const canvaStatus = await getCanvaStatus();
+  const canvaTools = canvaStatus.connected ? await listCanvaTools() : [];
   const metadata = {
     ...GROKBOT_TOOLS_METADATA,
     ...Object.fromEntries(desktopTools.map((tool) => [tool.id, tool])),
     ...Object.fromEntries(context7Tools.map((tool) => [tool.id, tool])),
+    ...Object.fromEntries(canvaTools.map((tool) => [tool.id, tool])),
   };
   return {
-    names: [...TOOL_NAMES, ...desktopTools.map((tool) => tool.id), ...context7Tools.map((tool) => tool.id)],
+    names: [...TOOL_NAMES, ...desktopTools.map((tool) => tool.id), ...context7Tools.map((tool) => tool.id), ...canvaTools.map((tool) => tool.id)],
     metadata,
+    canva: { ...canvaStatus, tools: canvaTools.length },
     desktopCommander: {
       ...desktopStatus,
       tools: desktopTools.length,
@@ -266,7 +283,69 @@ export async function handleApiRoute(req, res, url, ctx) {
     return true;
   }
 
+  // O retorno OAuth vem de uma navegação do Canva e não inclui os headers do chat.
+  // Ele só é aceito no loopback e com state aleatório de uso único.
+  if (path === "/api/canva/callback" && method === "GET") {
+    const status = await getCanvaStatus();
+    let callbackUrl;
+    try { callbackUrl = new URL(status.redirectUri); } catch { callbackUrl = null; }
+    const hostOk = callbackUrl && req.headers.host === callbackUrl.host;
+    const remote = String(req.socket?.remoteAddress || "").replace(/^::ffff:/, "");
+    const loopback = remote === "127.0.0.1" || remote === "::1";
+    if (!hostOk || !loopback) {
+      res.writeHead(403, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" });
+      res.end("Retorno OAuth permitido apenas pelo Mestre local.");
+      return true;
+    }
+    try {
+      await completeCanvaOAuth(url);
+      res.writeHead(200, {
+        "Content-Type": "text/html; charset=utf-8",
+        "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff",
+        "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'",
+      });
+      res.end("<!doctype html><html lang=\"pt-BR\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Canva conectado</title><body style=\"font:16px system-ui;max-width:36rem;margin:12vh auto;padding:24px;color:#202124\"><h1>Canva conectado</h1><p>A autorização terminou. Volte ao Chat do Mestre do PC; as ferramentas do Canva aparecerão no painel.</p></body></html>");
+    } catch {
+      res.writeHead(400, {
+        "Content-Type": "text/html; charset=utf-8",
+        "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff",
+        "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'",
+      });
+      res.end("<!doctype html><html lang=\"pt-BR\"><meta charset=\"utf-8\"><title>Falha na autorização</title><body style=\"font:16px system-ui;max-width:36rem;margin:12vh auto;padding:24px;color:#202124\"><h1>Não foi possível conectar ao Canva</h1><p>Volte ao Mestre do PC e tente conectar novamente.</p></body></html>");
+    }
+    return true;
+  }
+
   const auth = isAuthorized(req);
+
+  if (path === "/api/canva/status" && method === "GET") {
+    if (!auth) return fail(res, 403, { error: "Não autorizado" }, allowedOrigin), true;
+    ok(res, await getCanvaStatus(), allowedOrigin);
+    return true;
+  }
+
+  if (path === "/api/canva/connect" && method === "POST") {
+    if (!auth) return fail(res, 403, { error: "Não autorizado" }, allowedOrigin), true;
+    try {
+      const result = await connectCanva();
+      auditLog(AuditLevel.SECURITY, "canva_mcp_connect", { configured: result.configured, connected: result.connected });
+      ok(res, result, allowedOrigin);
+    } catch (error) {
+      auditLog(AuditLevel.ERROR, "canva_mcp_connect_error", { error: error.message });
+      fail(res, 502, { error: "Falha ao iniciar a conexão Canva. Verifique a configuração do app OAuth e tente novamente." }, allowedOrigin);
+    }
+    return true;
+  }
+
+  if (path === "/api/canva/disconnect" && method === "POST") {
+    if (!auth) return fail(res, 403, { error: "Não autorizado" }, allowedOrigin), true;
+    await disconnectCanva();
+    auditLog(AuditLevel.SECURITY, "canva_mcp_disconnect", { sessionTokensCleared: true });
+    ok(res, { success: true, connected: false }, allowedOrigin);
+    return true;
+  }
 
   // ── Skills acionáveis pelo atalho / ───────────────────────────────
 
@@ -455,11 +534,17 @@ export async function handleApiRoute(req, res, url, ctx) {
       return true;
     }
     try {
-      const result = isDesktopCommanderTool(toolName)
-        ? await callDesktopCommanderTool(toolName, body)
-        : isContext7Tool(toolName)
-          ? await callContext7Tool(toolName, body)
-          : await executarTool(toolName, body);
+      let result;
+      if (toolName.startsWith("canva__")) {
+        result = await callCanvaTool(toolName, body);
+        auditLog(AuditLevel.IA_OPERATION, "canva_mcp_call", { tool: toolName, args: Object.keys(body || {}) });
+      } else {
+        result = isDesktopCommanderTool(toolName)
+          ? await callDesktopCommanderTool(toolName, body)
+          : isContext7Tool(toolName)
+            ? await callContext7Tool(toolName, body)
+            : await executarTool(toolName, body);
+      }
       ok(res, { success: true, result }, allowedOrigin);
     } catch (err) {
       auditLog(AuditLevel.ERROR, "tool_error", { tool: toolName, error: err.message });
@@ -588,16 +673,30 @@ export async function handleApiRoute(req, res, url, ctx) {
   if (path === "/api/models" && method === "GET") {
     if (!auth) return fail(res, 403, { error: "Não autorizado" }, allowedOrigin), true;
     await refreshAvailableModels();
+    let modelCatalog = { version: 1, defaultChatModel: "", models: [] };
+    try {
+      modelCatalog = JSON.parse(await readFile(LOCAL_MODEL_CATALOG_FILE, "utf8"));
+    } catch (error) {
+      console.warn(`[api-routes] Catálogo de modelos locais indisponível: ${error.message}`);
+    }
     const profiles = listProfiles();
     const currentProfile = db.getConfig("chat_model_profile", "balanced");
     const currentModel = db.getConfig("chat_model_override", "");
-    const modelosLocais = localModels.filter(isChatModel);
+    const nonChatCatalogModels = new Set((modelCatalog.models || []).filter((entry) => entry.chatSelectable === false).map((entry) => entry.model));
+    const isUiChatModel = (name) => isChatModel(name) && !nonChatCatalogModels.has(name);
+    const installedNames = new Set(localModels);
+    const catalogWithInstallState = (modelCatalog.models || []).map((entry) => ({
+      ...entry,
+      installed: installedNames.has(entry.model),
+    }));
+    const modelosLocais = localModels.filter(isUiChatModel);
     ok(res, {
       perfis: profiles,
-      modelos_disponiveis: availableModels.filter(isChatModel),
+      modelos_disponiveis: availableModels.filter(isUiChatModel),
       modelos_locais: modelosLocais,
       modelos_cloud: availableModels.filter((name) => !localModels.includes(name) && isChatModel(name)),
       modelos_embedding: localModels.filter(isEmbeddingModel),
+      catalogo_local: { version: modelCatalog.version || 1, defaultChatModel: modelCatalog.defaultChatModel || "", models: catalogWithInstallState },
       perfil_atual: currentProfile || "balanced",
       modelo_atual: currentModel || "",
     }, allowedOrigin);

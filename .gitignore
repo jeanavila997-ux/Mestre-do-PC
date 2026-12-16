@@ -140,3 +140,6 @@ docs/mcp-clientes/*.local.json
 # sessao local do visual companion
 .superpowers/
 
+# Build local da extensao (zips e unpacked gerados por build.js)
+browser-extension/dist/
+

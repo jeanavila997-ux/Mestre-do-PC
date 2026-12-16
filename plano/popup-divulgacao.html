@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sistema Atrito Zero — Pop-up de Divulgação</title>
+<style>
+  :root {
+    --primaria: #1a7f5a;
+    --primaria-escura: #135c42;
+    --fundo: #f6faf8;
+    --texto: #1f2933;
+    --suave: #52606d;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    background: #e5e7eb;
+    color: var(--texto);
+    display: flex;
+    justify-content: center;
+    padding: 24px;
+  }
+  .popup {
+    max-width: 640px;
+    width: 100%;
+    background: #ffffff;
+    border-radius: 16px;
+    box-shadow: 0 20px 50px rgba(0,0,0,.25);
+    overflow: hidden;
+  }
+  .cabecalho {
+    background: linear-gradient(135deg, var(--primaria), var(--primaria-escura));
+    color: #ffffff;
+    text-align: center;
+    padding: 28px 24px 20px;
+  }
+  .cabecalho .emoji { font-size: 34px; }
+  .cabecalho h1 { font-size: 22px; margin-top: 6px; }
+  .cabecalho p  { font-size: 14px; opacity: .92; margin-top: 4px; }
+  .conteudo { padding: 24px; }
+  .intro { font-size: 15px; line-height: 1.6; color: var(--suave); }
+  .intro strong { color: var(--texto); }
+  h2 {
+    font-size: 15px;
+    text-transform: uppercase;
+    letter-spacing: .05em;
+    color: var(--primaria);
+    margin: 24px 0 12px;
+  }
+  .itens { list-style: none; }
+  .itens li {
+    font-size: 14.5px;
+    line-height: 1.5;
+    padding: 8px 0 8px 30px;
+    position: relative;
+  }
+  .itens li::before { position: absolute; left: 0; top: 8px; }
+  .itens.receber li::before  { content: "📋"; }
+  .itens.receber li:nth-child(2)::before { content: "🧠"; }
+  .itens.receber li:nth-child(3)::before { content: "📱"; }
+  .itens.receber li:nth-child(4)::before { content: "👥"; }
+  .itens.receber li:nth-child(5)::before { content: "🎯"; }
+  .itens.beneficios li::before { content: "✅"; }
+  .itens b { color: var(--texto); }
+  .oferta {
+    background: var(--fundo);
+    border: 2px dashed var(--primaria);
+    border-radius: 12px;
+    text-align: center;
+    padding: 18px;
+    margin: 24px 0 8px;
+  }
+  .oferta .desconto { font-size: 26px; font-weight: 700; color: var(--primaria); }
+  .oferta .codigo {
+    display: inline-block;
+    background: var(--primaria);
+    color: #ffffff;
+    font-weight: 700;
+    letter-spacing: .08em;
+    padding: 6px 14px;
+    border-radius: 8px;
+    margin-top: 8px;
+  }
+  .oferta small { display: block; margin-top: 10px; color: var(--suave); font-size: 12px; }
+  .passos { margin: 0 0 20px 20px; font-size: 14.5px; line-height: 1.7; }
+  .passos b { color: var(--primaria); }
+  .cta {
+    display: block;
+    text-align: center;
+    background: var(--primaria);
+    color: #ffffff;
+    font-size: 16px;
+    font-weight: 700;
+    text-decoration: none;
+    padding: 16px;
+    border-radius: 12px;
+    transition: background .2s;
+  }
+  .cta:hover { background: var(--primaria-escura); }
+  .rodape {
+    text-align: center;
+    font-size: 12px;
+    color: var(--suave);
+    padding: 16px 24px 20px;
+    border-top: 1px solid #e5e7eb;
+    margin-top: 8px;
+  }
+</style>
+</head>
+<body>
+
+<div class="popup" role="dialog" aria-label="Oferta Sistema Atrito Zero">
+  <header class="cabecalho">
+    <div class="emoji">🚀</div>
+    <h1>Sistema Atrito Zero — Transformando sua saúde</h1>
+    <p>Produtividade neuro-compatível para mentes aceleradas</p>
+  </header>
+
+  <div class="conteudo">
+    <p class="intro">
+      Você já tentou emagrecer, ganhar energia ou melhorar sua saúde, mas desistiu
+      no meio do caminho?<br><br>
+      O <strong>Sistema Atrito Zero</strong> foi criado para mudar essa história.
+      Não é mais outra dieta restritiva ou exercício exaustivo. É um sistema
+      completo de otimização metabólica que trabalha <strong>com o seu corpo,
+      não contra ele</strong>.
+    </p>
+
+    <h2>✅ O que você vai receber</h2>
+    <ul class="itens receber">
+      <li><b>Plano Personalizado</b> — alimentação adequada ao seu tipo biológico</li>
+      <li><b>Mapeamento Mental</b> — entendimento completo do seu padrão alimentar</li>
+      <li><b>Acompanhamento Digital</b> — acesso ao app com trackers e lembretes</li>
+      <li><b>Comunidade Exclusiva</b> — grupo de apoio com objetivos similares</li>
+      <li><b>Sessões de Coaching</b> — orientação personalizada semanal</li>
+    </ul>
+
+    <h2>🌟 Benefícios comprovados</h2>
+    <ul class="itens beneficios">
+      <li>Perda de peso saudável sem fome constante</li>
+      <li>Energia constante durante o dia</li>
+      <li>Sono de qualidade melhorado</li>
+      <li>Clareza mental e foco aumentados</li>
+      <li>Redução de inflamações corporais</li>
+      <li>Melhora nos exames de sangue</li>
+    </ul>
+
+    <div class="oferta">
+      <div class="desconto">⏰ 20% de desconto no primeiro período</div>
+      <div class="codigo">UWEJEANAVLAH</div>
+      <small>Válido apenas para novos assinantes do link oficial.<br>
+      Não vale para renovação nem compra já feita. Não acumula com outros cupons.</small>
+    </div>
+
+    <h2>📅 Como começar</h2>
+    <ol class="passos">
+      <li>Clique no botão abaixo para acessar o site oficial</li>
+      <li>O código <b>UWEJEANAVLAH</b> já vai incorporado no link — 20% garantidos</li>
+      <li>Preencha o questionário inicial</li>
+      <li>Receba seu plano personalizado em até 24h</li>
+    </ol>
+
+    <a class="cta" href="https://www.hostinger.com/br?REFERRALCODE=UWEJEANAVLAH">
+      ACESSAR SITE OFICIAL COM DESCONTO →
+    </a>
+  </div>
+
+  <footer class="rodape">
+    Desenvolvido por Jean Carlos de Avila — Sistemas de otimização de saúde pessoal<br>
+    Código de indicação válido até 31/12/2026
+  </footer>
+</div>
+
+</body>
+</html>

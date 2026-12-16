@@ -1,0 +1,258 @@
+# Plano de Criação de Ambiente de Desenvolvimento Mestre do PC
+
+## 📋 Visão Geral
+
+Este documento descreve o plano passo a passo para criar e configurar um ambiente de desenvolvimento completo para o projeto Mestre do PC V10/V11.
+
+## 🎯 Objetivo
+
+Configurar um ambiente de trabalho com todas as ferramentas, dependências e configurações necessárias para:
+- Desenvolvimento e testes do Mestre do PC
+- Execução do launcher Node.js na porta 7777
+- Integração com Ollama para IA local
+- Operações PowerShell whitelisted
+- Interface web V10
+
+## 🛠️ Pré-requisitos
+
+### Software Obrigatório:
+- **Windows 10/11** (64-bit)
+- **PowerShell** 5.1 ou 7+ (pwsh)
+- **Node.js** Versão 22.13.0 ou superior
+- **Git** para versionamento
+- **Ollama** (opcional, para IA local)
+- **Visual Studio Code** ou editor de código preferido
+
+### Variáveis de Ambiente:
+- `MESTRE_PROJETO_PATH` - Caminho para a pasta do projeto
+- `OLLAMA_URL` - URL do Ollama (padrão: http://127.0.0.1:11434)
+- `MESTRE_BASE_URL` - URL do launcher (padrão: http://127.0.0.1:7777)
+
+## 📦 Passo a Passo da Configuração
+
+### 🔖 Passo 1: Clonar ou Estruturar o Projeto
+
+```powershell
+# Opção A: Clonar do GitHub
+git clone https://github.com/jeanavila997-ux/Mestre-do-PC-V10.git
+
+# Opção B: Estrutura local
+mkdir %USERPROFILE%\Projetos\MestreDoPC
+cd %USERPROFILE%\Projetos\MestreDoPC
+```
+
+### 🔖 Passo 2: Configurar Variáveis de Ambiente
+
+```powershell
+# Definir caminho do projeto
+$env:MESTRE_PROJETO_PATH = "$env:USERPROFILE\Projetos\MestreDoPC"
+
+# Verificar se o caminho está correto
+Write-Host "MESTRE_PROJETO_PATH: $env:MESTRE_PROJETO_PATH" -ForegroundColor Cyan
+
+# Criar pasta de logs se não existir
+if (-not (Test-Path "$env:MESTRE_PROJETO_PATH\logs")) {
+    New-Item -ItemType Directory -Path "$env:MESTRE_PROJETO_PATH\logs" -Force | Out-Null
+    Write-Host "Pasta de logs criada." -ForegroundColor Green
+}
+```
+
+### 🔖 Passo 3: Instalar Dependências
+
+```powershell
+cd %MESTRE_PROJETO_PATH%
+
+# Instalar dependências npm na raiz
+npm install --ignore-scripts
+
+# Instalar dependências do MCP server
+cd mcp-server
+npm ci --ignore-scripts
+
+# Retornar à pasta raiz
+cd ..
+```
+
+### 🔖 Passo 4: Iniciar Ollama (Opcional)
+
+```powershell
+# Iniciar serviço Ollama
+ollama serve
+
+# Popular modelos recomendados
+ollama pull qwen2.5-coder:3b-instruct
+ollama pull nomic-embed-text
+
+# Verificar modelos disponíveis
+ollama list
+```
+
+### 🔖 Passo 5: Iniciar o Launcher
+
+```powershell
+# Método 1: Script rápido
+.\start-mestre.bat
+
+# Método 2: Manual
+cd v10
+npm start
+
+# Ou em desenvolvimento
+npm run dev
+```
+
+### 🔖 Passo 6: Validar o Ambiente
+
+```powershell
+# Verificar status do launcher
+npm run cli:status
+
+# Testar conexão com Ollama
+node scripts/test_ollama.mjs
+
+# Validar sintaxe do launcher
+node --check v10\launcher.js
+
+# Testar whitelist de operações
+node --test test/whitelist-enforcement.test.js
+```
+
+## 🌐 Acesso ao Sistema
+
+Após a configuração, o ambiente oferece:
+
+| Acesso | URL | Descrição |
+|--------|-----|-----------|
+| **Painel Web** | http://127.0.0.1:7777 | Interface principal V10 |
+| **API MCP** | http://127.0.0.1:7777/mcp | Protocol MCP (stdin) |
+| **CLI IA** | npm run ia | Interface de linha de comando IA |
+| **Status** | http://127.0.0.1:7777/ping | Status do sistema |
+
+## 📁 Estrutura de Pastas Esperada
+
+```
+MestreDoPC/
+├── .env.example          # Exemplo de variáveis de ambiente
+├── .env.local            # Variáveis reais (gitignorado)
+├── mcp-server/           # Servidor MCP
+│   ├── index.js          # Entry point
+│   ├── tools/            # Ferramentas MCP
+│   ├── security/         # Segurança
+│   └── test/             # Testes
+├── v10/                  # Interface web
+│   ├── index.html        # SPA principal
+│   ├── launcher.js       # Backend Node.js
+│   ├── allowed-operations.json  # Whitelist
+│   └── ...               # Outros arquivos
+├── docs/                 # Documentação
+├── plano/                # Planos e guias
+├── scripts/              # Scripts utilitários
+│   ├── validate.mjs      # Validação unificada
+│   ├── test_ollama.mjs   # Testes Ollama
+│   └── ...               # Outros scripts
+├── browser-extension/    # Extensão Chrome/Firefox
+├── startup/              # Atalhos de inicialização
+└── logs/                 # Logs de sistema
+    └── audit/            #Logs de auditoria
+```
+
+## 🔧 Configurações Recomendadas
+
+### 📊 Memory & Performance:
+- `OLLAMA_NUM_CTX`: 8192 tokens (padrão)
+- `OLLAMA_TEMPERATURE`: 0.7 (padrão)
+- `MESTRE_MODO_LIVRE`: 0 (off por padrão, opt-in)
+- Concurrência máxima: 3 jobs simultâneos
+
+### 🔒 Segurança:
+- `MESTRE_LOCAL_MCP_TOKEN`: Gerado automaticamente em `.env.local`
+- `MESTRE_EXTENSION_TOKEN`: Para integração com extensão browser
+- Validação de origin: Apenas `127.0.0.1` aceito
+- Auditor de todas as ações em `logs/audit/`
+
+### 🛠️ Desenvolvimento:
+- `MESTRE_CLI_MODEL`: qwen3.5:4b-text (padrão CLI)
+- `OLLAMA_MODEL`: qwen2.5-coder:3b-instruct (padrão launcher)
+- Atalhos: `.\\start-mestre-v10.ps1`
+- Validação: `node scripts\validate.mjs --depth=full`
+
+## 🚀 Comandos Úteis
+
+### Inicialização Rápida:
+```powershell
+# Iniciar tudo de uma vez
+.\start-mestre-v10.ps1
+
+# Verificar status
+npm run cli:status
+
+# Atualizar tudo
+.\ativar-atualizar-tudo.ps1
+```
+
+### Diagnóstico:
+```powershell
+# Health check do sistema
+node scripts/validate.mjs
+
+# Verificar Ollama
+npm run models:live
+
+# Testar CLI IA
+npm run ia -- "Analise a arquitetura do Mestre do PC"
+```
+
+### Deploy:
+```powershell
+# Deploy no Hostinger (com link de indicação)
+pwsh scripts/deploy-hostinger.ps1
+
+# Deploy VPS
+pwsh -NoProfile -File scripts/deploy-vps.ps1
+```
+
+## 📚 Recursos Adicionais
+
+### Documentação Oficial:
+- `CLAUDE.md` - Guia para Claude Code
+- `AGENTS.md` - Instruções para agentes
+- `docs/CLAUDE.md` - Documentação paralela
+- `CHANGELOG-V11.md` - Histórico de mudanças
+
+### Guias Rápidos:
+- `GUIA-RAPIDO-V11.md` - Guia rápido V11
+- `PLANO-EXTENSAO-FERRAMENTAS.md` - Plano de extensão
+- `INSTALACAO-CLIENTE.md` - Instalação cliente
+
+### Comunidade:
+- GitHub Issues: <https://github.com/jeanavila997-ux/Mestre-do-PC-V10/issues>
+- Repositório: <https://github.com/jeanavila997-ux/Mestre-do-PC-V10>
+- Documentação Hostinger: <https://vitrinedeapps.cloud>
+
+## ⚠️ Notas Importantes
+
+1. **Nunca** comite arquivos `.env.local` - contém tokens sensíveis
+2. **Sempre** use `MESTRE_PROJETO_PATH` em vez de paths hardcoded
+3. **Não** desative a validação de origin sem necessidade
+4. **Modo Livre** (`MESTRE_MODO_LIVRE=1`) é opt-in e requer aprovação por execução
+5. **Backup** dos dados antes de operações destrutivas
+
+## ✅ Checklist de Conformidade
+
+- [ ] Node.js >= 22.13.0 instalado
+- [ ] PowerShell 5.1+ disponível
+- [ ] Git configurado
+- [ ] Variáveis de ambiente definidas
+- [ ] Dependências npm instaladas
+- [ ] Ollama iniciado (opcional)
+- [ ] Launcher iniciado (porta 7777)
+- [ ] Painel web acessível em http://127.0.0.1:7777
+- [ ] Token MCP configurado em `.env.local`
+- [ ] Pelo menos 1 modelo Ollama pullado
+
+---
+
+*Plano criado: Dezembro 2026*  
+*Projeto: Mestre do PC V10/V11*  
+*Desenvolvedor: Jean Carlos de Avila*  
+*Repositório: https://github.com/jeanavila997-ux/Mestre-do-PC-V10*

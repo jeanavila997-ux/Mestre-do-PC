@@ -98,10 +98,17 @@
     <div class="dock" id="dock">
     <!-- Tools panel (popup) -->
     <div class="tools-panel" id="toolsPanel">
-      <div style="font-size:12px;color:var(--text-muted);padding:4px 8px 8px;font-weight:600;display:flex;justify-content:space-between;gap:12px">
+      <div style="font-size:12px;color:var(--text-muted);padding:4px 8px 8px;font-weight:600;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
         <span>🔧 Ferramentas MCP disponíveis</span>
-        <span class="sync-badge" id="desktopCommanderBadge">Desktop Commander: verificando</span>
         <span class="sync-badge" id="context7Badge">Context7: verificando</span>
+        <span style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <a href="https://www.canva.com/chat" target="_blank" rel="noopener noreferrer" style="color:var(--accent);text-decoration:none">Abrir Canva Chat ↗</a>
+          <a href="https://www.canva.com/developers/" target="_blank" rel="noopener noreferrer" style="color:var(--text-muted);text-decoration:none">Canva Developers ↗</a>
+          <span class="sync-badge pending" id="canvaMcpBadge">Canva MCP: verificando</span>
+          <button type="button" id="canvaConnectButton" style="border:1px solid var(--border);border-radius:8px;padding:4px 8px;background:var(--surface);color:var(--text);cursor:pointer">Conectar Canva</button>
+          <button type="button" id="canvaCreateButton" style="border:1px solid var(--border);border-radius:8px;padding:4px 8px;background:var(--surface);color:var(--text);cursor:pointer" disabled>Criar no Canva</button>
+          <span class="sync-badge" id="desktopCommanderBadge">Desktop Commander: verificando</span>
+        </span>
       </div>
       <div class="tools-grid"></div>
     </div>

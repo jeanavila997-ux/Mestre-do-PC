@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "defaultChatModel": "qwen2.5-coder:3b-instruct",
+  "models": [
+    {
+      "model": "qwen2.5-coder:3b-instruct",
+      "label": "Chat local básico",
+      "role": "chat",
+      "sizeGb": 2,
+      "sizeLabel": "cerca de 2 GB",
+      "minimumRamGb": 8,
+      "minimumOllamaVersion": "0.0.0",
+      "chatSelectable": true,
+      "installDuringSetup": true,
+      "description": "Assistente local para conversa e orientação de dependências."
+    },
+    {
+      "model": "qwen3-vl:4b",
+      "label": "Visão local",
+      "role": "vision",
+      "sizeGb": 3.3,
+      "sizeLabel": "cerca de 3,3 GB",
+      "minimumRamGb": 8,
+      "minimumOllamaVersion": "0.12.7",
+      "chatSelectable": true,
+      "installDuringSetup": false,
+      "description": "Análise local de imagens e capturas de tela."
+    },
+    {
+      "model": "tev1:0.8b",
+      "label": "Roteador local leve",
+      "role": "router",
+      "sizeGb": 1.5,
+      "sizeLabel": "cerca de 0,8 a 1,5 GB",
+      "minimumRamGb": 4,
+      "minimumOllamaVersion": "0.35.0",
+      "chatSelectable": false,
+      "installDuringSetup": false,
+      "description": "Classificação rápida de intenções e roteamento; não é um modelo de conversa."
+    }
+  ]
+}

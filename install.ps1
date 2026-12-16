@@ -6,13 +6,14 @@
 #
 # Uso:
 #   pwsh -ExecutionPolicy Bypass -File install.ps1
-#   pwsh -ExecutionPolicy Bypass -File install.ps1 -SkipNode -NoShortcuts
+#   pwsh -ExecutionPolicy Bypass -File install.ps1 -SkipNode -SkipModels -NoShortcuts
 # ================================================================
 
 param(
     [string] $InstallDir = $PSScriptRoot,
     [switch] $SkipNode,
     [switch] $SkipMcpConfig,
+    [switch] $SkipModels,
     [switch] $NoShortcuts,
     [switch] $Quiet
 )
@@ -41,7 +42,11 @@ if (-not $isAdmin) {
     if (-not $psExe) {
         $psExe = Join-Path $env:WINDIR "System32\WindowsPowerShell\v1.0\powershell.exe"
     }
-    Start-Process $psExe -Verb RunAs -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`""
+    $elevationArgs = "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -InstallDir `"$InstallDir`""
+    foreach ($switchName in @("SkipNode", "SkipMcpConfig", "SkipModels", "NoShortcuts", "Quiet")) {
+        if ((Get-Variable -Name $switchName -ValueOnly)) { $elevationArgs += " -$switchName" }
+    }
+    Start-Process $psExe -Verb RunAs -ArgumentList $elevationArgs
     exit
 }
 
@@ -113,26 +118,152 @@ try {
 }
 
 # ---------------------------------------------------------------
-# 3b. Ollama + signin (para modelos cloud)
+# 3b. Ollama + modelos locais
 # ---------------------------------------------------------------
-Write-Step "Verificando Ollama..."
-$ollama = Get-Command ollama -ErrorAction SilentlyContinue
-if ($ollama) {
-    Write-Ok "Ollama detectado: $(& ollama -v 2>&1 | Select-Object -First 1)"
-    # Baixa modelo local padrao (nao exige login)
-    if (-not (& ollama list 2>$null | Select-String -SimpleMatch 'qwen2.5-coder')) {
-        Write-Step "Baixando modelo local padrao qwen2.5-coder:3b-instruct (~2 GB)..."
-        & ollama pull qwen2.5-coder:3b-instruct 2>&1 | Out-Host
-        if ($LASTEXITCODE -ne 0) {
-            Write-Warn2 "Falha ao baixar o modelo (codigo $LASTEXITCODE). IA Local ficara indisponivel ate rodar 'ollama pull qwen2.5-coder:3b-instruct'."
-        } else {
-            Write-Ok "Modelo local instalado."
+$modelCatalogPath = Join-Path $InstallDir "v10\local-model-catalog.json"
+$modelCatalog = $null
+if (Test-Path -LiteralPath $modelCatalogPath) {
+    try { $modelCatalog = Get-Content -LiteralPath $modelCatalogPath -Raw | ConvertFrom-Json }
+    catch { Write-Warn2 "Catalogo de modelos locais invalido; a etapa de modelos sera ignorada." }
+} else {
+    Write-Warn2 "Catalogo de modelos ausente: $modelCatalogPath"
+}
+
+if (-not $SkipModels -and $modelCatalog) {
+    Write-Step "Verificando Ollama..."
+    $ollama = Get-Command ollama -ErrorAction SilentlyContinue
+    if (-not $ollama -and -not $Quiet) {
+        $winget = Get-Command winget -ErrorAction SilentlyContinue
+        if ($winget) {
+            Write-Host "Ollama é necessário para os modelos locais. A instalação virá pelo pacote winget Ollama.Ollama." -ForegroundColor Yellow
+            $installOllama = Read-Host "Instalar Ollama agora? (S/n)"
+            if ($installOllama.Trim() -notmatch '^(?i:n|nao|não)$') {
+                & $winget.Source install --id Ollama.Ollama --exact --silent --accept-source-agreements --accept-package-agreements
+                if ($LASTEXITCODE -ne 0) {
+                    Write-Warn2 "winget não concluiu a instalação do Ollama (codigo $LASTEXITCODE)."
+                } else {
+                    $env:Path = [Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [Environment]::GetEnvironmentVariable("Path", "User")
+                    $ollama = Get-Command ollama -ErrorAction SilentlyContinue
+                    if (-not $ollama) {
+                        $candidateExe = Join-Path $env:LOCALAPPDATA "Programs\Ollama\ollama.exe"
+                        if (Test-Path -LiteralPath $candidateExe) { $ollama = Get-Item -LiteralPath $candidateExe }
+                    }
+                }
+            }
         }
-    } else {
-        Write-Ok "Modelo local qwen2.5-coder ja presente."
     }
-    # Signin para modelos cloud (opcional, interativo)
-    Write-Step "Ollama Cloud (opcional): para usar modelos cloud (glm-5.2:cloud, gemma4:cloud...) execute 'ollama signin' apos a instalacao."
+    if ($ollama) {
+        $ollamaExe = if ($ollama.Source) { $ollama.Source } else { $ollama.FullName }
+        $ollamaVersionText = (& $ollamaExe -v 2>&1 | Select-Object -First 1 | Out-String).Trim()
+        Write-Ok "Ollama detectado: $ollamaVersionText"
+
+        $ollamaReady = $false
+        for ($attempt = 0; $attempt -lt 8; $attempt++) {
+            try {
+                Invoke-RestMethod -Uri "http://127.0.0.1:11434/api/version" -TimeoutSec 2 -ErrorAction Stop | Out-Null
+                $ollamaReady = $true
+                break
+            } catch { Start-Sleep -Seconds 1 }
+        }
+        if (-not $ollamaReady) {
+            Write-Step "Iniciando o serviço local do Ollama..."
+            try { Start-Process -FilePath $ollamaExe -ArgumentList "serve" -WindowStyle Hidden | Out-Null } catch { Write-Warn2 "Não consegui iniciar ollama serve: $($_.Exception.Message)" }
+            for ($attempt = 0; $attempt -lt 12; $attempt++) {
+                try {
+                    Invoke-RestMethod -Uri "http://127.0.0.1:11434/api/version" -TimeoutSec 2 -ErrorAction Stop | Out-Null
+                    $ollamaReady = $true
+                    break
+                } catch { Start-Sleep -Seconds 1 }
+            }
+        }
+        if (-not $ollamaReady) {
+            Write-Warn2 "Ollama não respondeu em 127.0.0.1:11434. Os pulls serão pulados; inicie ou atualize Ollama e use o seletor do chat depois."
+        }
+
+        function Get-InstalledOllamaModelNames {
+            $names = [System.Collections.Generic.List[string]]::new()
+            $lines = @(& $ollamaExe list 2>$null)
+            foreach ($line in $lines | Select-Object -Skip 1) {
+                $name = ([string]$line).Trim() -split '\s+', 2 | Select-Object -First 1
+                if ($name -and $name -ne "NAME") { $names.Add($name) }
+            }
+            return $names.ToArray()
+        }
+
+        function Install-CatalogModel {
+            param([Parameter(Mandatory)] $ModelInfo)
+            $modelName = [string]$ModelInfo.model
+            if ($modelName -notmatch '^[a-z0-9][a-z0-9._/-]*(?::[a-z0-9][a-z0-9._-]*)?$' -or $modelName -match ':cloud$') {
+                Write-Warn2 "Modelo recusado pelo filtro local: $modelName"
+                return $false
+            }
+            $minimumVersionText = [string]$ModelInfo.minimumOllamaVersion
+            if (-not $minimumVersionText) { $minimumVersionText = "0.0.0" }
+            $minimumVersion = [version]$minimumVersionText
+            if ($minimumVersion -gt [version]"0.0.0") {
+                $versionMatch = [regex]::Match($ollamaVersionText, '\d+\.\d+\.\d+')
+                if (-not $versionMatch.Success -or [version]$versionMatch.Value -lt $minimumVersion) {
+                    Write-Warn2 "$modelName requer Ollama $minimumVersion ou posterior; detectado: $ollamaVersionText. Atualize o Ollama para instalar este modelo."
+                    return $false
+                }
+            }
+            $installed = @(Get-InstalledOllamaModelNames)
+            if ($installed -contains $modelName) {
+                Write-Ok "Modelo ja instalado: $modelName"
+                return $true
+            }
+            Write-Step "Baixando $modelName ($($ModelInfo.sizeLabel))..."
+            $pullOutput = & $ollamaExe pull $modelName 2>&1
+            $pullExit = $LASTEXITCODE
+            $pullOutput | Out-Host
+            if ($pullExit -ne 0) {
+                Write-Warn2 "Falha ao baixar $modelName (codigo $pullExit). O Mestre pode instalar depois pelo seletor de modelos."
+                return $false
+            }
+            Write-Ok "Modelo instalado: $modelName"
+            return $true
+        }
+
+        if (-not $SkipModels -and $ollamaReady) {
+            $defaultModel = $modelCatalog.models | Where-Object { $_.model -eq $modelCatalog.defaultChatModel } | Select-Object -First 1
+            if ($defaultModel) {
+                [void](Install-CatalogModel -ModelInfo $defaultModel)
+            } else {
+                Write-Warn2 "Modelo de chat padrao nao consta no catalogo; nenhum pull foi iniciado."
+            }
+
+            $optionalModels = @($modelCatalog.models | Where-Object { -not $_.installDuringSetup })
+            if ($optionalModels.Count -gt 0 -and -not $Quiet) {
+                Write-Host ""
+                Write-Host "Modelos locais adicionais (opcionais):" -ForegroundColor Cyan
+                for ($i = 0; $i -lt $optionalModels.Count; $i++) {
+                    $m = $optionalModels[$i]
+                    Write-Host ("  {0}. {1} — {2}; RAM recomendada: {3} GB" -f ($i + 1), $m.label, $m.sizeLabel, $m.minimumRamGb)
+                }
+                Write-Host "  Digite numeros separados por virgula; A instala todos; Enter pula." -ForegroundColor Gray
+                $selection = Read-Host "Modelos adicionais"
+                $chosenModels = @()
+                if ($selection.Trim() -match '^(?i:a|todos|all)$') {
+                    $chosenModels = $optionalModels
+                } elseif ($selection.Trim()) {
+                    $indexes = $selection -split '[,;\s]+' | Where-Object { $_ -match '^\d+$' } | ForEach-Object { [int]$_ - 1 } | Select-Object -Unique
+                    foreach ($index in $indexes) {
+                        if ($index -ge 0 -and $index -lt $optionalModels.Count) { $chosenModels += $optionalModels[$index] }
+                    }
+                }
+                foreach ($modelInfo in $chosenModels) {
+                    [void](Install-CatalogModel -ModelInfo $modelInfo)
+                }
+            }
+        }
+
+        if ($ollamaReady) {
+            Write-Step "Conferindo modelos instalados (ollama list)..."
+            & $ollamaExe list 2>&1 | Out-Host
+            Write-Step "Estado de execucao e VRAM (ollama ps)..."
+            & $ollamaExe ps 2>&1 | Out-Host
+            Write-Ok "Catalogo restrito a modelos locais selecionados. Nenhum modelo cloud ou embedding foi baixado."
+        }
 
     # ---------------------------------------------------------------
     # P0-P4 — Modelos Ollama para o Chat do Mestre (Fases 1-5)
@@ -192,9 +323,12 @@ if ($ollama) {
     if ($LASTEXITCODE -ne 0) {
         Write-Warn2 "Falha ao baixar jeanavila997/mestre-github-coder:latest. Trabalho com repos indisponível."
     }
-} else {
-    Write-Warn2 "Ollama ausente. A IA Local nao funcionara. Instale via: irm https://ollama.com/install.ps1 | iex"
-    Write-Warn2 "Ou baixe em https://ollama.com/download — depois rode novamente este instalador."
+    } else {
+        Write-Warn2 "Ollama ausente. Instale pelo site oficial https://ollama.com/download e reabra o Mestre."
+        Write-Warn2 "Depois, use o seletor de modelos do chat para baixar apenas os modelos locais que escolher."
+    }
+} elseif ($SkipModels) {
+    Write-Step "Pulls de modelos ignorados por -SkipModels; o chat permite instalar modelos locais depois."
 }
 
 # ---------------------------------------------------------------
