@@ -8,7 +8,7 @@ function readLocal9RouterKey() { try { const p = new URL("../data/providers.json
  * Recursos:
  *  1. Servidor MCP Streamable HTTP (JSON-RPC 2.0) em /mcp (GET info/SSE + POST JSON-RPC)
  *  2. Ferramentas nativas grokbot__* integradas ao Chat Integrado (/api/tools)
- *  3. Roteamento inteligente para modelos Grok (gcli/grok-4.7-build-fast, gcli/grok-4.7) via 9Router (127.0.0.1:20128)
+ *  3. Roteamento inteligente para modelos Grok (gcli/grok-4.7, xai/grok-4.7, cu/grok-4.7) via 9Router (127.0.0.1:20128)
  *  4. Sincronização de memórias e fila de tarefas compartilhadas em v10/data/grokbot-bridge.json
  */
 
@@ -29,7 +29,7 @@ const BRIDGE_FILE = join(DATA_DIR, "grokbot-bridge.json");
 
 export const ROUTER9_BASE_URL = process.env.ROUTER9_BASE_URL || "http://127.0.0.1:20128/v1";
 export const ROUTER9_API_KEY = process.env.ROUTER9_API_KEY || process.env.NINEROUTER_API_KEY || readLocal9RouterKey();
-export const DEFAULT_GROK_MODEL = process.env.GROKBOT_MODEL || "gcli/grok-4.7-build-fast";
+export const DEFAULT_GROK_MODEL = process.env.GROKBOT_MODEL || "gcli/grok-4.7";
 const MESTRE_BASE_URL = process.env.MESTRE_BASE_URL || "http://127.0.0.1:7777";
 
 // ── Estado Persistente da Ponte Grok Bot ────────────────────────────
@@ -342,7 +342,7 @@ export async function getGrokBotStatus() {
       online: router.online,
       baseUrl: ROUTER9_BASE_URL,
       defaultModel: DEFAULT_GROK_MODEL,
-      grokModels: grokModels.length ? grokModels : ["gcli/grok-4.7-build-fast", "gcli/grok-4.7", "gcli/grok-4.6", "gcli/grok-4.5"],
+      grokModels: grokModels.length ? grokModels : ["gcli/grok-4.7", "xai/grok-4.7", "cu/grok-4.7", "opencode-go/grok-4.7", "tokenharbor/grok-4.7", "opendesign-go/grok-4.7"],
       totalModels: router.models.length,
     },
     memories: {
@@ -483,7 +483,7 @@ export const GROKBOT_TOOLS_METADATA = {
       required: ["pergunta"],
       properties: {
         pergunta: { type: "string", description: "Pergunta ou diagnóstico para o Grok Bot" },
-        modelo: { type: "string", description: "Modelo no 9Router (padrão: gcli/grok-4.7-build-fast)" },
+        modelo: { type: "string", description: "Modelo no 9Router (padrão: gcli/grok-4.7)" },
       },
     },
   },
@@ -660,7 +660,7 @@ async function getMcpToolsDefinition() {
         required: ["pergunta"],
         properties: {
           pergunta: { type: "string", description: "Pergunta técnica ou comando de diagnóstico" },
-          modelo: { type: "string", description: "Modelo opcional no 9Router (padrão gcli/grok-4.7-build-fast)" },
+          modelo: { type: "string", description: "Modelo opcional no 9Router (padrão gcli/grok-4.7)" },
         },
       },
     },

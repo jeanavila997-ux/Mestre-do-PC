@@ -70,6 +70,13 @@
       <select id="personaSelect" aria-label="Persona ativa"></select>
       <small id="personaScope">padrão</small>
     </label>
+    <label class="persona-picker">
+      <span>Sistema de áudio</span>
+      <select id="audioSystemSelect" aria-label="Sistema de áudio">
+        <option value="kokoro">🔊 Kokoro (ouvir)</option>
+        <option value="whisper">🎙️ Whisper (transcrever)</option>
+      </select>
+    </label>
     <div class="credits-badge" id="statusBadge"><span class="status-dot" aria-hidden="true"></span><span>Online</span></div>
   </div>
 
@@ -233,6 +240,7 @@
           <div class="action-pill model-pill" id="btnModelSelect" role="button" tabindex="0" aria-haspopup="true" aria-expanded="false" title="Escolher modelo ou provedor"><span>Modelo · Auto</span></div>
         </div>
         <div class="toolbar-right">
+          <button class="icon-circle-btn" id="btnPlayAudio" title="Reproduzir texto digitado (Kokoro)" aria-label="Reproduzir texto digitado">▶️</button>
           <button class="icon-circle-btn" id="btnMic" title="Entrada por voz" aria-label="Entrada por voz">🎤</button>
           <button class="icon-circle-btn stop-btn" id="btnStop" title="Parar geração" aria-label="Parar geração" style="display:none">⏹</button>
           <button class="icon-circle-btn send-btn" id="btnSend" title="Enviar" aria-label="Enviar mensagem">➤</button>

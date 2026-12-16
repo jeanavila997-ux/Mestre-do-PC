@@ -1,6 +1,6 @@
 {
   "name": "mestre-do-pc-v10",
-  "version": "11.2.1",
+  "version": "11.2.3",
   "license": "MIT",
   "type": "module",
   "private": true,
@@ -20,11 +20,11 @@
     "node": ">=22.13.0"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.30.0",
-    "@qwen-code/cua-sdk": "^0.27.0",
-    "@upstash/context7-mcp": "^4.9.9",
-    "@wonderwhy-er/desktop-commander": "^0.3.5",
-    "mysql2": "^3.11.0"
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@qwen-code/cua-sdk": "^0.33.0",
+    "@upstash/context7-mcp": "^4.9.11",
+    "@wonderwhy-er/desktop-commander": "^0.3.6",
+    "mysql2": "^3.27.0"
   },
   "overrides": {
     "archiver": "8.0.0",
@@ -41,6 +41,7 @@
     "tar": "8.0.2"
   },
   "allowScripts": {
-    "@wonderwhy-er/desktop-commander@0.3.5": true
+    "@qwen-code/cua-sdk@0.33.0": true,
+    "@wonderwhy-er/desktop-commander@0.3.6": true
   }
 }

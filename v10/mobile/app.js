@@ -5,7 +5,7 @@
   const PAGE_SIZE = 40;
   const PUBLIC_ANDROID_URL = "https://jeanavila997-ux.github.io/Mestre-do-PC-V10/mobile/";
   const PUBLIC_VPS_URL = "https://mestre.72-62-11-116.sslip.io/mobile/";
-  const CLOUD_MODELS = ["gpt-4o-mini", "gcli/grok-4.7-build-fast", "qwen2.5-coder:3b-instruct"];
+  const CLOUD_MODELS = ["gpt-4o-mini", "gcli/grok-4.7", "xai/grok-4.7", "alicode-intl/qwen3.5-plus", "alicode-intl/kimi-k2.5", "qwen2.5-coder:3b-instruct"];
   const PRESETS = [
     { id: "desktop", label: "PC Desktop", detail: "DESKTOP-O7T3I00" },
     { id: "vps", label: "VPS", detail: "72.62.11.116" },
