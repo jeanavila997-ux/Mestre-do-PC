@@ -133,6 +133,65 @@ if ($ollama) {
     }
     # Signin para modelos cloud (opcional, interativo)
     Write-Step "Ollama Cloud (opcional): para usar modelos cloud (glm-5.2:cloud, gemma4:cloud...) execute 'ollama signin' apos a instalacao."
+
+    # ---------------------------------------------------------------
+    # P0-P4 — Modelos Ollama para o Chat do Mestre (Fases 1-5)
+    # ---------------------------------------------------------------
+    Write-Step "Instalando modelos Ollama para o Chat do Mestre..."
+
+    # P0 — Visão (desbloqueia Fase 5 do Ω; ~1,6 GB)
+    Write-Step "Baixando P0 — qwen3-vl:2b (modelo visionado)..."
+    & ollama pull qwen3-vl:2b 2>&1 | Out-Host
+    if ($LASTEXITCODE -ne 0) {
+        Write-Warn2 "Falha ao baixar qwen3-vl:2b. IA Vision indisponível."
+    }
+
+    # P1 — Roteador de intenção do Ω (Fase 1; ~0,8 GB)
+    Write-Step "Baixando P1 — tev1:0.8b (router de intenção)..."
+    & ollama pull tev1:0.8b 2>&1 | Out-Host
+    if ($LASTEXITCODE -ne 0) {
+        Write-Warn2 "Falha ao baixar tev1:0.8b. Router de intenção indisponível."
+    }
+
+    # P2 — Embedding melhor p/ pt-BR (~1,2 GB; exige REINDEXAR memória depois)
+    Write-Step "Baixando P2 — bge-m3 (embedding pt-BR)..."
+    & ollama pull bge-m3 2>&1 | Out-Host
+    if ($LASTEXITCODE -ne 0) {
+        Write-Warn2 "Falha ao baixar bge-m3. Embedding indisponível."
+    } else {
+        Write-Warn2 "⚠ P2 instalado! Lembre-se de REINDEXAR a memória após o restart do launcher."
+    }
+
+    # P3 — Agente de ferramentas (~2,5 GB — só SEM o 4b carregado, ou com offload)
+    Write-Step "Baixando P3 — nemotron-3-nano:4b (agente de ferramentas)..."
+    & ollama pull nemotron-3-nano:4b 2>&1 | Out-Host
+    if ($LASTEXITCODE -ne 0) {
+        Write-Warn2 "Falha ao baixar nemotron-3-nano:4b. Agente de ferramentas indisponível."
+    }
+
+    # P4 — Opcionais sob demanda
+    Write-Step "P4 — Modelos opcionais (sob demanda):"
+
+    # LFM3:1.7b - chamadas de tool rápidas (~1 GB)
+    Write-Step "  Baixando LFM3:1.7b (chamadas de tool rápidas)..."
+    & ollama pull lfm3:1.7b 2>&1 | Out-Host
+    if ($LASTEXITCODE -ne 0) {
+        Write-Warn2 "Falha ao baixar lfm3:1.7b. Tool calls rápidas indisponíveis."
+    }
+
+    # Deepseek-R1:7b - raciocínio pesado (~4,7 GB → RAM; lentidão esperada)
+    Write-Step "  Baixando Deepseek-R1:7b (raciocínio pesado)..."
+    & ollama pull deepseek-r1:7b 2>&1 | Out-Host
+    if ($LASTEXITCODE -ne 0) {
+        Write-Warn2 "Falha ao baixar deepseek-r1:7b. Raciocínio pesado indisponível."
+    }
+
+    # Jeanavila997/mestre-github-coder:latest - se trabalhar com repos
+    Write-Step "  Baixando jeanavila997/mestre-github-coder:latest (repos git)..."
+    & ollama pull jeanavila997/mestre-github-coder:latest 2>&1 | Out-Host
+    if ($LASTEXITCODE -ne 0) {
+        Write-Warn2 "Falha ao baixar jeanavila997/mestre-github-coder:latest. Trabalho com repos indisponível."
+    }
 } else {
     Write-Warn2 "Ollama ausente. A IA Local nao funcionara. Instale via: irm https://ollama.com/install.ps1 | iex"
     Write-Warn2 "Ou baixe em https://ollama.com/download — depois rode novamente este instalador."

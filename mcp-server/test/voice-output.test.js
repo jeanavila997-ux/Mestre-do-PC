@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { playKokoro, authorizeKokoroOnce } from "../../v10/chat-integrado/voice-output.js";
+import { playKokoro, authorizeKokoroOnce, getAudioSystem, saveAudioSystem } from "../../v10/chat-integrado/voice-output.js";
 
 test("botão Kokoro solicita WAV autenticado e reproduz após a ação do usuário", async () => {
   let request;
@@ -41,4 +41,14 @@ test("download do Kokoro exige consentimento uma única vez", async () => {
   assert.equal(confirmations, 1);
   const denied = { getItem: () => null, setItem: () => { throw new Error("não gravar"); } };
   assert.equal(await authorizeKokoroOnce({ storage: denied, confirm: async () => false }), false);
+});
+
+test("sistema de áudio padrão é Kokoro e persiste a escolha Whisper", () => {
+  const values = new Map();
+  const storage = { getItem: (key) => values.get(key) || null, setItem: (key, value) => values.set(key, value) };
+  assert.equal(getAudioSystem(storage), "kokoro");
+  assert.equal(saveAudioSystem("whisper", storage), "whisper");
+  assert.equal(getAudioSystem(storage), "whisper");
+  assert.equal(saveAudioSystem("outro", storage), "kokoro");
+  assert.equal(getAudioSystem(storage), "kokoro");
 });

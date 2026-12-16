@@ -5,6 +5,7 @@
  */
 
 import { initChatIntegrado } from "/chat-integrado/chat-integrado.js";
+import { getAudioSystem, saveAudioSystem } from "/chat-integrado/voice-output.js";
 
 // Wire up extra buttons
 document.getElementById("btnNewChatTop").addEventListener("click", () => {
@@ -64,6 +65,21 @@ async function checkStatus() {
 
 checkStatus();
 setInterval(checkStatus, 30000);
+
+const audioSystemSelect = document.getElementById("audioSystemSelect");
+function aplicarSistemaAudio(sistema) {
+  document.body.dataset.audioSystem = sistema;
+  document.querySelectorAll(".kokoro-play").forEach((el) => {
+    el.style.display = sistema === "whisper" ? "none" : "";
+  });
+}
+if (audioSystemSelect) {
+  audioSystemSelect.value = getAudioSystem();
+  aplicarSistemaAudio(audioSystemSelect.value);
+  audioSystemSelect.addEventListener("change", () => {
+    aplicarSistemaAudio(saveAudioSystem(audioSystemSelect.value));
+  });
+}
 
 initChatIntegrado().catch(err => console.error("[chat-integrado] Erro na inicialização:", err));
 // Mobile drawer toggle & Service Worker registration

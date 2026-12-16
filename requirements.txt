@@ -1,0 +1,20 @@
+# Dependências Python do Mestre do PC — versões pinadas nas instaladas (Python 3.12)
+# Uso: pip install -r requirements.txt
+#
+# mcp-server/whisper_engine.py (transcrição via audio-transcriber.js)
+faster-whisper==1.2.1
+sounddevice==0.5.6
+soundfile==0.14.0
+numpy==2.5.5
+#
+# tts_demo.py (Kokoro TTS local; modelos kokoro-v1.0.onnx/voices-v1.0.bin na raiz)
+kokoro-tts==2.3.2
+#
+# Opcionais/legados — usados só por scripts não referenciados pelos entrypoints
+# (src/assistant_vector.py, src/assistant_sqlite.py, scripts/langchain_mestre_agent.py,
+# scripts/antigravity_mestre_agent.py). NÃO instalados por padrão:
+# langchain
+# langchain-community
+# chromadb
+# sentence-transformers
+# google-antigravity

@@ -7,14 +7,14 @@ import {
   adminConfirmationOk, adminNeedsConfirmation, buildMarkdownDocument, buildPageSummary, canScriptUrl,
   findAdminOp, formatJson, formatNoteText, isAnalyzableUrl, markdownFileName, normalizeDesign,
   rowsForType, rowsToObjects, safeFileName, searchEngineUrl, searchLines,
-  summarizeCookies, summarizeStorageEntries, summaryPrompt, toCsv, tryParseJson, TOOL_VIEWS,
+  auditarSegurancaPagina, summarizeCookies, summarizeStorageEntries, summaryPrompt, toCsv, tryParseJson, TOOL_VIEWS,
   escolherContextoHabilidade, habilidadeMarkdown,
 } from "./tools-core.js";
 import { buscarCapability, capacidades } from "./capabilities.js";
 import { ed25519Disponivel, iniciarChaves } from "./bridge-crypto.js";
 import { executarCapability } from "./agente-gateway.js";
 import {
-  clearFindHighlights, clearSiteData, collectDevInfo, extractPageRaw, findInPage, installDevHook,
+  clearFindHighlights, clearSiteData, collectDevInfo, collectSecurityInfo, extractPageRaw, findInPage, installDevHook,
   pageToMarkdown, readNoteContext,
 } from "./page-scripts.js";
 import {
@@ -232,6 +232,23 @@ async function refreshDev() {
   out.append(el("p", { class: "hint", text: cookies.observacao }));
 }
 
+
+/** Auditoria azul passiva: só lê a aba aberta pelo usuário e mostra o que o dono da página deve corrigir. */
+async function auditarSeguranca() {
+  const info = await inject(collectSecurityInfo, { world: "MAIN" });
+  const out = $("auditOut");
+  out.replaceChildren();
+  const achados = auditarSegurancaPagina(info);
+  const card = el("div", { class: "card" }, [el("h3", { text: `Auditoria azul: ${achados.length} achado(s)` })]);
+  if (!achados.length) card.append(el("p", { class: "hint", text: "Nada para corrigir nos itens verificados." }));
+  const rotulo = { alta: "ALTA", media: "MÉDIA", baixa: "BAIXA", info: "INFO" };
+  for (const a of achados) {
+    card.append(el("pre", { text: `[${rotulo[a.severidade]}] ${a.titulo}\n${a.detalhe}\nComo corrigir: ${a.correcao}` }));
+  }
+  out.append(card);
+  out.append(el("p", { class: "hint", text: "Leitura passiva da aba atual: um HEAD sem cookies na própria página. Nomes de cookies/storage, nunca valores. Use só em sites seus ou autorizados." }));
+}
+
 /* ---------- nota rápida ---------- */
 
 /* ---------- administração ---------- */
@@ -375,6 +392,7 @@ function wire() {
   });
 
   on("btnDevRefresh", refreshDev);
+  on("btnAuditSeg", auditarSeguranca);
   on("btnHardReload", async () => { await chrome.tabs.reload(state.tab.id, { bypassCache: true }); show("Página recarregada sem cache. Clique em Atualizar painel depois que carregar."); });
   $("clearConfirm").addEventListener("change", (e) => { $("btnClearSite").disabled = !e.target.checked; });
   on("btnClearSite", async () => {

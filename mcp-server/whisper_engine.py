@@ -24,18 +24,45 @@ def record(seconds, out_path):
 
 
 def transcribe(audio_path, language, model_name):
-    from faster_whisper import WhisperModel
-
     started = time.time()
-    model = WhisperModel(model_name, device="cpu", compute_type="int8")
-    segments, info = model.transcribe(audio_path, language=language or None, beam_size=5)
-    text = " ".join(segment.text.strip() for segment in segments).strip()
-    return {
-        "text": text,
-        "language": info.language,
-        "languageProbability": round(info.language_probability, 2),
-        "elapsedSeconds": round(time.time() - started, 1),
-    }
+    try:
+        from faster_whisper import WhisperModel
+
+        model = WhisperModel(model_name, device="cpu", compute_type="int8")
+        segments, info = model.transcribe(audio_path, language=language or None, beam_size=5)
+        text = " ".join(segment.text.strip() for segment in segments).strip()
+        return {
+            "text": text,
+            "language": info.language,
+            "languageProbability": round(info.language_probability, 2),
+            "elapsedSeconds": round(time.time() - started, 1),
+        }
+    except Exception:
+        # Fallback: openai-whisper (torch). Necessário quando a DLL do PyAV é
+        # bloqueada pelo Controle de Aplicativo do Windows (Smart App Control).
+        import whisper as openai_whisper
+        import soundfile as sf
+
+        audio_data, sr = sf.read(audio_path)
+        if getattr(audio_data, "ndim", 1) > 1:
+            audio_data = audio_data.mean(axis=1)
+        if sr != 16000:
+            import numpy as np
+
+            n = int(len(audio_data) * 16000 / sr)
+            audio_data = np.interp(
+                np.linspace(0, len(audio_data), n, endpoint=False),
+                np.arange(len(audio_data)),
+                audio_data,
+            )
+        model = openai_whisper.load_model(model_name)
+        result = model.transcribe(audio_data.astype("float32"), language=language or None)
+        return {
+            "text": str(result.get("text", "")).strip(),
+            "language": result.get("language") or language or "pt",
+            "languageProbability": 0,
+            "elapsedSeconds": round(time.time() - started, 1),
+        }
 
 
 def main(argv):

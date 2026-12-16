@@ -24,6 +24,8 @@ const BROWSER_IDS = [
   "browser_iniciar_edge_cdp",
   "browser_abrir_extensao_pasta",
   "browser_inventario_extensoes",
+  "azul_navegador_exposicao",
+  "azul_extensoes_risco",
 ];
 
 async function reservePort() {
@@ -86,6 +88,8 @@ test("catálogo declara a categoria Navegador e os -Action do script", async () 
     "iniciar-edge-cdp",
     "abrir-extensao-pasta",
     "inventario-extensoes",
+    "auditoria-exposicao",
+    "auditoria-extensoes-risco",
   ]) {
     assert.match(html, new RegExp(`-Action ${action}`));
   }
@@ -132,4 +136,24 @@ test("/classify aprova ids de navegador e marca fechar-abas como destrutivo", as
     body: JSON.stringify({ id: "browser_memoria_processos" }),
   });
   assert.equal(anon.status, 403);
+});
+
+test("auditorias azuis: só leitura, sem parâmetros e sem comandos que alteram o PC", async () => {
+  const catalog = JSON.parse(await readFile(join(root, "v10", "allowed-operations.json"), "utf8"));
+  const byId = new Map(catalog.operations.map((op) => [op.id, op]));
+  for (const id of ["azul_navegador_exposicao", "azul_extensoes_risco"]) {
+    const op = byId.get(id);
+    assert.equal(op.classe, "leitura", id);
+    assert.equal(op.confirmacao, "nenhuma", id);
+    assert.equal(op.destructive, false, id);
+    assert.doesNotMatch(op.command, /\{\{|§|\$\{/, `${id} não aceita parâmetros`);
+  }
+  const ps = await readFile(join(root, "scripts", "browser-devtools.ps1"), "utf8");
+  const inicio = ps.indexOf("'auditoria-exposicao' {");
+  const bloco = ps.slice(inicio);
+  assert.ok(inicio > 0 && bloco.includes("'auditoria-extensoes-risco' {"));
+  assert.match(bloco, /ValidateSet|Get-CimInstance Win32_Process/);
+  // Auditoria é leitura: nada de Stop-Process, Remove-Item, Set-*, New-Item, Invoke-WebRequest/RestMethod.
+  assert.doesNotMatch(bloco, /Stop-Process|Remove-Item|Set-ItemProperty|New-Item|Invoke-WebRequest|Invoke-RestMethod|Start-Process|taskkill|netsh/i);
+  assert.match(ps, /'auditoria-exposicao',\s*\n?\s*'auditoria-extensoes-risco'/);
 });

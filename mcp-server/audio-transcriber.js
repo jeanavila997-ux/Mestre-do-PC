@@ -20,7 +20,8 @@ const DEFAULT_MODEL = process.env.MESTRE_WHISPER_MODEL || "base";
 function pythonBin() {
   if (process.env.MESTRE_WHISPER_PYTHON) return process.env.MESTRE_WHISPER_PYTHON;
   const local = process.env.LOCALAPPDATA || join(homedir(), "AppData", "Local");
-  return join(local, "MestreDoPC", "whisper-venv", "Scripts", "python.exe");
+  const venv = join(local, "MestreDoPC", "whisper-venv", "Scripts", "python.exe");
+  return existsSync(venv) ? venv : "python";
 }
 
 async function ensureTempDir() {
@@ -32,7 +33,7 @@ async function ensureTempDir() {
 function runEngine(args, timeoutMs) {
   return new Promise((resolve, reject) => {
     const python = pythonBin();
-    if (!existsSync(python)) {
+    if ((python.includes("\\") || python.includes("/")) && !existsSync(python)) {
       reject(new Error(`Python do Whisper não encontrado em ${python}. Rode o setup-whisper.ps1.`));
       return;
     }

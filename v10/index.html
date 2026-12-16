@@ -311,6 +311,7 @@
       body[data-aba-ativa="seguranca"] [data-aba]:not([data-aba~="seguranca"]),
       body[data-aba-ativa="ia"] [data-aba]:not([data-aba~="ia"]),
       body[data-aba-ativa="auditoria"] [data-aba]:not([data-aba~="auditoria"]),
+      body[data-aba-ativa="canva"] [data-aba]:not([data-aba~="canva"]),
       body[data-aba-ativa="busca"] [data-aba]:not(.category):not([data-aba~="comandos"]) { display: none !important; }
       @media (max-width: 768px) { .aba { min-width: 0; flex: 1 1 30%; padding: 8px 6px; font-size: .85rem; } }
       /* ===== TEMA CLARO (NOVO V10) ===== */
@@ -1039,6 +1040,7 @@
           <div class="command-tools">
             <button class="btn-theme" id="themeToggle" onclick="toggleTheme()" title="Alternar tema" aria-label="Alternar tema">🌙</button>
             <button class="btn-open-ps btn-stop" id="btnPower" onclick="togglePower()" title="Parar o launcher (encerra o servidor local)">⏻ Parar</button>
+            <button class="btn-open-ps" id="btnCanvaChat" onclick="abrirCanvaChat()" title="Abrir Canva Chat">🎨 Canva</button>
           </div>
         </div>
         <label class="command-search">
@@ -1078,6 +1080,7 @@
         <button type="button" class="aba" role="tab" id="aba-seguranca" data-aba-alvo="seguranca" aria-selected="false">🛡️ Segurança</button>
         <button type="button" class="aba" role="tab" id="aba-ia" data-aba-alvo="ia" aria-selected="false">🤖 IA &amp; Dev</button>
         <button type="button" class="aba" role="tab" id="aba-auditoria" data-aba-alvo="auditoria" aria-selected="false">🔎 Auditoria</button>
+        <button type="button" class="aba" role="tab" id="aba-canva" data-aba-alvo="canva" aria-selected="false">🎨 Canva Chat</button>
       </nav>
       <div class="dashboard" id="dashboard" data-aba="inicio">
         <article class="metric-card" id="cardCpu" data-tone="neutral">
@@ -1116,6 +1119,23 @@
         </div>
       </div>
       <div id="aprovacoesPendentes" hidden data-aba="inicio seguranca"></div>
+      <!-- NOVO: Painel Canva Chat -->
+      <div class="dashboard" id="dashboardCanva" data-aba="canva">
+        <div class="info-bar" style="margin-bottom: 20px;">
+          <strong>🎨 Canva Chat</strong>
+          <span style="font-size: 0.75rem; color: var(--text-muted);">Interface de IA Canva</span>
+        </div>
+        <div class="output-panel" id="canvaOutput">
+          <div class="output-header">
+            <span class="output-title">Canva Chat</span>
+            <button class="output-close" onclick="fecharCanva()" aria-label="Fechar Canva">&times;</button>
+          </div>
+          <div class="output-content" id="canvaChatContent">
+            <!-- Conteúdo do Canva será carregado via iframe -->
+          </div>
+        </div>
+      </div>
+      <!-- Fim Painel Canva Chat -->
       <!-- NOVO: Barra de favoritos -->
       <div class="favorites-bar" id="favBar" data-aba="inicio comandos">
         <span class="fav-label">⭐ Favoritos:</span>
@@ -1161,7 +1181,7 @@
       </div>
       <!-- Painel de Output -->
       <div id="redeHost" data-aba="rede"></div>
-      <div id="outputPanel" class="output-panel" data-aba="inicio comandos rede seguranca ia auditoria">
+      <div id="outputPanel" class="output-panel" data-aba="inicio comandos rede seguranca ia auditoria canva">
         <div class="output-header">
           <span class="output-title">⚡ Output do Comando</span>
           <div class="output-header-actions">
@@ -1302,20 +1322,37 @@
             ["OpenWhispr/openwhispr", "git clone https://github.com/OpenWhispr/openwhispr.git", "", { kind: "repo", url: "https://github.com/OpenWhispr/openwhispr", desc: "Ditado por voz e transcrição de reuniões, de código aberto e com modo offline (macOS, Windows e Linux)." }],
           ],
         },
+        {
+          id: "cat-9router-skills",
+          label: "🧩 Skills 9Router",
+          cmds: [
+            ["Grok 4.7 (gcli) — padrão", "gcli/grok-4.7", "", { kind: "9router-model", desc: "Grok via Gemini CLI no 9Router. Modelo padrão do provider." }],
+            ["Grok 4.7 (xAI)", "xai/grok-4.7", "", { kind: "9router-model", desc: "Grok direto pela xAI, roteado pelo 9Router." }],
+            ["Grok 4.7 (cu)", "cu/grok-4.7", "", { kind: "9router-model", desc: "Grok via provedor cu no 9Router." }],
+            ["Grok 4.7 (OpenCode Go)", "opencode-go/grok-4.7", "", { kind: "9router-model", desc: "Grok via OpenCode Go no 9Router." }],
+            ["Qwen 3.5 Plus (Alibaba Intl)", "alicode-intl/qwen3.5-plus", "", { kind: "9router-model", desc: "Qwen forte para código e tarefas longas." }],
+            ["Kimi K2.5 (Alibaba Intl)", "alicode-intl/kimi-k2.5", "", { kind: "9router-model", desc: "Moonshot Kimi via Alibaba no 9Router." }],
+            ["GLM-5 (Alibaba Intl)", "alicode-intl/glm-5", "", { kind: "9router-model", desc: "GLM-5 via Alibaba no 9Router." }],
+            ["Qwen 3.5 (Ollama local)", "ollama/qwen3.5", "", { kind: "9router-model", desc: "Qwen local do Ollama, roteado pelo 9Router." }],
+            ["Claude Sonnet 4 (Anthropic)", "anthropic/claude-sonnet-4-20250514", "", { kind: "9router-model", desc: "Sonnet 4 oficial via 9Router." }],
+            ["GPT-5.4 (Blackbox)", "blackbox/gpt-5.4", "", { kind: "9router-model", desc: "GPT-5.4 via Blackbox no 9Router." }],
+            ["DeepSeek V4 Flash (Blackbox)", "blackbox/deepseek-v4-flash", "", { kind: "9router-model", desc: "Flash rápido para o dia a dia." }],
+          ],
+        },
       ];
       const opsById = new Map();
       let homeCategories = [];
       const nav = document.getElementById("nav");
       // <abas>
       // Em que aba cada categoria de comandos aparece. O resto vai para "Comandos".
-      const ABAS = ["inicio", "comandos", "rede", "seguranca", "ia", "auditoria"];
+      const ABAS = ["inicio", "comandos", "rede", "seguranca", "ia", "auditoria", "canva"];
       const CATEGORIAS_POR_ABA = {
         rede: ["rede", "velocidade"],
         seguranca: ["seguranca", "blue team", "defender", "privacidade", "engenharia reversa (rea)"],
         ia: ["agentes cli", "21st.dev", "modelos", "ollama", "deepseek harness (dsh)", "integracoes", "plugins", "git", "node.js", "python",
           "linguagens", "pacotes", "devops", "terminal"],
       };
-      const CATEGORIAS_UI_IA = ["cat-web", "cat-computer-use", "cat-prompts", "cat-repos-estrela"];
+      const CATEGORIAS_UI_IA = ["cat-web", "cat-computer-use", "cat-prompts", "cat-repos-estrela", "cat-9router-skills"];
       function normalizarRotulo(texto) {
         return String(texto || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
       }
@@ -1512,6 +1549,18 @@
       <div class="btn-row">
         <button class="btn btn-copy" onclick="copyById('${uid}')">📋 Copiar instalação</button>
         ${url ? `<a class="btn btn-run" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">🔗 Abrir repositório</a>` : ""}
+      </div>
+    </div>`;
+            return;
+          }
+          if (meta && meta.kind === "9router-model") {
+            cards += `<div class="cmd-card cmd-card-web cmd-card-9router">
+      <h4>${title}</h4>
+      <p class="web-card-desc">${escapeHtml(meta.desc || "")}</p>
+      <code id="${uid}">${esc}</code>
+      <div class="btn-row">
+        <button class="btn btn-copy" onclick="copyById('${uid}')">📋 Copiar ID</button>
+        <button class="btn btn-run" data-model="${esc}" onclick="definirModeloPadrao9Router(this)">⭐ Tornar padrão</button>
       </div>
     </div>`;
             return;
@@ -2116,6 +2165,18 @@
         } catch (e) { showToast(e.message, "#f85149"); }
         atualizarModoLivre();
       }
+      async function definirModeloPadrao9Router(el) {
+        const modelo = el && el.dataset ? el.dataset.model : "";
+        if (!modelo) return;
+        try {
+          const res = await fetch(API + "/providers/9router", { method: "POST", headers: PRIVILEGED_HEADERS, body: JSON.stringify({ model: modelo }) });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.error || ("HTTP " + res.status));
+          el.textContent = "✅ Padrão atual";
+          el.disabled = true;
+          showToast("⭐ Modelo padrão do 9Router: " + modelo);
+        } catch (e) { showToast("Não foi possível definir o modelo: " + e.message, "#f85149"); }
+      }
       async function refreshAll() { await checkServer(); await loadDashboard(); await atualizarModoLivre(); }
       // ===== Instalação inicial (botão da aba Início) =====
       function instalacaoInicial() {
@@ -2719,6 +2780,18 @@
           if (res.ok === false || data.success !== true) throw new Error(data.output || "Falha ao abrir o terminal.");
           showToast("✅ Terminal " + label + " aberto.", "var(--accent2)");
         } catch (err) { showToast("❌ " + err.message, "#f85149"); }
+      }
+      // ===== CANVA CHAT =====
+      async function abrirCanvaChat() {
+        showToast("🎨 Abrindo Canva Chat...", "#00d4ff");
+        const canvaUrl = "https://www.canva.com/chat";
+        // Abre em nova aba mantendo a segurança (mesma origem do launcher)
+        const novaAba = window.open(canvaUrl, "_blank", "width=800,height=600,menubar=no,toolbar=no,location=no,scrollbars=yes");
+        if (novaAba) {
+          showToast("✅ Canva Chat aberto em nova aba", "#00a859");
+        } else {
+          showToast("⚠ Pop-up bloqueado. Permita pop-ups para este site.", "#f85149");
+        }
       }
       // ===== MENU DE AGENTES CLI =====
       // Lista vem de GET /cli-agents (scripts/cli-agents.ps1 -Action status-json).

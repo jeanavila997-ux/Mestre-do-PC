@@ -3996,6 +3996,26 @@
       "description": "Lista extensões instaladas nos perfis Chromium (Chrome/Edge/Brave): nome, versão e manifest_version. Somente leitura."
     },
     {
+      "id": "azul_navegador_exposicao",
+      "title": "Auditoria azul: navegador exposto (flags e portas CDP)",
+      "category": "Navegador",
+      "destructive": false,
+      "classe": "leitura",
+      "confirmacao": "nenhuma",
+      "command": "if (-not $env:MESTRE_PROJETO_PATH) { Write-Host \"❌ MESTRE_PROJETO_PATH não definido.\" -ForegroundColor Red; exit 1 }; & pwsh -NoProfile -File (Join-Path $env:MESTRE_PROJETO_PATH 'scripts\\browser-devtools.ps1') -Action auditoria-exposicao",
+      "description": "Detecta Chrome/Edge/Brave rodando com --remote-debugging-port, --disable-web-security, --no-sandbox e similares, e portas 9222/9223/9229 em escuta (loopback ou rede). Somente leitura, só olha este computador."
+    },
+    {
+      "id": "azul_extensoes_risco",
+      "title": "Auditoria azul: risco das extensões por permissão",
+      "category": "Navegador",
+      "destructive": false,
+      "classe": "leitura",
+      "confirmacao": "nenhuma",
+      "command": "if (-not $env:MESTRE_PROJETO_PATH) { Write-Host \"❌ MESTRE_PROJETO_PATH não definido.\" -ForegroundColor Red; exit 1 }; & pwsh -NoProfile -File (Join-Path $env:MESTRE_PROJETO_PATH 'scripts\\browser-devtools.ps1') -Action auditoria-extensoes-risco",
+      "description": "Pontua as extensões Chromium instaladas por permissões perigosas (debugger, cookies, webRequest, nativeMessaging, acesso a todos os sites, Manifest V2). Somente leitura."
+    },
+    {
       "id": "vt_version",
       "title": "VirusTotal vt-cli: versão (health-check)",
       "category": "Blue Team",

@@ -29,12 +29,13 @@
  *   PUT  /api/config             — atualiza configuração
  */
 
-import { readFile, stat } from "node:fs/promises";
+import { readFile, stat, mkdir, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { TOOL_NAMES, executarTool, listProfiles, getProfileModel, getProfileOptions, getBestAvailableModel, getBestLocalModel, refreshAvailableModels, availableModels, localModels, isChatModel, isEmbeddingModel } from "./tools-api.js";
 import { saveProfileOverride, resetProfileOverride } from "../model-profile-overrides.js";
 import { generateKokoroSpeech } from "./kokoro-voice.js";
+import { recordAndTranscribe } from "../../mcp-server/audio-transcriber.js";
 import { searchWeb, fetchWebPage } from "./web-search.js";
 import * as db from "./db.js";
 import { sincronizarAgora, getStatus as getSyncStatus, iniciarSyncAutomatico } from "./mysql-sync.js";
@@ -336,6 +337,50 @@ export async function handleApiRoute(req, res, url, ctx) {
       res.end(speech.audio);
     } catch (error) {
       fail(res, 502, { success: false, error: error.message }, allowedOrigin);
+    }
+    return true;
+  }
+
+  if (path === "/api/voice/transcribe" && method === "POST") {
+    if (!auth) return fail(res, 403, { error: "Não autorizado" }, allowedOrigin), true;
+    let body;
+    try { body = await readBody(req); }
+    catch { return fail(res, 400, { error: "JSON inválido" }, allowedOrigin), true; }
+    try {
+      const seconds = Math.min(Math.max(Number(body?.seconds) || 15, 1), 60);
+      const out = await recordAndTranscribe(seconds, body?.language || "pt");
+      auditLog(AuditLevel.IA_OPERATION, "whisper_transcribe", { seconds, characters: String(out.text || "").length });
+      ok(res, { text: out.text, language: out.language });
+    } catch (error) {
+      fail(res, 502, { success: false, error: error.message }, allowedOrigin);
+    }
+    return true;
+  }
+
+  if (path === "/api/obsidian/save" && method === "POST") {
+    if (!auth) return fail(res, 403, { error: "Não autorizado" }, allowedOrigin), true;
+    let body;
+    try { body = await readBody(req); }
+    catch { return fail(res, 400, { error: "JSON inválido" }, allowedOrigin), true; }
+    const texto = String(body?.text || "").trim();
+    if (!texto) return fail(res, 400, { error: "Texto vazio para salvar no Obsidian." }, allowedOrigin), true;
+    const vault = String(process.env.OBSIDIAN_VAULT_PATH || process.env.MESTRE_OBSIDIAN_VAULT || "").trim();
+    if (!vault) return fail(res, 400, { error: "Vault do Obsidian não configurado (OBSIDIAN_VAULT_PATH)." }, allowedOrigin), true;
+    try {
+      const dir = join(vault, "Mestre do PC", "respostas");
+      await mkdir(dir, { recursive: true });
+      const base = `resposta-${new Date().toISOString().replace(/[:.]/g, "-")}`;
+      let nome = `${base}.md`;
+      for (let i = 1; ; i++) {
+        try { await stat(join(dir, nome)); nome = `${base}-${i + 1}.md`; }
+        catch { break; }
+      }
+      const conteudo = `# Resposta do Mestre do PC\n\n${texto}\n\n---\n_Salvo do chat em ${new Date().toISOString()}_\n`;
+      await writeFile(join(dir, nome), conteudo, "utf8");
+      auditLog(AuditLevel.IA_OPERATION, "obsidian_save", { file: nome, characters: texto.length });
+      ok(res, { saved: true, file: nome }, allowedOrigin);
+    } catch (error) {
+      fail(res, 500, { success: false, error: error.message }, allowedOrigin);
     }
     return true;
   }

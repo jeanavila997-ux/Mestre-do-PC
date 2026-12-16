@@ -6,7 +6,7 @@ import {
   vtDetections, vtGuiUrl, vtUrlId, vtVerdict,
   buildPageSummary, buildThemeCss, canScriptUrl, extensionsPageUrl, findEmails, findPhones, findPrices,
   formatNoteText, isDefaultDesign, normalizeDesign, rowsForType, rowsToObjects, safeFileName, searchLines,
-  siteKey, summarizeCookies, summarizeStorageEntries, summaryPrompt, toCsv, tryParseJson,
+  auditarArmazenamento, auditarSegurancaPagina, siteKey, summarizeCookies, summarizeStorageEntries, summaryPrompt, toCsv, tryParseJson,
 } from "./tools-core.js";
 
 const RAW = {
@@ -238,4 +238,48 @@ test("VirusTotal: so aceita http(s) para analise", () => {
   for (const ruim of ["javascript:alert(1)", "data:text/html,x", "file:///C:/x", "chrome://settings", "nao-e-url", ""]) {
     assert.equal(isAnalyzableUrl(ruim), false, ruim);
   }
+});
+
+// ---- auditoria azul (passiva) ----
+const PAGINA_BOA = {
+  https: true, headersLidos: true,
+  headers: { "content-security-policy": "default-src 'self'", "strict-transport-security": "max-age=31536000", "x-frame-options": "DENY", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer" },
+  mista: [], formsSenha: [{ acaoHttp: false }], scriptsTerceiros: [{ host: "cdn.exemplo.com", semSri: false }],
+  iframesSemSandbox: 0, blankSemNoopener: 0, cookieNomes: ["tema"], localStorage: [{ nome: "tema", tamanho: 4, pareceJwt: false }], sessionStorage: [],
+};
+
+test("auditarSegurancaPagina: página bem configurada não gera achados", () => {
+  assert.deepEqual(auditarSegurancaPagina(PAGINA_BOA), []);
+});
+
+test("auditarSegurancaPagina: aponta os problemas por severidade, alta primeiro", () => {
+  const ruim = {
+    https: false, headersLidos: true, headers: { "x-powered-by": "Express" },
+    mista: [], formsSenha: [{ acaoHttp: true }], scriptsTerceiros: [{ host: "cdn.x.com", semSri: true }],
+    iframesSemSandbox: 2, blankSemNoopener: 3, cookieNomes: ["PHPSESSID", "tema"],
+    localStorage: [{ nome: "auth", tamanho: 900, pareceJwt: true }, { nome: "apiKey", tamanho: 40, pareceJwt: false }], sessionStorage: [],
+  };
+  const r = auditarSegurancaPagina(ruim);
+  const ids = r.map((a) => a.id);
+  for (const id of ["sem-https", "senha-em-http", "sem-csp", "sem-clickjacking", "script-sem-sri", "iframe-sem-sandbox", "blank-sem-noopener", "x-powered-by", "jwt-no-storage", "segredo-no-storage", "cookie-sessao-legivel"]) {
+    assert.ok(ids.includes(id), `faltou ${id}`);
+  }
+  assert.equal(ids.includes("sem-hsts"), false, "HSTS só vale em https");
+  const ordem = { alta: 0, media: 1, baixa: 2, info: 3 };
+  for (let i = 1; i < r.length; i++) assert.ok(ordem[r[i - 1].severidade] <= ordem[r[i].severidade]);
+  for (const a of r) assert.ok(a.titulo && a.detalhe && a.correcao, a.id);
+});
+
+test("auditarSegurancaPagina: conteúdo misto, CSP fraca e cabeçalhos não lidos", () => {
+  const mista = auditarSegurancaPagina({ ...PAGINA_BOA, mista: ["img a.com"], headers: { ...PAGINA_BOA.headers, "content-security-policy": "script-src 'self' 'unsafe-inline'" } });
+  assert.deepEqual(mista.map((a) => a.id).sort(), ["conteudo-misto", "csp-fraca"]);
+  const semCab = auditarSegurancaPagina({ ...PAGINA_BOA, headersLidos: false, headers: {} });
+  assert.deepEqual(semCab.map((a) => a.id), ["cabecalhos-nao-lidos"]);
+});
+
+test("auditarArmazenamento: nunca repete valores, só nomes", () => {
+  const f = auditarArmazenamento({ localStorage: [{ nome: "sessionToken", tamanho: 300, pareceJwt: true }], cookieNomes: [] });
+  assert.equal(f.length, 1);
+  assert.match(f[0].detalhe, /sessionToken/);
+  assert.equal(JSON.stringify(f).includes("eyJ"), false);
 });

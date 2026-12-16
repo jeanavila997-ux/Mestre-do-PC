@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mestre do PC — Dependências (v11.2.3)</title>
+<style>
+  :root{ --bg:#0f1419; --card:#1a2129; --line:#2b3644; --txt:#e6edf3; --mut:#9fb0c1; --ok:#3fb950; --warn:#d29922; --bad:#f85149; --acc:#58a6ff; }
+  *{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.5 system-ui,Segoe UI,Roboto,sans-serif;padding:24px}
+  main{max-width:1020px;margin:0 auto}
+  h1{font-size:24px;margin:0 0 4px} h2{font-size:18px;margin:28px 0 8px;border-bottom:1px solid var(--line);padding-bottom:6px}
+  .sub{color:var(--mut);margin:0 0 16px}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:14px 0}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+  .card b{display:block;font-size:22px} .card span{color:var(--mut);font-size:13px}
+  .ok{color:var(--ok)} .warn{color:var(--warn)} .bad{color:var(--bad)} .acc{color:var(--acc)}
+  table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  th,td{padding:8px 10px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+  th{background:#212a35;font-size:13px;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
+  tr:last-child td{border-bottom:none}
+  code{background:#0d1117;border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-size:13px}
+  .pill{display:inline-block;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:600}
+  .p-ok{background:#12331a;color:var(--ok)} .p-warn{background:#332a08;color:var(--warn)} .p-bad{background:#3a1512;color:var(--bad)} .p-info{background:#12283f;color:var(--acc)}
+  ul{margin:6px 0;padding-left:20px} li{margin:3px 0}
+  .note{background:#212a35;border:1px solid var(--line);border-left:4px solid var(--warn);border-radius:8px;padding:10px 14px;margin:10px 0}
+  .note.blue{border-left-color:var(--acc)}
+  footer{color:var(--mut);font-size:13px;margin-top:28px}
+  a{color:var(--acc)}
+</style>
+</head>
+<body>
+<main>
+  <h1>🛠️ Mestre do PC — Mapa de Dependências</h1>
+  <p class="sub">App <b>v11.2.3</b> · gerado em 16/12/2026 · auditoria pós-atualização · launcher em <a href="http://127.0.0.1:7777">127.0.0.1:7777</a></p>
+
+  <div class="cards">
+    <div class="card"><b class="ok">0</b><span>vulnerabilidades (npm audit — 3 pacotes + dashboard Wi-Fi)</span></div>
+    <div class="card"><b class="ok">limpo</b><span>npm outdated nos 3 pacotes principais</span></div>
+    <div class="card"><b>11/11</b><span>testes CLI (raiz)</span></div>
+    <div class="card"><b class="warn">448/460</b><span>testes mcp-server (11 falhas pré-existentes do WIP, 1 skipped)</span></div>
+    <div class="card"><b class="ok">2</b><span>modelos Ollama instalados e testados</span></div>
+  </div>
+
+  <h2>Ambiente (runtime)</h2>
+  <table>
+    <tr><th>Componente</th><th>Versão</th><th>Exigência do projeto</th></tr>
+    <tr><td>Node.js</td><td><code>v26.15.0</code></td><td><code>&gt;=22.13.0</code> (engines dos 3 pacotes)</td></tr>
+    <tr><td>npm</td><td><code>12.2.3</code></td><td>— (usa <code>allowScripts</code> p/ postinstalls)</td></tr>
+    <tr><td>PowerShell</td><td><code>7.7.1</code> (Core)</td><td>scripts <code>*.ps1</code> com BOM UTF-8</td></tr>
+    <tr><td>Python</td><td><code>3.12.10</code></td><td><code>requirements.txt</code> (novo)</td></tr>
+    <tr><td>Ollama</td><td><code>0.40.22</code> em <code>127.0.0.1:11434</code></td><td>modelos abaixo</td></tr>
+    <tr><td>GPU</td><td>RTX 3050 Laptop 4 GB · CUDA 8.6 · driver 621.47</td><td>contexto padrão Ollama = 4096</td></tr>
+  </table>
+
+  <h2>Node — pacote raiz <code>package.json</code> (mestre-do-pc-v10)</h2>
+  <table>
+    <tr><th>Dependência</th><th>Declarado</th><th>Instalado</th><th>Antes → depois</th><th>Status</th></tr>
+    <tr><td><code>@modelcontextprotocol/sdk</code></td><td>^1.32.2</td><td>1.32.2</td><td>1.32.2 → 1.32.2</td><td><span class="pill p-ok">latest</span></td></tr>
+    <tr><td><code>@qwen-code/cua-sdk</code></td><td>^0.33.0</td><td>0.33.0</td><td>0.27.0 → 0.33.0</td><td><span class="pill p-ok">latest · import OK</span></td></tr>
+  </table>
+  <p class="sub">Overrides: <code>cross-spawn 7.1.1</code>, <code>tar 8.0.2</code> · allowScripts: <code>@qwen-code/cua-sdk@0.33.0</code> · postinstall reinstala <code>mcp-server/</code></p>
+
+  <h2>Node — <code>mcp-server/</code> (servidor MCP stdio)</h2>
+  <table>
+    <tr><th>Dependência</th><th>Declarado</th><th>Instalado</th><th>Antes → depois</th><th>Status</th></tr>
+    <tr><td><code>@modelcontextprotocol/sdk</code></td><td>^1.32.2</td><td>1.32.2</td><td>1.32.2 → 1.32.2</td><td><span class="pill p-ok">latest</span></td></tr>
+    <tr><td><code>chrome-devtools-mcp</code></td><td>^1.16.0</td><td>1.16.0</td><td>1.12.0 → 1.16.0</td><td><span class="pill p-ok">latest</span></td></tr>
+    <tr><td><code>mysql2</code></td><td>^3.27.0</td><td>3.27.0</td><td>3.24.6 → 3.27.0</td><td><span class="pill p-ok">latest</span></td></tr>
+  </table>
+  <p class="sub">Overrides de segurança: <code>hono 4.13.16</code>, <code>@hono/node-server 2.1.6</code>, <code>body-parser 2.4.0</code>, <code>fast-uri 3.1.9</code>, <code>ip-address 10.7.6</code>, <code>path-to-regexp 8.4.2</code>, <code>qs 6.17.1</code></p>
+
+  <h2>Node — <code>v10/</code> (launcher/painel, porta 7777)</h2>
+  <table>
+    <tr><th>Dependência</th><th>Declarado</th><th>Instalado</th><th>Antes → depois</th><th>Status</th></tr>
+    <tr><td><code>@modelcontextprotocol/sdk</code></td><td>^1.32.2</td><td>1.32.2</td><td>1.32.2 → 1.32.2</td><td><span class="pill p-ok">latest</span></td></tr>
+    <tr><td><code>@qwen-code/cua-sdk</code></td><td>^0.33.0</td><td>0.33.0</td><td>0.27.0 → 0.33.0</td><td><span class="pill p-ok">latest · contrato 5/5</span></td></tr>
+    <tr><td><code>@upstash/context7-mcp</code></td><td>^4.9.11</td><td>4.9.11</td><td>4.9.9 → 4.9.11</td><td><span class="pill p-ok">latest</span></td></tr>
+    <tr><td><code>@wonderwhy-er/desktop-commander</code></td><td>^0.3.6</td><td>0.3.6</td><td>0.3.5 → 0.3.6</td><td><span class="pill p-ok">latest</span></td></tr>
+    <tr><td><code>mysql2</code></td><td>^3.27.0</td><td>3.27.0</td><td>3.24.6 → 3.27.0</td><td><span class="pill p-ok">latest</span></td></tr>
+  </table>
+  <p class="sub">Overrides: <code>archiver 8.0.0</code>, <code>cross-spawn 7.1.1</code>, <code>glob 14.0.7</code>, <code>readdir-glob 4.0.0</code>, <code>unzipper 0.12.5</code>, <code>uuid 11.1.1</code>, <code>ws 8.23.1</code>, <code>tar 8.0.2</code>, <code>node-forge 1.4.4</code> + <code>zod 4.6.7</code> (via desktop-commander)</p>
+  <div class="note">⚠️ <b>puppeteer@25.16.0</b> (transitiva): postinstall <b>bloqueado</b> de propósito no <code>v10</code> — baixaria um Chromium embutido (~170 MB) que nada ali usa. Para liberar: <code>npm install-scripts approve puppeteer</code>.</div>
+
+  <h2>Node — dashboard Wi-Fi (<code>skills-globais/03-rede/analise-wifi-lan/web</code>)</h2>
+  <table>
+    <tr><th>Dependência</th><th>Declarado</th><th>Instalado</th><th>Status</th></tr>
+    <tr><td><code>react</code> / <code>react-dom</code></td><td>^18.3.1</td><td>18.3.1</td><td><span class="pill p-info">19.x é major — não forçado</span></td></tr>
+    <tr><td><code>vite</code> (dev)</td><td>^6.4.6</td><td>6.4.6</td><td><span class="pill p-ok">build OK</span></td></tr>
+    <tr><td><code>@vitejs/plugin-react</code> (dev)</td><td>^4.3.4</td><td>4.x</td><td><span class="pill p-ok">audit: 0 vulns após fix</span></td></tr>
+  </table>
+  <p class="sub">Sem dependências: <code>mobile/gateway</code>, <code>browser-extension</code>, <code>sugestões/security-v1.1.1</code> (só Node core).</p>
+
+  <h2>Python — <code>requirements.txt</code> (criado na atualização)</h2>
+  <table>
+    <tr><th>Pacote</th><th>Versão</th><th>Usado por</th><th>Status</th></tr>
+    <tr><td><code>faster-whisper</code></td><td>1.2.1</td><td><code>mcp-server/whisper_engine.py</code> (transcrição)</td><td><span class="pill p-bad">import bloqueado*</span></td></tr>
+    <tr><td><code>sounddevice</code></td><td>0.5.6</td><td><code>whisper_engine.py</code> (gravar microfone)</td><td><span class="pill p-ok">import OK</span></td></tr>
+    <tr><td><code>soundfile</code></td><td>0.14.0</td><td>whisper_engine + <code>tts_demo.py</code></td><td><span class="pill p-ok">import OK</span></td></tr>
+    <tr><td><code>numpy</code></td><td>2.5.5</td><td>áudio (transitiva direta)</td><td><span class="pill p-ok">import OK</span></td></tr>
+    <tr><td><code>kokoro-tts</code></td><td>2.3.2</td><td><code>tts_demo.py</code> (voz Kokoro)</td><td><span class="pill p-ok">import OK</span></td></tr>
+  </table>
+  <div class="note">* <b>Bloqueio de ambiente, não de pacote:</b> o Controle de Aplicativo do Windows (Smart App Control/WDAC) bloqueia a DLL <code>_bundle</code> do PyAV (<code>import av</code>), do qual o faster-whisper depende. Reinstalar não resolve. Alternativas: liberar a DLL no App Control, rodar a transcrição no WSL, ou fallback para <code>openai-whisper</code> (já instalado) no <code>whisper_engine.py</code>. Legados opcionais (não instalados, fora dos entrypoints): <code>langchain</code>, <code>langchain-community</code>, <code>chromadb</code>, <code>sentence-transformers</code>, <code>google-antigravity</code>.</div>
+
+  <h2>IA local — Ollama</h2>
+  <table>
+    <tr><th>Modelo</th><th>Tamanho</th><th>Uso no código</th><th>Status</th></tr>
+    <tr><td><code>qwen2.5-coder:3b-instruct</code></td><td>1,9 GB</td><td>chat local (<code>v10/providers</code>, <code>OLLAMA_MODEL</code>)</td><td><span class="pill p-ok">instalado · smoke OK (~4 s)</span></td></tr>
+    <tr><td><code>nomic-embed-text</code></td><td>274 MB</td><td>embeddings RAG/Obsidian (padrão no código)</td><td><span class="pill p-ok">instalado</span></td></tr>
+  </table>
+  <div class="note blue">O <code>install.ps1</code> (em edição no seu WIP) baixaria ainda <code>qwen3-vl:2b</code>, <code>tev1:0.8b</code>, <code>bge-m3</code>, <code>nemotron-3-nano:4b</code>, <code>lfm3:1.7b</code>, <code>deepseek-r1:7b</code> e <code>jeanavila997/mestre-github-coder</code> (~14 GB no total) — os dois últimos não cabem bem nos 4 GB de VRAM. Não foram baixados.</div>
+
+  <h2>9Router local + Skills 9Router (11.2.3)</h2>
+  <table>
+    <tr><th>Item</th><th>Estado</th></tr>
+    <tr><td>Pacote</td><td><code>9router@0.6.3</code> global via npm (decolua, MIT); postinstall de warm-up (SQLite/tray) executado e verificado</td></tr>
+    <tr><td>Servidor</td><td><code>http://127.0.0.1:20128</code> — bind <b>loopback explícito</b> (o padrão do app é 0.0.0.0) · dashboard <code>GET /</code> 200 · DB <code>%APPDATA%\9router\db\data.sqlite</code> · catálogo <code>GET /v1/models</code> = <b>999 modelos</b></td></tr>
+    <tr><td>Provider no Mestre</td><td>builtin <code>9router</code> (<code>baseUrl …/v1</code>); padrão corrigido: <code>gcli/grok-4.7-build-fast</code> (inexistente) → <code><b>gcli/grok-4.7</b></code>; <code>models</code> curados expostos em <code>listProviders()</code>: grok-4.7 (gcli/xai/cu/opencode-go), qwen3.5-plus, kimi-k2.5, glm-5 (alicode-intl), ollama/qwen3.5, claude-sonnet-4-20250514, gpt-5.4 e deepseek-v4-flash (blackbox)</td></tr>
+    <tr><td>Menu Skills 9Router</td><td>categoria <code>cat-9router-skills</code> na aba <b>IA &amp; Dev</b> do painel (<code>v10/index.html</code>): cards dos 11 modelos com “Copiar ID” e <b>“Tornar padrão”</b> (<code>POST /providers/9router {model}</code>). Grokbot (<code>DEFAULT_GROK_MODEL=gcli/grok-4.7</code> + fallbacks) e mobile (<code>CLOUD_MODELS</code>) atualizados</td></tr>
+    <tr><td>OpenCode global</td><td><code>~/.config/opencode/opencode.json</code>: provider <code>9router</code> adicionado (<code>@ai-sdk/openai-compatible</code>, baseURL loopback, chave do seu config — valor não exibido) com os 11 modelos; <code>agent.explorer</code> → <code>9router/blackbox/deepseek-v4-flash</code>; modelo principal <b>preservado</b> (<code>ollama/glm-5.4:cloud</code>); MCP servers preservados; backup em <code>%TEMP%\opencode\opencode.json.bak-antes-9router</code></td></tr>
+    <tr><td>Smoke de chat</td><td>autenticação aceita (sem 401), mas <code>HTTP 404 No active credentials for provider: grok-cli</code> — falta conectar o provedor no dashboard do 9Router</td></tr>
+    <tr><td>Claude OAuth</td><td>fluxo iniciado (authorize PKCE → callback <code>localhost:20128/callback</code>); na última verificação <code>providerConnections</code> estava <b>vazia</b> — concluir login + consentimento na aba aberta; tokens ficam só no DB local</td></tr>
+    <tr><td>Testes desta rodada</td><td>sintaxe OK (providers/grokbot/mobile/script inline) · import de <code>listProviders()</code> confere modelo/lista · <code>opencode-go-provider.test.js</code> 8/8 após corrigir o <code>userAgent</code> esperado para 11.2.3 · suíte completa: 447 pass / 12 fail (11 pré-existentes do WIP + a do userAgent, já corrigida)</td></tr>
+  </table>
+
+  <h2>Verificação</h2>
+  <ul>
+    <li><b>Baseline (antes):</b> CLI 11/11 · mcp-server 447 pass / 12 fail / 1 skipped (460)</li>
+    <li><b>Depois da atualização:</b> CLI 11/11 · mcp-server <b>448 pass / 11 fail</b> / 1 skipped — sem regressão; o ganho veio da correção do regex <code>cmd → cmdExec</code> em <code>seguranca-restante.test.js</code> (o <code>launcher.js</code> já usava <code>cmdExec</code>)</li>
+    <li><b>Contrato computer-use:</b> 5/5 com cua-sdk 0.33 · <b>import</b> <code>ComputerUse</code> = function</li>
+    <li><b>Smoke Ollama:</b> <code>POST /api/chat</code> → <code>OK</code> (carga 3,8 s + geração na RTX 3050)</li>
+  </ul>
+
+  <h2>Pendências conhecidas (não são de dependências)</h2>
+  <ul>
+    <li><span class="pill p-warn">WIP</span> 11 testes falhando já na baseline, ligados aos arquivos em edição não commitada (<code>v10/index.html</code>, <code>v10/memory-manager.js</code>, <code>scripts/turbo-pc.ps1</code>): extensão↔catálogo, aprovação humana/expiração, <code>id+params</code>, Modo Livre, Memory Manager/rotas de memória, <code>data-aba</code>, envelope <code>/run-status</code>, BOM UTF-8 em <code>.ps1</code>, marcação de admin.</li>
+    <li><span class="pill p-warn">ambiente</span> Variável <code>MESTRE_PROJETO_PATH</code> aponta para <code>C:\Users\jeanc\Programas\Mestre-do-PC</code> (cópia antiga), enquanto o repo ativo é <code>C:\Users\Jean\Copilot\Code\Projects\Mestre-do-PC</code>. O launcher deriva o caminho da própria posição, mas ferramentas que leem a variável podem mirar a cópia errada — recomendado atualizar a variável.</li>
+    <li><span class="pill p-info">cloud</span> O <code>.env.local</code> tem chave do Ollama Cloud ativa: com ela, parte do código alterna para <code>https://ollama.com/api</code>. Com os modelos locais instalados, o caminho local volta a responder.</li>
+  </ul>
+
+  <footer>Fontes: <code>package.json</code> da raiz, <code>mcp-server/</code>, <code>v10/</code> e dashboard Wi-Fi · <code>requirements.txt</code> · <code>ollama list</code> · <code>npm audit/outdated</code> · suíte <code>node --test</code> (16/12/2026).</footer>
+</main>
+</body>
+</html>

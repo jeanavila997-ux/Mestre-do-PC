@@ -413,9 +413,23 @@
                 <div class="value" id="statRecent">-</div>
             </div>
             <div class="stat-card">
-                <h3>Tipos</h3>
-                <div class="value" id="statTypes">-</div>
+                <h3>Relógio</h3>
+                <div class="value" id="statClock">--:--:--</div>
             </div>
+            <script>
+                // Relógio digital que atualiza a cada segundo
+                function updateClock() {
+                    const now = new Date();
+                    let hours = now.getHours().toString().padStart(2, '0');
+                    let minutes = now.getMinutes().toString().padStart(2, '0');
+                    let seconds = now.getSeconds().toString().padStart(2, '0');
+                    document.getElementById('statClock').textContent = `${hours}:${minutes}:${seconds}`;
+                }
+                // Atualizar a cada segundo
+                setInterval(updateClock, 1000);
+                // Atualizar imediatamente ao carregar
+                updateClock();
+            </script>
         </div>
 
         <!-- Barra de Ações -->
