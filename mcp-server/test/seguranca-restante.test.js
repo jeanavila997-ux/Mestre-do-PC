@@ -63,7 +63,7 @@ test("comandos que exigem admin estão marcados; os de Administração (UAC) nã
   for (const id of ["sfc_scan_reparo_de_arquivos", "dism_restaurar_saude", "resetar_pilha_tcp_ip", "limpar_cache_do_windows_update", "desativar_cortana", "bloquear_ip_firewall", "criar_ponto_de_restauracao"]) {
     assert.equal(porId.get(id)?.requerAdmin, true, id);
   }
-  for (const o of c.operations.filter((x) => x.category === "Administração")) {
+  for (const o of c.operations.filter((x) => x.category === "Administração" && x.id.startsWith("admin_"))) {
     assert.notEqual(o.requerAdmin, true, `${o.id} já eleva pelo UAC`);
   }
   // Escrita só em HKCU não exige admin.

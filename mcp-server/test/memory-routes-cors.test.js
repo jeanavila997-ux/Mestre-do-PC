@@ -1,3 +1,4 @@
+import { ADMIN_TEST_ENV } from "./helpers/admin-login.js";
 import test from "node:test";
 import { TEST_MCP_TOKEN } from "./helpers/launcher-test-env.js";
 import assert from "node:assert/strict";
@@ -40,7 +41,7 @@ test("rotas /memories: erros autenticados não devolvem Access-Control-Allow-Ori
   const base = `http://127.0.0.1:${port}`;
   const child = spawn(process.execPath, [join(root, "v10", "launcher.js")], {
     cwd: join(root, "v10"),
-    env: { ...process.env, MPC_PORT: String(port), MESTRE_MEMORIES_DIR: memoriesDir },
+    env: { ...process.env, ...ADMIN_TEST_ENV, MPC_PORT: String(port), MESTRE_MEMORIES_DIR: memoriesDir },
     windowsHide: true,
     stdio: "ignore",
   });

@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### feat
+- **Pentest azul (defensivo, só leitura)**: operações `azul_navegador_exposicao` (navegador com `--remote-debugging-port`, `--disable-web-security`, `--no-sandbox` e portas 9222/9223/9229 em escuta) e `azul_extensoes_risco` (extensões Chromium pontuadas por permissão), mais o botão **Auditoria de segurança (azul)** no Modo dev da extensão (CSP, HSTS, clickjacking, conteúdo misto, SRI, senha em http, JWT/segredos no storage; só nomes, nunca valores). Nada ativo contra terceiros.
 - **Ollama Cloud**: suporte a `OLLAMA_API_KEY` para modelos cloud em `ollama.com/api` com auth header automático. Base URL muda automaticamente quando a key está definida.
 - **Opções de geração configuráveis**: `OLLAMA_TEMPERATURE`, `OLLAMA_TOP_P`, `OLLAMA_TOP_K`, `OLLAMA_NUM_PREDICT`, `OLLAMA_SEED`, `OLLAMA_KEEP_ALIVE` via env vars.
 - **Modo thinking**: parâmetro `pensar` em `perguntar_ia` ativa raciocínio (`think`) para modelos compatíveis (gpt-oss, deepseek-r1).

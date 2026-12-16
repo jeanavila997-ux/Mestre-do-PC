@@ -1,3 +1,4 @@
+import { ADMIN_TEST_ENV } from "./helpers/admin-login.js";
 import test from "node:test";
 import { TEST_MCP_TOKEN } from "./helpers/launcher-test-env.js";
 import assert from "node:assert/strict";
@@ -46,7 +47,7 @@ test("rotas /soul: lista perfis, exige autorização e rejeita IDs fora da white
   const base = `http://127.0.0.1:${port}`;
   const child = spawn(process.execPath, [join(root, "v10", "launcher.js")], {
     cwd: join(root, "v10"),
-    env: { ...process.env, MPC_PORT: String(port), MESTRE_SOUL_DIR: soulDir },
+    env: { ...process.env, ...ADMIN_TEST_ENV, MPC_PORT: String(port), MESTRE_SOUL_DIR: soulDir },
     windowsHide: true,
     stdio: "ignore",
   });
@@ -104,7 +105,7 @@ test("rota /soul: PUT grava conteúdo e cria backup .bak", async (t) => {
   const base = `http://127.0.0.1:${port}`;
   const child = spawn(process.execPath, [join(root, "v10", "launcher.js")], {
     cwd: join(root, "v10"),
-    env: { ...process.env, MPC_PORT: String(port), MESTRE_SOUL_DIR: soulDir },
+    env: { ...process.env, ...ADMIN_TEST_ENV, MPC_PORT: String(port), MESTRE_SOUL_DIR: soulDir },
     windowsHide: true,
     stdio: "ignore",
   });

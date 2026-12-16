@@ -26,6 +26,8 @@ param(
     'iniciar-edge-cdp',
     'abrir-extensao-pasta',
     'inventario-extensoes',
+    'auditoria-exposicao',
+    'auditoria-extensoes-risco',
     'enviar-f12',
     'abrir-onenote'
   )]
@@ -410,5 +412,134 @@ switch ($Action) {
     if ($total -eq 0) {
       Write-Host 'Nenhuma extensão instalada nos perfis encontrados.' -ForegroundColor Yellow
     }
+  }
+
+  'auditoria-exposicao' {
+    # Auditoria azul, somente leitura: só olha processos e portas do PRÓPRIO computador.
+    Write-Section 'Auditoria: navegador exposto (flags perigosas e portas de depuração)'
+    $flags = @(
+      @{ Padrao = '--remote-debugging-port';        Risco = 'ALTO';  Motivo = 'abre o DevTools/CDP: quem alcançar a porta controla o navegador' },
+      @{ Padrao = '--remote-debugging-address';     Risco = 'ALTO';  Motivo = 'pode expor o CDP fora do loopback' },
+      @{ Padrao = '--remote-allow-origins';         Risco = 'ALTO';  Motivo = 'libera origens para o WebSocket do CDP' },
+      @{ Padrao = '--disable-web-security';         Risco = 'ALTO';  Motivo = 'desliga a política de mesma origem' },
+      @{ Padrao = '--no-sandbox';                   Risco = 'ALTO';  Motivo = 'desliga o sandbox do navegador' },
+      @{ Padrao = '--ignore-certificate-errors';    Risco = 'MEDIO'; Motivo = 'aceita certificados inválidos' },
+      @{ Padrao = '--allow-running-insecure-content'; Risco = 'MEDIO'; Motivo = 'aceita conteúdo misto (http em página https)' },
+      @{ Padrao = '--disable-site-isolation-trials'; Risco = 'MEDIO'; Motivo = 'enfraquece o isolamento entre sites' },
+      @{ Padrao = '--user-data-dir';                Risco = 'INFO';  Motivo = 'perfil separado (normal em testes; confira se foi você)' }
+    )
+    $achados = 0
+    $procs = @()
+    try {
+      $procs = @(Get-CimInstance Win32_Process -ErrorAction Stop |
+        Where-Object { $_.Name -match '^(chrome|msedge|brave|firefox)\.exe$' -and $_.CommandLine })
+    } catch {
+      Write-Host 'Não foi possível ler a linha de comando dos processos (tente como administrador).' -ForegroundColor Yellow
+    }
+    $vistos = @{}
+    foreach ($proc in $procs) {
+      foreach ($f in $flags) {
+        if ($proc.CommandLine -like ('*' + $f.Padrao + '*')) {
+          $chave = '{0}|{1}' -f $proc.Name, $f.Padrao
+          if ($vistos.ContainsKey($chave)) { continue }
+          $vistos[$chave] = $true
+          $cor = if ($f.Risco -eq 'ALTO') { 'Red' } elseif ($f.Risco -eq 'MEDIO') { 'Yellow' } else { 'Gray' }
+          Write-Host ("  [{0,-5}] {1,-12} {2} - {3}" -f $f.Risco, $proc.Name, $f.Padrao, $f.Motivo) -ForegroundColor $cor
+          if ($f.Risco -ne 'INFO') { $achados += 1 }
+        }
+      }
+    }
+    if ($vistos.Count -eq 0) { Write-Host '  Nenhum navegador rodando com flags de risco.' -ForegroundColor Green }
+
+    Write-Section 'Portas de depuração em escuta (9222, 9223, 9229)'
+    $portas = @(9222, 9223, 9229)
+    $escutas = @()
+    try { $escutas = @(Get-NetTCPConnection -State Listen -ErrorAction Stop | Where-Object { $portas -contains $_.LocalPort }) } catch { }
+    if ($escutas.Count -eq 0) {
+      Write-Host '  Nenhuma porta de depuração em escuta.' -ForegroundColor Green
+    }
+    foreach ($c in $escutas) {
+      $dono = (Get-Process -Id $c.OwningProcess -ErrorAction SilentlyContinue).ProcessName
+      $loop = ($c.LocalAddress -eq '127.0.0.1' -or $c.LocalAddress -eq '::1')
+      $risco = if ($loop) { 'MEDIO' } else { 'ALTO' }
+      $cor = if ($loop) { 'Yellow' } else { 'Red' }
+      $onde = if ($loop) { 'só neste computador (loopback)' } else { 'ACESSÍVEL PELA REDE' }
+      Write-Host ("  [{0,-5}] porta {1} em {2} ({3}) - {4}" -f $risco, $c.LocalPort, $c.LocalAddress, $dono, $onde) -ForegroundColor $cor
+      $achados += 1
+    }
+    Write-Host ""
+    Write-Host ("Achados que pedem atenção: {0}. Somente leitura - nada foi alterado." -f $achados) -ForegroundColor Green
+    if ($achados -gt 0) {
+      Write-Host 'Dica: feche o navegador e abra de novo pelo atalho normal; use "Iniciar Edge com CDP" só quando for depurar.' -ForegroundColor DarkGray
+    }
+  }
+
+  'auditoria-extensoes-risco' {
+    # Auditoria azul, somente leitura: pontua as permissões das extensões já instaladas.
+    Write-Section 'Auditoria: risco das extensões instaladas (por permissão)'
+    $pesos = @{
+      'debugger' = 5; 'nativeMessaging' = 5; 'webRequestBlocking' = 4; 'proxy' = 4; 'management' = 4
+      'cookies' = 3; 'webRequest' = 3; 'history' = 3; 'downloads' = 2; 'clipboardRead' = 3; 'privacy' = 2
+      'scripting' = 2; 'tabs' = 1; 'storage' = 0; 'activeTab' = 0
+    }
+    $hostsAmplos = @('<all_urls>', '*://*/*', 'http://*/*', 'https://*/*')
+    $raizes = @(
+      @{ Nome = 'Chrome'; Raiz = (Join-Path $env:LOCALAPPDATA 'Google\Chrome\User Data') },
+      @{ Nome = 'Edge';   Raiz = (Join-Path $env:LOCALAPPDATA 'Microsoft\Edge\User Data') },
+      @{ Nome = 'Brave';  Raiz = (Join-Path $env:LOCALAPPDATA 'BraveSoftware\Brave-Browser\User Data') }
+    ) | Where-Object { $_.Raiz -and (Test-Path -LiteralPath $_.Raiz) }
+    if (-not $raizes -or @($raizes).Count -eq 0) {
+      Write-Host 'Nenhum perfil Chromium (Chrome/Edge/Brave) encontrado.' -ForegroundColor Yellow
+      return
+    }
+    $lista = New-Object System.Collections.Generic.List[object]
+    foreach ($nav in $raizes) {
+      $perfis = @(Get-ChildItem -LiteralPath $nav.Raiz -Directory -ErrorAction SilentlyContinue |
+        Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'Preferences') })
+      foreach ($perfil in $perfis) {
+        $dirExt = Join-Path $perfil.FullName 'Extensions'
+        if (-not (Test-Path -LiteralPath $dirExt)) { continue }
+        foreach ($dirId in @(Get-ChildItem -LiteralPath $dirExt -Directory -ErrorAction SilentlyContinue)) {
+          $dirVer = Get-ChildItem -LiteralPath $dirId.FullName -Directory -ErrorAction SilentlyContinue |
+            Sort-Object Name -Descending | Select-Object -First 1
+          if (-not $dirVer) { continue }
+          $manifest = $null
+          try { $manifest = Get-Content -LiteralPath (Join-Path $dirVer.FullName 'manifest.json') -Raw -Encoding UTF8 | ConvertFrom-Json } catch { }
+          if (-not $manifest) { continue }
+          $nome = [string]$manifest.name
+          if (-not $nome -or $nome -match '^__MSG_') { $nome = $dirId.Name }
+          $perms = @()
+          foreach ($campo in @('permissions', 'optional_permissions')) {
+            foreach ($item in @($manifest.$campo)) { if ($item -is [string]) { $perms += $item } }
+          }
+          $hosts = @()
+          foreach ($item in @($manifest.host_permissions)) { if ($item -is [string]) { $hosts += $item } }
+          foreach ($item in @($manifest.permissions)) { if ($item -is [string] -and ($item -match '://' -or $item -eq '<all_urls>')) { $hosts += $item } }
+          $pontos = 0
+          $motivos = @()
+          foreach ($pm in ($perms | Select-Object -Unique)) {
+            if ($pesos.ContainsKey($pm) -and $pesos[$pm] -gt 0) { $pontos += $pesos[$pm]; $motivos += $pm }
+          }
+          $amplo = @($hosts | Where-Object { $hostsAmplos -contains $_ })
+          if ($amplo.Count -gt 0) { $pontos += 4; $motivos += 'acesso a todos os sites' }
+          if ($manifest.manifest_version -eq 2) { $pontos += 1; $motivos += 'Manifest V2 (descontinuado)' }
+          $lista.Add([pscustomobject]@{
+            Navegador = $nav.Nome; Perfil = $perfil.Name; Nome = $nome; Id = $dirId.Name
+            Versao = [string]$manifest.version; Pontos = $pontos; Motivos = ($motivos -join ', ')
+          })
+        }
+      }
+    }
+    if ($lista.Count -eq 0) {
+      Write-Host 'Nenhuma extensão instalada nos perfis encontrados.' -ForegroundColor Yellow
+      return
+    }
+    foreach ($e in ($lista | Sort-Object Pontos -Descending)) {
+      $nivel = if ($e.Pontos -ge 10) { 'ALTO' } elseif ($e.Pontos -ge 5) { 'MEDIO' } else { 'BAIXO' }
+      $cor = if ($nivel -eq 'ALTO') { 'Red' } elseif ($nivel -eq 'MEDIO') { 'Yellow' } else { 'Gray' }
+      Write-Host ("  [{0,-5}] {1,-6} {2,-30} {3} (pts {4})" -f $nivel, $e.Navegador, $e.Nome, $e.Motivos, $e.Pontos) -ForegroundColor $cor
+    }
+    Write-Host ""
+    Write-Host ("Total: {0} extensão(ões). Pontuação é só uma pista: revise as de nível ALTO e remova as que você não usa. Somente leitura." -f $lista.Count) -ForegroundColor Green
   }
 }

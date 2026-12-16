@@ -1,3 +1,4 @@
+import { ADMIN_TEST_ENV } from "./helpers/admin-login.js";
 import test from "node:test";
 import "./helpers/launcher-test-env.js"; // token de teste + .env.local isolado
 import assert from "node:assert/strict";
@@ -39,7 +40,7 @@ async function startLauncher(t) {
   const base = `http://127.0.0.1:${port}`;
   const child = spawn(process.execPath, [join(root, "v10", "launcher.js")], {
     cwd: join(root, "v10"),
-    env: { ...process.env, MPC_PORT: String(port) },
+    env: { ...process.env, ...ADMIN_TEST_ENV, MPC_PORT: String(port) },
     windowsHide: true,
     stdio: "ignore",
   });

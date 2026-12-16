@@ -1,4 +1,5 @@
 import test from "node:test";
+import { ADMIN_TEST_ENV } from "./helpers/admin-login.js";
 import { TEST_MCP_TOKEN } from "./helpers/launcher-test-env.js";
 import { dashboardHeaders } from "./helpers/dashboard-session.js";
 import assert from "node:assert/strict";
@@ -39,7 +40,7 @@ test("launcher Node serve a V10 e bloqueia POSTs externos", async (t) => {
   const base = `http://127.0.0.1:${port}`;
   const child = spawn(process.execPath, [join(root, "v10", "launcher.js")], {
     cwd: join(root, "v10"),
-    env: { ...process.env, MPC_PORT: String(port) },
+    env: { ...process.env, ...ADMIN_TEST_ENV, MPC_PORT: String(port) },
     windowsHide: true,
     stdio: "ignore",
   });
@@ -92,7 +93,7 @@ test("launcher Node aceita id+params e rejeita comandos não cadastrados", async
   const base = `http://127.0.0.1:${port}`;
   const child = spawn(process.execPath, [join(root, "v10", "launcher.js")], {
     cwd: join(root, "v10"),
-    env: { ...process.env, MPC_PORT: String(port) },
+    env: { ...process.env, ...ADMIN_TEST_ENV, MPC_PORT: String(port) },
     windowsHide: true,
     stdio: "ignore",
   });
@@ -174,7 +175,7 @@ test("/run-status exige o mesmo cliente autorizado que inicia jobs", async (t) =
   const base = `http://127.0.0.1:${port}`;
   const child = spawn(process.execPath, [join(root, "v10", "launcher.js")], {
     cwd: join(root, "v10"),
-    env: { ...process.env, MPC_PORT: String(port) },
+    env: { ...process.env, ...ADMIN_TEST_ENV, MPC_PORT: String(port) },
     windowsHide: true,
     stdio: "ignore",
   });
@@ -196,7 +197,7 @@ test("v10-web rejeita origins que só contêm localhost no texto", async (t) => 
   const base = `http://127.0.0.1:${port}`;
   const child = spawn(process.execPath, [join(root, "v10", "launcher.js")], {
     cwd: join(root, "v10"),
-    env: { ...process.env, MPC_PORT: String(port) },
+    env: { ...process.env, ...ADMIN_TEST_ENV, MPC_PORT: String(port) },
     windowsHide: true,
     stdio: "ignore",
   });
@@ -221,7 +222,7 @@ test("Modo Livre expira e bloqueia comandos destrutivos críticos", async (t) =>
   const base = `http://127.0.0.1:${port}`;
   const child = spawn(process.execPath, [join(root, "v10", "launcher.js")], {
     cwd: join(root, "v10"),
-    env: { ...process.env, MPC_PORT: String(port), MESTRE_MODO_LIVRE_TTL_MS: "50" },
+    env: { ...process.env, ...ADMIN_TEST_ENV, MPC_PORT: String(port), MESTRE_MODO_LIVRE_TTL_MS: "50" },
     windowsHide: true,
     stdio: "ignore",
   });
@@ -262,7 +263,7 @@ async function startLauncherWith(t, extraEnv) {
   const base = `http://127.0.0.1:${port}`;
   const child = spawn(process.execPath, [join(root, "v10", "launcher.js")], {
     cwd: join(root, "v10"),
-    env: { ...process.env, MPC_PORT: String(port), ...extraEnv },
+    env: { ...process.env, ...ADMIN_TEST_ENV, MPC_PORT: String(port), ...extraEnv },
     windowsHide: true,
     stdio: "ignore",
   });
