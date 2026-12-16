@@ -311,6 +311,7 @@
       body[data-aba-ativa="seguranca"] [data-aba]:not([data-aba~="seguranca"]),
       body[data-aba-ativa="ia"] [data-aba]:not([data-aba~="ia"]),
       body[data-aba-ativa="auditoria"] [data-aba]:not([data-aba~="auditoria"]),
+      body[data-aba-ativa="canva"] [data-aba]:not([data-aba~="canva"]),
       body[data-aba-ativa="busca"] [data-aba]:not(.category):not([data-aba~="comandos"]) { display: none !important; }
       @media (max-width: 768px) { .aba { min-width: 0; flex: 1 1 30%; padding: 8px 6px; font-size: .85rem; } }
       /* ===== TEMA CLARO (NOVO V10) ===== */
@@ -1180,7 +1181,7 @@
       </div>
       <!-- Painel de Output -->
       <div id="redeHost" data-aba="rede"></div>
-      <div id="outputPanel" class="output-panel" data-aba="inicio comandos rede seguranca ia auditoria">
+      <div id="outputPanel" class="output-panel" data-aba="inicio comandos rede seguranca ia auditoria canva">
         <div class="output-header">
           <span class="output-title">⚡ Output do Comando</span>
           <div class="output-header-actions">
@@ -1344,7 +1345,7 @@
       const nav = document.getElementById("nav");
       // <abas>
       // Em que aba cada categoria de comandos aparece. O resto vai para "Comandos".
-      const ABAS = ["inicio", "comandos", "rede", "seguranca", "ia", "auditoria"];
+      const ABAS = ["inicio", "comandos", "rede", "seguranca", "ia", "auditoria", "canva"];
       const CATEGORIAS_POR_ABA = {
         rede: ["rede", "velocidade"],
         seguranca: ["seguranca", "blue team", "defender", "privacidade", "engenharia reversa (rea)"],
