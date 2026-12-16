@@ -191,6 +191,7 @@ function build() {
     'v10/start-v10.bat',
     'v10/index.html',
     'v10/allowed-operations.json',
+    'v10/local-model-catalog.json',
     'mcp-server/package.json',
     'mcp-server/package-lock.json',
     'mcp-server/index.js',

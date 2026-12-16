@@ -1,5 +1,5 @@
 {
-  "version": 4,
+  "version": 5,
   "items": [
     {
       "id": "arquiteto-de-prompts",
@@ -655,6 +655,23 @@
       ],
       "kind": "knowledge",
       "body": "Memória e favoritos do chat do Mestre do PC:\n\n- Memória manual: o usuário clika em 🧠 numa mensagem → a mensagem vira memória ativa; as memórias ativas entram anexadas ao próximo pedido (\"Memórias ativas para esta mensagem\").\n- Memória automática: a biblioteca (/api/user-library) aprende fatos dos turnos (autoLearn, ligado por padrão) e injeta blocos system: perfil, memórias relevantes (recall semântico), episódios e resumo da conversa longa.\n- Quando o usuário disser \"lembre disso\": diga que o jeito garantido é clicar 🧠 na mensagem (ou salvar na biblioteca em 📚). Se receber um bloco de memória, cite o título da memória usada.\n- Favoritos: ⭐ no item da lista lateral favorita a conversa (vira grupo \"Favoritas\" no topo). Nada do histórico sai da máquina local.\n- Se o usuário pedir para excluir dados: memórias manuais → painel de memórias (✕/🗑); conversas → ✕ na lista."
+    },
+    {
+      "id": "defeitos",
+      "title": "Defeitos do Projeto (varredura automática)",
+      "category": "Qualidade",
+      "description": "Varre o projeto Mestre do PC e lista todos os defeitos por severidade (JSON inválido, whitelist, skills, sintaxe JS/PowerShell, segredos hardcoded, TODOs e testes). Atalho /defeitos.",
+      "tags": [
+        "defeitos",
+        "bugs",
+        "qualidade",
+        "auditoria",
+        "varredura",
+        "projeto",
+        "testes"
+      ],
+      "kind": "knowledge",
+      "body": "# Skill: Defeitos do Projeto (varredura automatica)\n\nQuando o usuario pedir \"defeitos do projeto\", \"liste os defeitos\", \"o que esta quebrado no projeto\" ou usar /defeitos, execute a operacao da whitelist **defeitos_projeto** (\"Listar Defeitos do Projeto\", categoria Qualidade). Ela roda o script scripts\\defeitos-projeto.ps1 (somente leitura) e NAO executa comandos do projeto.\n\n## Como executar\n1. Preferencial: operacao MCP **defeitos_projeto** (confirmacao normal do /run).\n2. Fallback via terminal, se pedido: pwsh -NoProfile -File \"$env:MESTRE_PROJETO_PATH\\scripts\\defeitos-projeto.ps1\"\n3. Opcoes do script: -Root <pasta> para apontar outro projeto; -NoTests para pular os testes.\n\n## O que o script verifica\n1. Estrutura minima: launcher, index, whitelist, chat integrado, catalogo de skills.\n2. Arquivos JSON invalidos (fora de node_modules, dist, temp, .git).\n3. Whitelist allowed-operations.json: IDs duplicados, campos obrigatorios ausentes, sintaxe PowerShell invalida (Parser), aspas tipograficas e scripts referenciados que nao existem.\n4. Catalogos chat-skills.json e mcp-skills.json: IDs duplicados, campos vazios.\n5. Sintaxe JavaScript de todos os .js/.mjs/.cjs com node --check.\n6. Sintaxe de todos os .ps1 com Parser do PowerShell (linha do erro).\n7. Segredos hardcoded: Google/OpenAI/Anthropic keys, tokens GitHub/Slack, AWS, chave privada PEM (valor nunca e impresso).\n8. Pendencias TODO/FIXME/HACK/XXX no codigo.\n9. Testes unitarios de v10 (node --test, ate 120s).\n\n## Como responder\n- Rode a ferramenta e responda com base APENAS na saida dela.\n- Entregue: resumo por severidade (CRITICO, ALTO, MEDIO, BAIXO), depois a lista de defeitos com arquivo:linha e, para cada CRITICO/ALTO, a correcao sugerida em uma linha.\n- Nunca invente defeitos nem mostre valores de chaves encontradas.\n- Se nao houver defeitos, diga isso e informe os testes que passaram."
     }
   ]
 }

@@ -40,6 +40,8 @@ import { isLocalMcpEnabled, validateLocalMcpToken, ensureLocalMcpToken, isLegacy
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const APP_VERSION = JSON.parse(readFileSync(join(__dirname, "package.json"), "utf8")).version;
+const LOCAL_MODEL_CATALOG = JSON.parse(readFileSync(join(__dirname, "local-model-catalog.json"), "utf8"));
+const LOCAL_MODEL_PULL_ALLOWLIST = new Set((LOCAL_MODEL_CATALOG.models || []).map((entry) => entry.model));
 const PORT = process.env.MPC_PORT ? Number(process.env.MPC_PORT) : 7777;
 const HOST = process.env.MPC_HOST || "127.0.0.1";
 if (HOST !== "127.0.0.1") {
@@ -956,6 +958,29 @@ const server = http.createServer(async (req, res) => {
     return res.end();
   }
 
+function guardLocalModelPull(body) {
+  let ollamaBase;
+  try { ollamaBase = new URL(OLLAMA_URL); } catch { return { error: "URL do Ollama local inválida." }; }
+  if (ollamaBase.protocol !== "http:" || ollamaBase.hostname !== "127.0.0.1" || ollamaBase.username || ollamaBase.password) {
+    return { error: "Downloads do catálogo local exigem Ollama em 127.0.0.1; endereços cloud/remotos são bloqueados." };
+  }
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return { error: "Envie um objeto com o nome exato de um modelo do catálogo local." };
+  }
+  const model = typeof body.model === "string" ? body.model.trim() : "";
+  if (model === "qwen2.5-coder:7b" || /:cloud$/i.test(model) || /(?:^|[:./-])(?:27|30|32|34|70|72|120|235)b(?=[:.-]|$)/i.test(model)) {
+    return { error: "Este instalador aceita somente modelos locais pequenos do catálogo; o modelo solicitado está bloqueado." };
+  }
+  if (!LOCAL_MODEL_PULL_ALLOWLIST.has(model)) {
+    return { error: "Modelo fora do catálogo local permitido. Modelos cloud e outros IDs não são aceitos por esta rota." };
+  }
+  for (const key of Object.keys(body)) delete body[key];
+  body.model = model;
+  body.stream = true;
+  auditLog(AuditLevel.SECURITY, "local_model_pull_requested", { model });
+  return null;
+}
+
   try {
     // ── Chaves de API & Provedores: rotas /providers* ───────────────
     if (path === "/providers" || path.startsWith("/providers/")) {
@@ -1422,13 +1447,21 @@ const server = http.createServer(async (req, res) => {
 
     // Proxy Ollama
     if (path === "/ollama/tags") return proxyOllamaJson("/api/tags", res, allowedOrigin);
+    if (path === "/ollama/version") {
+      if (!isAuthorized(req)) return sendJson(res, 403, { error: "Cliente não autorizado." }, allowedOrigin);
+      return proxyOllamaJson("/api/version", res, allowedOrigin);
+    }
+    if (path === "/ollama/ps") {
+      if (!isAuthorized(req)) return sendJson(res, 403, { error: "Cliente não autorizado." }, allowedOrigin);
+      return proxyOllamaJson("/api/ps", res, allowedOrigin);
+    }
     if (path === "/ollama/chat" && req.method === "POST") {
       if (!isAuthorized(req)) return sendJson(res, 403, { error: "Cliente não autorizado." }, allowedOrigin);
       return proxyOllamaStream("/api/chat", req, res, allowedOrigin, 16 * 1024 * 1024, guardChatInjection);
     }
     if (path === "/ollama/pull" && req.method === "POST") {
       if (!isAuthorized(req)) return sendJson(res, 403, { error: "Cliente não autorizado." }, allowedOrigin);
-      return proxyOllamaStream("/api/pull", req, res, allowedOrigin);
+      return proxyOllamaStream("/api/pull", req, res, allowedOrigin, 64 * 1024, guardLocalModelPull);
     }
 
     // Servir frontend estático
