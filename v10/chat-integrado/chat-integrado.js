@@ -1252,7 +1252,87 @@ function attachRunButtons(container) {
       runSuggestedCommand(cmd, btn).catch((err) => addMessage("❌ " + err.message, "ai"));
     });
     pre.appendChild(btn);
+    if (adminLogadoCache) {
+      const freeBtn = document.createElement("button");
+      freeBtn.type = "button";
+      freeBtn.className = "run-cmd run-cmd-free";
+      freeBtn.innerHTML = "<span class=\"run-cmd-icon\">⚠</span><span>Executar em Modo Livre</span>";
+      freeBtn.addEventListener("click", () => {
+        runFreeCommand(cmd, freeBtn).catch((err) => addMessage("❌ " + err.message, "ai"));
+      });
+      pre.appendChild(freeBtn);
+    }
   });
+}
+
+// Estado do login de administrador, usado para mostrar o botão de Modo Livre.
+let adminLogadoCache = false;
+async function atualizarAdminStatus() {
+  try {
+    const r = await fetch("/admin/status", { cache: "no-store" });
+    const data = await r.json().catch(() => ({}));
+    adminLogadoCache = !!data.logado;
+  } catch {
+    adminLogadoCache = false;
+  }
+}
+
+/** Executa um comando fora da whitelist. Só o administrador logado e com o Modo Livre ligado. */
+async function runFreeCommand(cmd, triggerBtn = null) {
+  if (triggerBtn) {
+    triggerBtn.disabled = true;
+    triggerBtn.classList.add("is-busy");
+  }
+  const statusRow = setRunStatusMessage(null, "🔎 **Modo Livre** — verificando permissão…", "wait");
+  try {
+    const aprovado = await openModal({
+      title: "Executar em Modo Livre",
+      body: "Este comando está FORA da whitelist e roda sem confirmação por comando. Só continue se você confia no que está escrito abaixo.\n\n" + cmd,
+      okText: "Executar em Modo Livre",
+    });
+    if (!aprovado) {
+      setRunStatusMessage(statusRow, "⏹️ Execução cancelada.", "info");
+      return;
+    }
+
+    const submitRes = await fetch("/run-free", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Mestre-Client": "v10-web" },
+      body: JSON.stringify({ cmd }),
+    });
+    const submit = await submitRes.json().catch(() => ({}));
+    if (!submitRes.ok || !submit.jobId) {
+      const motivo = submit.output || submit.reason || "O launcher recusou o comando.";
+      setRunStatusMessage(statusRow, "❌ " + motivo, "fail");
+      if (submitRes.status === 401) adminLogadoCache = false;
+      return;
+    }
+
+    setRunStatusMessage(statusRow, "⚙️ **Executando em Modo Livre…**", "wait");
+    const deadline = Date.now() + 120000;
+    while (Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 800));
+      const statusRes = await fetch("/run-status?id=" + encodeURIComponent(submit.jobId), {
+        headers: { "X-Mestre-Client": "v10-web" },
+      });
+      const status = await statusRes.json().catch(() => ({}));
+      if (status.state === "running") continue;
+      const saida = status.output || "(sem saída)";
+      const ok = !!status.success;
+      setRunStatusMessage(
+        statusRow,
+        (ok ? "✅ **Concluído** (Modo Livre)" : "❌ **Falhou** (Modo Livre)") + "\n\n```\n" + saida.slice(0, 4000) + "\n```",
+        ok ? "ok" : "fail",
+      );
+      return;
+    }
+    setRunStatusMessage(statusRow, `⏳ O comando ainda está rodando. Job \`${submit.jobId}\`.`, "wait");
+  } finally {
+    if (triggerBtn) {
+      triggerBtn.disabled = false;
+      triggerBtn.classList.remove("is-busy");
+    }
+  }
 }
 
 function setRunStatusMessage(row, text, tone = "info") {
@@ -3137,6 +3217,8 @@ export async function initChatIntegrado() {
 
   // Modal próprio (substituto acessível de alert/confirm/prompt)
   initModal();
+  // Botão de Modo Livre aparece só com login de administrador ativo.
+  atualizarAdminStatus();
   libraryUi = initUserLibraryUi({
     apiGet,
     apiPost,
