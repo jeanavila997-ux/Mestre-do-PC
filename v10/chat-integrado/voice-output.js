@@ -9,6 +9,22 @@ export async function authorizeKokoroOnce(options = {}) {
   return true;
 }
 
+const AUDIO_SYSTEM_KEY = "mestre.audioSystem";
+
+export function getAudioSystem(storage) {
+  const store = storage || globalThis.localStorage;
+  try {
+    return store && store.getItem(AUDIO_SYSTEM_KEY) === "whisper" ? "whisper" : "kokoro";
+  } catch { return "kokoro"; }
+}
+
+export function saveAudioSystem(system, storage) {
+  const store = storage || globalThis.localStorage;
+  const value = system === "whisper" ? "whisper" : "kokoro";
+  try { if (store) store.setItem(AUDIO_SYSTEM_KEY, value); } catch { /* sem persistência */ }
+  return value;
+}
+
 export async function playKokoro(text, options = {}) {
   const fetchImpl = options.fetchImpl || fetch;
   const response = await fetchImpl("/api/voice/kokoro", {
@@ -28,6 +44,7 @@ export async function playKokoro(text, options = {}) {
 }
 
 export function attachKokoroButton(container, text, options = {}) {
+  if (getAudioSystem(options.storage) === "whisper") return;
   if (!container || !String(text || "").trim() || container.querySelector(".kokoro-play")) return;
   const button = document.createElement("button");
   button.type = "button";

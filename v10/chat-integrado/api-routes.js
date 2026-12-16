@@ -35,6 +35,7 @@ import { dirname, join } from "node:path";
 import { TOOL_NAMES, executarTool, listProfiles, getProfileModel, getProfileOptions, getBestAvailableModel, getBestLocalModel, refreshAvailableModels, availableModels, localModels, isChatModel, isEmbeddingModel } from "./tools-api.js";
 import { saveProfileOverride, resetProfileOverride } from "../model-profile-overrides.js";
 import { generateKokoroSpeech } from "./kokoro-voice.js";
+import { recordAndTranscribe } from "../../mcp-server/audio-transcriber.js";
 import { searchWeb, fetchWebPage } from "./web-search.js";
 import * as db from "./db.js";
 import { sincronizarAgora, getStatus as getSyncStatus, iniciarSyncAutomatico } from "./mysql-sync.js";
@@ -334,6 +335,22 @@ export async function handleApiRoute(req, res, url, ctx) {
         "X-Content-Type-Options": "nosniff",
       });
       res.end(speech.audio);
+    } catch (error) {
+      fail(res, 502, { success: false, error: error.message }, allowedOrigin);
+    }
+    return true;
+  }
+
+  if (path === "/api/voice/transcribe" && method === "POST") {
+    if (!auth) return fail(res, 403, { error: "Não autorizado" }, allowedOrigin), true;
+    let body;
+    try { body = await readBody(req); }
+    catch { return fail(res, 400, { error: "JSON inválido" }, allowedOrigin), true; }
+    try {
+      const seconds = Math.min(Math.max(Number(body?.seconds) || 15, 1), 60);
+      const out = await recordAndTranscribe(seconds, body?.language || "pt");
+      auditLog(AuditLevel.IA_OPERATION, "whisper_transcribe", { seconds, characters: String(out.text || "").length });
+      ok(res, { text: out.text, language: out.language });
     } catch (error) {
       fail(res, 502, { success: false, error: error.message }, allowedOrigin);
     }

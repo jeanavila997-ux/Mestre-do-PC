@@ -13,7 +13,7 @@
 
 import { applySkillShortcut, buildAttachmentContext, filterSkills } from "./chat-utils.js";
 import { fetchObsidianEvidence } from "./obsidian-chat.js";
-import { attachKokoroButton } from "./voice-output.js";
+import { attachKokoroButton, getAudioSystem, authorizeKokoroOnce, playKokoro } from "./voice-output.js";
 import { getPcAppBlock } from "./pc-context.js";
 import { initUserLibraryUi } from "./user-library-ui.js";
 
@@ -2784,7 +2784,33 @@ export async function initChatIntegrado() {
   });
 
   // Voice input
-  $("btnMic").addEventListener("click", () => {
+  $("btnMic").addEventListener("click", async () => {
+    if (getAudioSystem() === "whisper") {
+      const btn = $("btnMic");
+      if (!btn || btn.disabled) return;
+      btn.disabled = true;
+      btn.classList.add("is-listening");
+      btn.title = "Gravando pelo Whisper (15s)... fale agora";
+      try {
+        const res = await fetch("/api/voice/transcribe", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-Mestre-Client": "v10-web" },
+          body: JSON.stringify({ seconds: 15, language: "pt" }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || ("HTTP " + res.status));
+        const texto = String(data.text || "").trim();
+        if (texto) $("promptInput").value = texto;
+        $("promptInput").focus();
+      } catch (e) {
+        notifyVoiceError("Whisper indisponível: " + e.message);
+      } finally {
+        btn.disabled = false;
+        btn.classList.remove("is-listening");
+        btn.title = "Entrada por voz";
+      }
+      return;
+    }
     if (state.voiceRecognition) {
       state.voiceRecognition.stop();
       return;
@@ -2824,6 +2850,40 @@ export async function initChatIntegrado() {
       $("btnMic").classList.remove("is-listening");
     }
   });
+
+  // Reproduzir texto digitado (Kokoro)
+  const btnPlay = $("btnPlayAudio");
+  if (btnPlay) {
+    btnPlay.addEventListener("click", async () => {
+      const texto = String($("promptInput")?.value || "").trim();
+      if (!texto) { notifyVoiceError("Digite um texto para reproduzir."); return; }
+      if (btnPlay.disabled) return;
+      const aprovado = await authorizeKokoroOnce({
+        confirm: () => openModal({
+          title: "Ativar Kokoro",
+          body: "A primeira síntese pode baixar o modelo Kokoro (~350 MB) no Voicebox local. Autoriza o download se necessário e a reprodução deste texto?",
+          okText: "Autorizar e reproduzir",
+        }),
+      });
+      if (!aprovado) return;
+      btnPlay.disabled = true;
+      const original = btnPlay.textContent;
+      btnPlay.textContent = "⏳";
+      try {
+        const playback = await playKokoro(texto);
+        btnPlay.textContent = "▶️";
+        playback.audio.addEventListener("ended", () => {
+          playback.revoke();
+          btnPlay.disabled = false;
+          btnPlay.textContent = original;
+        }, { once: true });
+      } catch (e) {
+        btnPlay.disabled = false;
+        btnPlay.textContent = original;
+        notifyVoiceError("Kokoro indisponível: " + e.message);
+      }
+    });
+  }
 
   // Quick categories
   renderQuickCategories();
