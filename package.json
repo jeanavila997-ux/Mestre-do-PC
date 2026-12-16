@@ -1,6 +1,6 @@
 {
   "name": "mestre-do-pc-v10",
-  "version": "11.2.1",
+  "version": "11.2.3",
   "description": "Mestre do PC V11 - Sistema de automação e manutenção de computadores Windows",
   "main": "mcp-server/index.js",
   "scripts": {
@@ -36,8 +36,8 @@
     "node": ">=22.13.0"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.30.0",
-    "@qwen-code/cua-sdk": "^0.27.0"
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@qwen-code/cua-sdk": "^0.33.0"
   },
   "overrides": {
     "cross-spawn": "7.1.1",
@@ -52,6 +52,6 @@
     "url": "https://github.com/jeanavila997-ux/Mestre-do-PC-V10/issues"
   },
   "allowScripts": {
-    "@qwen-code/cua-sdk@0.27.0": true
+    "@qwen-code/cua-sdk@0.33.0": true
   }
 }

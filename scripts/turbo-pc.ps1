@@ -98,7 +98,7 @@ function Invoke-Compreensao([object[]]$Candidatos) {
   $url = $env:MESTRE_OLLAMA_URL; if (-not $url) { $url = 'http://127.0.0.1:11434' }
   $modelo = $env:MESTRE_TURBO_MODEL; if (-not $modelo) { $modelo = 'qwen3.5:4b' }
   $lista = @($Candidatos | Select-Object -First 40 | ForEach-Object { [ordered]@{ id = $_.id; tipo = $_.tipo; nome = $_.nome; dias = $_.idade_dias; mb = $_.mb } })
-  $prompt = "Voce classifica itens de manutencao do Windows em pt-BR. Regras: 'limpar' so para logs, temporarios e dados regeneraveis; 'compactar' para dados antigos que devem ficar arquivados (backups, relatorios); 'manter' se houver qualquer duvida ou arquivo pessoal (.pdf, .epub, .docx, foto, video). Responda APENAS JSON com o formato {\"decisoes\":[{\"id\":1,\"acao\":\"limpar|compactar|manter\",\"motivo\":\"ate 60 caracteres\",\"risco\":\"baixo|medio|alto\"}]} para cada item da lista. Lista: " + ($lista | ConvertTo-Json -Depth 3 -Compress)
+  $prompt = "Voce classifica itens de manutencao do Windows em pt-BR. Regras: 'limpar' so para logs, temporarios e dados regeneraveis; 'compactar' para dados antigos que devem ficar arquivados (backups, relatorios); 'manter' se houver qualquer duvida ou arquivo pessoal (.pdf, .epub, .docx, foto, video). Responda APENAS JSON com o formato {`"decisoes`":[{`"id`":1,`"acao`":`"limpar|compactar|manter`",`"motivo`":`"ate 60 caracteres`",`"risco`":`"baixo|medio|alto`"}]} para cada item da lista. Lista: " + ($lista | ConvertTo-Json -Depth 3 -Compress)
   try {
     Add-Type -AssemblyName System.Web -ErrorAction SilentlyContinue
     $corpo = [ordered]@{ model = $modelo; messages = @(@{ role = 'user'; content = $prompt }); stream = $false; format = 'json'; keep_alive = '5m'; options = [ordered]@{ temperature = 0; num_ctx = 2048; num_predict = 1024 } }
@@ -198,7 +198,7 @@ function Test-ZipIntegro([string]$Zip, [string[]]$NomesEsperados, [int]$Minimo =
         $presentes = @($arquivo.Entries | ForEach-Object { $_.Name })
         $caminhos = @($arquivo.Entries | ForEach-Object { $_.FullName })
         foreach ($n in @($NomesEsperados | Where-Object { $_ })) {
-          if (($presentes -contains $n) -or (@($caminhos | Where-Object { $_.Contains((string)$n) }).Count -gt 0)) { continue }
+          if (($presentes -contains $n) -or (@($caminhos | Where-Object { $_.Contains([string]$n) }).Count -gt 0)) { continue }
           return $false
         }
       }

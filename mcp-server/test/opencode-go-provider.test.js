@@ -101,7 +101,7 @@ test("env define chave, base e modelo e o chat usa Chat Completions", async () =
     assert.equal(result.content, "olá");
     assert.equal(seen.url, "https://proxy.example/openai/v1/chat/completions");
     assert.equal(seen.headers.Authorization, "Bearer oc_sk_test_placeholder");
-    assert.equal(seen.headers["User-Agent"], "MestreDoPC/11.2.1");
+    assert.equal(seen.headers["User-Agent"], "MestreDoPC/11.2.3");
     assert.equal(seen.headers["x-opencode-session"], "ses_conv-1");
     assert.equal(seen.body.stream, false);
   } finally {

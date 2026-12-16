@@ -13,7 +13,8 @@ const PROCESS_SESSION = "ses_mestre_" + randomBytes(8).toString("hex");
 export const CATALOG = {
   jarvis:    { name: "JARVIS",          type: "jarvis",     baseUrl: "http://127.0.0.1:3200",        model: "jarvis-router",             envKey: "JARVIS_PASS",       envBaseUrl: "JARVIS_URL", envUser: "JARVIS_USER", implemented: true },
   grok:      { name: "Grok (xAI)",      type: "openai",     baseUrl: "https://api.x.ai/v1",           model: "grok-4.7",                   envKey: "XAI_API_KEY",        implemented: true },
-  "9router": { name: "9Router",          type: "openai",     baseUrl: "http://127.0.0.1:20128/v1",     model: "gcli/grok-4.7-build-fast",  envKey: "NINEROUTER_API_KEY", implemented: true, local: true },
+  "9router": { name: "9Router",          type: "openai",     baseUrl: "http://127.0.0.1:20128/v1",     model: "gcli/grok-4.7",  envKey: "NINEROUTER_API_KEY", implemented: true, local: true,
+    models: ["gcli/grok-4.7", "xai/grok-4.7", "cu/grok-4.7", "opencode-go/grok-4.7", "alicode-intl/qwen3.5-plus", "alicode-intl/kimi-k2.5", "alicode-intl/glm-5", "ollama/qwen3.5", "anthropic/claude-sonnet-4-20250514", "blackbox/gpt-5.4", "blackbox/deepseek-v4-flash"] },
   ollama:    { name: "Ollama (local)",   type: "ollama",     baseUrl: "http://127.0.0.1:11434",        model: "qwen2.5-coder:3b-instruct", envKey: null,                 implemented: true, local: true },
   llamacpp:  { name: "llama.cpp",        type: "openai",     baseUrl: "http://127.0.0.1:8080/v1",      model: "",                         envKey: null,                 implemented: true, local: true },
   lmstudio:  { name: "LM Studio",        type: "openai",     baseUrl: "http://127.0.0.1:1234/v1",      model: "",                         envKey: null,                 implemented: true, local: true },
@@ -27,7 +28,7 @@ export const CATALOG = {
     envBaseUrl: "OPENCODE_GO_BASE_URL",
     envModel: "OPENCODE_GO_MODEL",
     modelsUrl: "https://opencode.ai/inference/go/v1/models",
-    userAgent: "MestreDoPC/11.2.1",
+    userAgent: "MestreDoPC/11.2.3",
     sessionHeader: "x-opencode-session",
     implemented: true,
   },
@@ -176,7 +177,7 @@ export function listProviders() {
     providers: Object.keys(catalogAll()).map((id) => {
       const p = getProvider(id);
       return { id, name: p.name, implemented: p.implemented, enabled: p.enabled, baseUrl: p.baseUrl,
-               model: p.model, hasKey: !!p.apiKey, keyMasked: mask(p.apiKey), envKey: p.envKey,
+               model: p.model, models: p.models || [p.model], hasKey: !!p.apiKey, keyMasked: mask(p.apiKey), envKey: p.envKey,
                local: p.local, custom: p.custom, needsKey: p.needsKey, configured: p.configured,
                status: p.configured ? "configured" : "not_configured" };
     }),

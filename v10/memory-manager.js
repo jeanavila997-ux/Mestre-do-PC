@@ -77,7 +77,13 @@ function db() {
       updated_at TEXT NOT NULL,
       last_used_at TEXT,
       metadata_json TEXT NOT NULL DEFAULT '{}',
-      normalized_content TEXT NOT NULL
+      normalized_content TEXT NOT NULL,
+      tamanho_gb REAL NOT NULL DEFAULT 0,
+      peso_gb REAL NOT NULL DEFAULT 0,
+      data_iniciada TEXT NOT NULL,
+      ultima_memoria TEXT NOT NULL,
+      usuario TEXT NOT NULL DEFAULT 'system',
+      hora_execucao TEXT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS idx_memories_user_scope ON memories(user_id, scope);
     CREATE INDEX IF NOT EXISTS idx_memories_project ON memories(project_id);
@@ -213,6 +219,13 @@ function rowToMemory(row) {
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     lastUsedAt: row.last_used_at,
+    // Novos campos
+    tamanho_gb: row.tamanho_gb,
+    peso_gb: row.peso_gb,
+    data_iniciada: row.data_iniciada,
+    ultima_memoria: row.ultima_memoria,
+    usuario: row.usuario,
+    hora_execucao: row.hora_execucao,
     metadata: {
       ...metadata,
       source: row.source,
@@ -314,6 +327,14 @@ export async function remember(input, options = {}) {
       memory.scope, memory.type, memory.title, memory.content, memory.importance,
       memory.source, memory.status, now, now, JSON.stringify(memory.metadata), normalized
     );
+    // Atualizar campos novos após insert (tamanho, datas, usuário)
+    const contentSizeGB = (memory.content.length / (1024 * 1024 * 1024)).toFixed(4);
+    db().prepare(`
+      UPDATE memories SET tamanho_gb=?, peso_gb=?, data_iniciada=?, ultima_memoria=?, usuario=?, hora_execucao=?
+      WHERE id=?
+    `).run(
+      contentSizeGB, contentSizeGB, now, now, memory.userId, now, memory.id
+    );
   } catch (error) {
     if (/UNIQUE constraint failed/.test(error.message)) {
       const existing = db().prepare(`
@@ -382,14 +403,47 @@ export async function updateMemory(id, updates, context = {}) {
     id,
   });
   const now = new Date().toISOString();
+  // Preserve data_iniciada from original, update ultima_memoria and hora_execucao
+  const updateData = {
+    ...current, // keep original data_iniciada
+    ultima_memoria: now,
+    hora_execucao: now,
+    ...definedUpdates, // allow overriding usuario, etc via updates
+  };
+  const updateFields = {
+    user_id: merged.userId,
+    agent_id: merged.agentId,
+    project_id: merged.projectId,
+    session_id: merged.sessionId,
+    scope: merged.scope,
+    type: merged.type,
+    title: merged.title,
+    content: merged.content,
+    importance: merged.importance,
+    source: merged.source,
+    updated_at: now,
+    metadata_json: JSON.stringify(merged.metadata),
+    normalized_content: normalizeText(merged.content),
+    // New fields
+    tamanho_gb: merged.tamanho_gb,
+    peso_gb: merged.peso_gb,
+    data_iniciada: current.data_iniciada, // preserve original creation date
+    ultima_memoria: now,
+    hora_execucao: now,
+    usuario: merged.usuario,
+  };
   db().prepare(`
     UPDATE memories SET user_id=?, agent_id=?, project_id=?, session_id=?, scope=?, type=?,
-      title=?, content=?, importance=?, source=?, updated_at=?, metadata_json=?, normalized_content=?
+      title=?, content=?, importance=?, source=?, updated_at=?, metadata_json=?, normalized_content=?,
+      tamanho_gb=?, peso_gb=?, data_iniciada=?, ultima_memoria=?, usuario=?, hora_execucao=?
     WHERE id=?
   `).run(
-    merged.userId, merged.agentId, merged.projectId, merged.sessionId, merged.scope, merged.type,
-    merged.title, merged.content, merged.importance, merged.source, now,
-    JSON.stringify(merged.metadata), normalizeText(merged.content), id
+    updateFields.userId, updateFields.agentId, updateFields.projectId, updateFields.sessionId,
+    updateFields.scope, updateFields.type, updateFields.title, updateFields.content,
+    updateFields.importance, updateFields.source, now,
+    JSON.stringify(updateFields.metadata), normalizeText(updateFields.content),
+    updateFields.tamanho_gb, updateFields.peso_gb, updateFields.data_iniciada,
+    updateFields.ultima_memoria, updateFields.usuario, updateFields.hora_execucao, id
   );
   audit(id, "update", { fields: Object.keys(definedUpdates) });
   return getMemory(id, context);
