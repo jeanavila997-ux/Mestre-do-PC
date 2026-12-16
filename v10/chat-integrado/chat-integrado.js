@@ -14,6 +14,7 @@
 import { applySkillShortcut, buildAttachmentContext, filterSkills } from "./chat-utils.js";
 import { fetchObsidianEvidence } from "./obsidian-chat.js";
 import { attachKokoroButton, getAudioSystem, authorizeKokoroOnce, playKokoro } from "./voice-output.js";
+import { attachMessageActions } from "./chat-actions.js";
 import { getPcAppBlock } from "./pc-context.js";
 import { initUserLibraryUi } from "./user-library-ui.js";
 
@@ -879,6 +880,7 @@ function addMessage(text, role, extra = {}) {
     body.innerHTML = renderMarkdown(text);
     attachRunButtons(body);
     if (role === "ai" && !extra.toolResult && !String(text).startsWith("❌")) attachKokoroButton(body, text, { confirm: openModal, notify: notifyVoiceError });
+    if (role === "ai" && !extra.toolResult && !String(text).startsWith("❌")) attachMessageActions(body, text, { confirm: openModal, notify: tell });
   } else {
     body.textContent = text;
   }
@@ -1406,6 +1408,7 @@ function finalizeStreamingMessage() {
   if (finalText) {
     libraryUi.decorate(streamingBodyEl, finalText, "ai");
     attachKokoroButton(streamingBodyEl, finalText, { confirm: openModal, notify: notifyVoiceError });
+    attachMessageActions(streamingBodyEl, finalText, { confirm: openModal, notify: tell });
   }
   if (finalText) attachMemoryButton(streamingBodyEl, finalText);
   if (pendingTurnMeta) libraryUi.showTurnMeta(streamingBodyEl, pendingTurnMeta);
