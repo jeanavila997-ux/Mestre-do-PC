@@ -243,6 +243,16 @@
       "requerAdmin": true
     },
     {
+      "id": "limpeza_completa_mestre",
+      "title": "Limpeza Completa Mestre do PC (diagnóstico + lixo + VRAM + WiFi)",
+      "category": "Limpeza",
+      "destructive": true,
+      "command": "if (-not $env:MESTRE_PROJETO_PATH) { Write-Host \"MESTRE_PROJETO_PATH nao definido.\" -ForegroundColor Red; exit 1 }; & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $env:MESTRE_PROJETO_PATH 'scripts\\limpeza-completa-mestre.ps1')",
+      "description": "Rotina completa de 4 etapas: (1) Revisar — diagnóstico de RAM, disco, GPU/VRAM e internet; (2) Limpar lixos — TEMP usuário/Windows, Prefetch, DNS, crash dumps, cache de GPU (NVIDIA/AMD DXCache), thumbnails, logs >30 dias, .tmp, histórico PowerShell, caches Chrome/Edge/Discord/Teams/Spotify/Store e fontes; (3) Melhorar VRAM — efeitos visuais em performance, Modo de Jogo, plano Alto Desempenho; (4) Melhorar WiFi — renova IP/DNS, define DNS rápido (Cloudflare/Google), testa latência e gera relatório. NÃO esvazia a Lixeira, não toca em Downloads/Documentos/Desktop, não encerra processos do usuário. Backup do registro antes de alterar chaves. Requer confirmação explícita.",
+      "requerAdmin": true,
+      "confirmacao": "simples"
+    },
+    {
       "id": "admin_limpar_temp_sem_lixeira",
       "title": "Limpar TEMP seguro (arquivos com mais de 24 h)",
       "category": "Administração",
