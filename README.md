@@ -180,6 +180,20 @@ ativação pede consentimento explícito para o possível download do modelo Kok
 cancelar não chama o serviço. Nenhum áudio ou texto é enviado a um endpoint remoto por essa
 integração.
 
+O botão também aparece no menu de ações de cada resposta (🔊 Reproduzir) e no "reproduzir
+texto digitado" do compositor. Os três caminhos usam o mesmo fluxo:
+
+1. `POST /api/voice/kokoro` sintetiza o texto no Voicebox e devolve WAV.
+2. Se o Voicebox está fora do ar e o navegador tem voz local, o chat lê com `speechSynthesis`
+   em pt-BR, avisa que o Kokoro falhou e o botão fica como "▶ Voz do navegador".
+3. Sem essa voz, o erro mostra o motivo real (`voicebox_offline`, `voicebox_timeout`,
+   `voicebox_error`, com dica de correção) em vez de um "HTTP 502" genérico.
+
+Antes do primeiro uso, `GET /api/voice/kokoro/status` responde `{available, code, hint, baseUrl}`
+sem gerar áudio; com o Voicebox parado o botão nasce como **🔇 Kokoro** e o clique ainda tenta de
+novo. Para o Kokoro de verdade, abra o Voicebox (ou aponte `VOICEBOX_URL`, só loopback) e
+defina `VOICEBOX_KOKORO_PROFILE_ID` se o perfil Dora pt-BR não estiver entre os existentes.
+
 ---
 
 ## OpenCode Go no chat

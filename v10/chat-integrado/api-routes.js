@@ -9,6 +9,9 @@
  *   GET  /api/skills/:id          — detalhe com body completo
  *   GET  /api/tools              — lista ferramentas disponíveis
  *   POST /api/tools/:name        — executa uma ferramenta
+ *   GET  /api/voice/kokoro/status — sonda o Voicebox local (available/code/hint)
+ *   POST /api/voice/kokoro       — sintetiza a resposta em WAV (503 = Voicebox offline)
+ *   POST /api/voice/transcribe   — grava e transcreve áudio com o Whisper local
  *   GET  /api/canva/status       — status da conexão Canva MCP
  *   POST /api/canva/connect      — inicia o OAuth individual do Canva
  *   GET  /api/canva/callback     — recebe o retorno OAuth validado por state
@@ -38,7 +41,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { TOOL_NAMES, executarTool, listProfiles, getProfileModel, getProfileOptions, getBestAvailableModel, getBestLocalModel, refreshAvailableModels, availableModels, localModels, isChatModel, isEmbeddingModel } from "./tools-api.js";
 import { saveProfileOverride, resetProfileOverride } from "../model-profile-overrides.js";
-import { generateKokoroSpeech } from "./kokoro-voice.js";
+import { generateKokoroSpeech, probeVoicebox } from "./kokoro-voice.js";
 import { recordAndTranscribe } from "../../mcp-server/audio-transcriber.js";
 import { searchWeb, fetchWebPage } from "./web-search.js";
 import * as db from "./db.js";
@@ -399,13 +402,28 @@ export async function handleApiRoute(req, res, url, ctx) {
 
   // ── Tools ─────────────────────────────────────────────────────────
 
+  // GET /api/voice/kokoro/status — o Voicebox local está no ar? (sonda curta, nunca lança)
+  if (path === "/api/voice/kokoro/status" && method === "GET") {
+    if (!auth) return fail(res, 403, { error: "Não autorizado" }, allowedOrigin), true;
+    const status = await probeVoicebox();
+    ok(res, { success: true, ...status }, allowedOrigin);
+    return true;
+  }
+
   if (path === "/api/voice/kokoro" && method === "POST") {
     if (!auth) return fail(res, 403, { error: "Não autorizado" }, allowedOrigin), true;
     let body;
     try { body = await readBody(req); }
-    catch { return fail(res, 400, { error: "JSON inválido" }, allowedOrigin), true; }
+    catch { return fail(res, 400, { error: "JSON inválido", code: "invalid_body" }, allowedOrigin), true; }
+    const texto = typeof body?.text === "string" ? body.text : "";
+    if (!texto.trim()) {
+      return fail(res, 400, { success: false, error: "Nenhum texto para falar.", code: "invalid_text" }, allowedOrigin), true;
+    }
+    if (texto.length > 20000) {
+      return fail(res, 413, { success: false, error: "Texto grande demais para o Kokoro (máx. 20000 caracteres).", code: "text_too_long" }, allowedOrigin), true;
+    }
     try {
-      const speech = await generateKokoroSpeech(body.text);
+      const speech = await generateKokoroSpeech(texto);
       auditLog(AuditLevel.IA_OPERATION, "kokoro_voice", { characters: speech.characters });
       res.writeHead(200, {
         "Content-Type": speech.contentType,
@@ -415,7 +433,14 @@ export async function handleApiRoute(req, res, url, ctx) {
       });
       res.end(speech.audio);
     } catch (error) {
-      fail(res, 502, { success: false, error: error.message }, allowedOrigin);
+      // 503 = Voicebox offline/inacessível; 502 = Voicebox respondeu com erro.
+      const status = Number.isInteger(error?.status) ? error.status : 502;
+      fail(res, status, {
+        success: false,
+        error: error?.message || "Falha ao gerar o áudio Kokoro.",
+        code: error?.code || "voicebox_error",
+        hint: error?.hint || "",
+      }, allowedOrigin);
     }
     return true;
   }

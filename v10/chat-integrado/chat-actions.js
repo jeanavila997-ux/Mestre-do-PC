@@ -1,7 +1,7 @@
 // chat-actions.js — menu de ações por resposta da IA no Chat Integrado.
 // Copiar · Reproduzir (texto todo ou trecho selecionado) · Memorizar · Responder
 // (citar) · Favoritar (local) · Baixar .md · Baixar e enviar · Salvar no Obsidian.
-import { authorizeKokoroOnce, playKokoro } from "./voice-output.js";
+import { authorizeKokoroOnce, speakReply, describeKokoroError, getKokoroAvailability } from "./voice-output.js";
 
 export const CHAT_FAVORITES_KEY = "mestre.chatFavorites:v1";
 
@@ -93,23 +93,32 @@ export function attachMessageActions(container, text, options = {}) {
       : (typeof window !== "undefined" && window.getSelection ? window.getSelection() : null);
     const trecho = selectionTextIn(container, selObj);
     const alvo = trecho || fullText;
-    const aprovado = await authorizeKokoroOnce({ storage, confirm: options.confirm });
+    const offline = getKokoroAvailability()?.available === false;
+    const aprovado = offline || await authorizeKokoroOnce({ storage, confirm: options.confirm });
     if (!aprovado) { notify("Reprodução cancelada."); return; }
     playBtn.disabled = true;
     const original = playBtn.textContent;
     playBtn.textContent = "⏳";
-    try {
-      const playback = await playKokoro(alvo, { ...(options.playbackOptions || {}), storage });
-      playBtn.textContent = trecho ? "▶️ Trecho tocando" : "▶️ Tocando";
-      playback.audio.addEventListener("ended", () => {
-        playback.revoke();
-        playBtn.disabled = false;
-        playBtn.textContent = original;
-      }, { once: true });
-    } catch (e) {
+    const limpar = () => {
       playBtn.disabled = false;
       playBtn.textContent = original;
-      notify("Kokoro indisponível: " + e.message);
+    };
+    try {
+      const resultado = await speakReply(alvo, { ...(options.playbackOptions || {}), storage });
+      if (resultado.mode === "browser") {
+        playBtn.textContent = trecho ? "▶️ Trecho (voz do navegador)" : "▶️ Voz do navegador";
+        notify(`Kokoro indisponível (${describeKokoroError(resultado.error)}) — reproduzi com a voz do navegador.`);
+        resultado.voice.utterance.addEventListener?.("end", limpar, { once: true });
+        return;
+      }
+      playBtn.textContent = trecho ? "▶️ Trecho tocando" : "▶️ Tocando";
+      resultado.playback.audio.addEventListener("ended", () => {
+        resultado.playback.revoke();
+        limpar();
+      }, { once: true });
+    } catch (e) {
+      limpar();
+      notify("Kokoro indisponível: " + describeKokoroError(e));
     }
   });
 

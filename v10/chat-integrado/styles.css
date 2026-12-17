@@ -1589,6 +1589,10 @@ body.light .tok-cmt { color: #656d76; }
 body.light .tok-num { color: #9a6700; }
 body.light .tok-cmd { color: #8250df; }
 .kokoro-play { margin-top: 8px; cursor: pointer; font-size: 12px; }
+.kokoro-play[data-estado="carregando"] { opacity: 0.75; cursor: progress; }
+.kokoro-play[data-estado="tocando"] { border-color: var(--accent, #4ade80); }
+.kokoro-play[data-estado="offline"] { opacity: 0.7; }
+.kokoro-play[data-estado="offline"]:hover { opacity: 1; }
 
 @media (max-width: 768px) {
   .hero-title { font-size: 1.35rem; }

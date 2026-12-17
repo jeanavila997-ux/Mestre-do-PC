@@ -13,7 +13,7 @@
 
 import { applySkillShortcut, buildAttachmentContext, filterSkills } from "./chat-utils.js";
 import { fetchObsidianEvidence } from "./obsidian-chat.js";
-import { attachKokoroButton, getAudioSystem, authorizeKokoroOnce, playKokoro } from "./voice-output.js";
+import { attachKokoroButton, getAudioSystem, authorizeKokoroOnce, speakReply, describeKokoroError, getKokoroAvailability } from "./voice-output.js";
 import { attachMessageActions } from "./chat-actions.js";
 import { getPcAppBlock } from "./pc-context.js";
 import { initUserLibraryUi } from "./user-library-ui.js";
@@ -3600,7 +3600,8 @@ export async function initChatIntegrado() {
       const texto = String($("promptInput")?.value || "").trim();
       if (!texto) { notifyVoiceError("Digite um texto para reproduzir."); return; }
       if (btnPlay.disabled) return;
-      const aprovado = await authorizeKokoroOnce({
+      const offline = getKokoroAvailability()?.available === false;
+      const aprovado = offline || await authorizeKokoroOnce({
         confirm: () => openModal({
           title: "Ativar Kokoro",
           body: "A primeira síntese pode baixar o modelo Kokoro (~350 MB) no Voicebox local. Autoriza o download se necessário e a reprodução deste texto?",
@@ -3612,17 +3613,26 @@ export async function initChatIntegrado() {
       const original = btnPlay.textContent;
       btnPlay.textContent = "⏳";
       try {
-        const playback = await playKokoro(texto);
-        btnPlay.textContent = "▶️";
-        playback.audio.addEventListener("ended", () => {
-          playback.revoke();
+        const resultado = await speakReply(texto);
+        const limpar = () => {
           btnPlay.disabled = false;
           btnPlay.textContent = original;
+        };
+        if (resultado.mode === "browser") {
+          btnPlay.textContent = "▶️";
+          notifyVoiceError(`Kokoro indisponível (${describeKokoroError(resultado.error)}) — reproduzi com a voz do navegador.`);
+          resultado.voice.utterance.addEventListener?.("end", limpar, { once: true });
+          return;
+        }
+        btnPlay.textContent = "▶️";
+        resultado.playback.audio.addEventListener("ended", () => {
+          resultado.playback.revoke();
+          limpar();
         }, { once: true });
       } catch (e) {
         btnPlay.disabled = false;
         btnPlay.textContent = original;
-        notifyVoiceError("Kokoro indisponível: " + e.message);
+        notifyVoiceError("Kokoro indisponível: " + describeKokoroError(e));
       }
     });
   }

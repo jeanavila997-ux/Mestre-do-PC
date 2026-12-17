@@ -52,3 +52,65 @@ test("sistema de áudio padrão é Kokoro e persiste a escolha Whisper", () => {
   assert.equal(saveAudioSystem("outro", storage), "kokoro");
   assert.equal(getAudioSystem(storage), "kokoro");
 });
+
+test("erro JSON do launcher chega ao usuário com código e dica", async () => {
+  const { KokoroClientError } = await import("../../v10/chat-integrado/voice-output.js");
+  await assert.rejects(playKokoro("Teste", {
+    fetchImpl: async () => ({
+      ok: false,
+      status: 503,
+      headers: { get: () => "application/json; charset=utf-8" },
+      json: async () => ({ error: "Voicebox local não está rodando em http://127.0.0.1:17493.", code: "voicebox_offline", hint: "Abra o Voicebox." }),
+    }),
+  }), (error) => {
+    assert.ok(error instanceof KokoroClientError);
+    assert.equal(error.code, "voicebox_offline");
+    assert.equal(error.status, 503);
+    assert.match(error.message, /não está rodando/);
+    assert.match(error.hint, /Abra o Voicebox/);
+    return true;
+  });
+});
+
+test("corpo de erro que não é JSON continua oculto", async () => {
+  await assert.rejects(playKokoro("Teste", {
+    fetchImpl: async () => ({ ok: false, status: 500, headers: { get: () => "text/html" }, text: async () => "<html>stack interna</html>" }),
+  }), (error) => {
+    assert.doesNotMatch(error.message, /stack interna/);
+    assert.equal(error.code, "voicebox_error");
+    return true;
+  });
+});
+
+test("probeKokoro marca indisponível e o botão avisa que está offline", async () => {
+  const { probeKokoro, getKokoroAvailability } = await import("../../v10/chat-integrado/voice-output.js");
+  const offline = await probeKokoro({ force: true, fetchImpl: async () => ({ ok: true, status: 200, json: async () => ({ available: false, code: "voicebox_offline", reason: "Voicebox não está rodando.", baseUrl: "http://127.0.0.1:17493" }) }) });
+  assert.equal(offline.available, false);
+  assert.equal(getKokoroAvailability().available, false);
+  const online = await probeKokoro({ force: true, fetchImpl: async () => ({ ok: true, status: 200, json: async () => ({ available: true, code: "ok", baseUrl: "http://127.0.0.1:17493" }) }) });
+  assert.equal(online.available, true);
+});
+
+test("speakReply cai para a voz do navegador quando o Voicebox está offline", async () => {
+  const { speakReply } = await import("../../v10/chat-integrado/voice-output.js");
+  const falado = [];
+  const synth = { speak: (u) => falado.push(u), cancel: () => {}, getVoices: () => [{ lang: "pt-BR", name: "Maria" }] };
+  class Utterance { constructor(text) { this.text = text; this.addEventListener = () => {}; } }
+  const result = await speakReply("**Olá**, Jean", {
+    fetchImpl: async () => { throw new Error("fetch failed"); },
+    speechSynthesis: synth,
+    SpeechSynthesisUtterance: Utterance,
+  });
+  assert.equal(result.mode, "browser");
+  assert.equal(falado.length, 1);
+  assert.equal(falado[0].lang, "pt-BR");
+  assert.doesNotMatch(falado[0].text, /\*\*/);
+  assert.match(falado[0].text, /Olá, Jean/);
+
+  const semVoz = { speak: async () => {}, cancel: () => {} };
+  await assert.rejects(speakReply("Teste", {
+    fetchImpl: async () => { throw new Error("fetch failed"); },
+    speechSynthesis: semVoz,
+    SpeechSynthesisUtterance: undefined,
+  }), /launcher|áudio/i);
+});

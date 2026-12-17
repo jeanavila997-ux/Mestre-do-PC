@@ -65,3 +65,56 @@ test("Kokoro recusa endpoint remoto e não propaga corpo de erro", async () => {
     fetchImpl: async () => ({ ok: false, status: 500, text: async () => "detalhe interno" }),
   }), /Voicebox.*500/);
 });
+
+test("Kokoro classifica Voicebox fora do ar como 503 e não vaza detalhe", async () => {
+  await assert.rejects(generateKokoroSpeech("Teste", {
+    fetchImpl: async () => { throw Object.assign(new Error("fetch failed"), { code: "ECONNREFUSED" }); },
+  }), (error) => {
+    assert.equal(error.status, 503);
+    assert.equal(error.code, "voicebox_offline");
+    assert.match(error.message, /Voicebox local não está rodando/);
+    assert.match(error.hint, /Voicebox/i);
+    return true;
+  });
+});
+
+test("Kokoro trata timeout do Voicebox como voicebox_timeout (503)", async () => {
+  await assert.rejects(generateKokoroSpeech("Teste", {
+    fetchImpl: async () => { throw Object.assign(new Error("aborted"), { name: "TimeoutError" }); },
+  }), (error) => {
+    assert.equal(error.status, 503);
+    assert.equal(error.code, "voicebox_timeout");
+    return true;
+  });
+});
+
+test("texto vazio vira erro 400 com código invalid_text", async () => {
+  let calls = 0;
+  await assert.rejects(generateKokoroSpeech("   ", {
+    fetchImpl: async () => { calls += 1; return { ok: true }; },
+  }), (error) => {
+    assert.equal(error.status, 400);
+    assert.equal(error.code, "invalid_text");
+    return true;
+  });
+  assert.equal(calls, 0);
+});
+
+test("probeVoicebox responde disponível quando o Voicebox responde /profiles", async () => {
+  const { probeVoicebox } = await import("../../v10/chat-integrado/kokoro-voice.js");
+  const up = await probeVoicebox({
+    fetchImpl: async () => ({ ok: true, status: 200, json: async () => [{ id: "a", default_engine: "kokoro", language: "pt" }] }),
+  });
+  assert.equal(up.available, true);
+  assert.equal(up.kokoroProfiles, 1);
+  assert.equal(up.code, "ok");
+
+  const down = await probeVoicebox({ fetchImpl: async () => { throw new Error("fetch failed"); } });
+  assert.equal(down.available, false);
+  assert.equal(down.code, "voicebox_offline");
+  assert.match(down.reason, /não está rodando/);
+
+  const remote = await probeVoicebox({ baseUrl: "http://192.168.0.10:17493", fetchImpl: async () => { throw new Error("não chamar"); } });
+  assert.equal(remote.available, false);
+  assert.equal(remote.code, "voicebox_remote_refused");
+});
