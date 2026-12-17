@@ -205,7 +205,10 @@ function escapeRegex(str) {
 
 // Aspas e travessões que o tokenizer do PowerShell equipara aos ASCII, mais
 // controles (CR/LF/NUL etc.), que quebram a linha de comando.
-const POWERSHELL_UNSAFE_CHARS = /[\u0000-\u001F\u007F\u2013-\u2015\u2018-\u201F]/;
+// \t (\u0009) e \n (\u000A) ficam FORA da lista: dentro de aspas simples do
+// PowerShell são conteúdo literal, sem risco de injeção. \r e demais controles
+// seguem bloqueados.
+const POWERSHELL_UNSAFE_CHARS = /[\u0000-\u0008\u000B-\u001F\u007F\u2013-\u2015\u2018-\u201F]/;
 // Metacaracteres que nenhuma regex de template aceita (verificado em todas as 133
 // regex). Não incluem & nem ; porque as allowlists de URL e de tarefa os usam de
 // propósito; nesses casos a proteção é a aspa simples do template ('{{URL}}').
@@ -213,7 +216,12 @@ const SHELL_META_CHARS = /[$`|<>']/;
 
 export function validateParam(name, value, regexSource) {
   if (typeof value !== "string") return null;
-  if (value.length === 0 || value.length > 1024) return null;
+  // Templates que citam o placeholder em aspas simples do PowerShell aceitam
+  // multilinha: o limite sobe conforme o {1,N} do regex do próprio parâmetro
+  // (p.ex. conteudo {1,5000}), nunca além de 8000.
+  const limiteParam = regexSource.match(/\{1,(\d{3,5})\}/);
+  const maxLen = limiteParam ? Math.min(parseInt(limiteParam[1], 10), 8000) : 1024;
+  if (value.length === 0 || value.length > maxLen) return null;
   // Valor começando com "-" vira opção do programa chamado (npm, pip, winget,
   // icacls...) quando o placeholder fica sem aspas: injeção de argumento.
   if (value.startsWith("-")) return null;
