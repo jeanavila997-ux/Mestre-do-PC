@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PC Manager vs Mestre do PC — Comparação</title>
+<style>
+  :root {
+    --bg: #0f1117;
+    --card: #171a23;
+    --accent-m: #2ea3f2;   /* Mestre */
+    --accent-p: #00a4ef;   /* PC Manager (Microsoft) */
+    --ok: #22c55e;
+    --no: #6b7280;
+    --fg: #e5e7eb;
+    --muted: #8b8f9a;
+    --border: #262a36;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Segoe UI", system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--fg);
+    padding: 24px 20px 48px;
+    max-width: 1080px;
+    margin: 0 auto;
+  }
+  h1 { font-size: 1.45rem; margin-bottom: 4px; }
+  .sub { color: var(--muted); font-size: .88rem; margin-bottom: 24px; }
+  .sub b { color: var(--fg); }
+
+  .grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 28px;
+  }
+  .col {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 20px;
+  }
+  .col h2 { font-size: 1.05rem; margin-bottom: 2px; }
+  .col .ver { color: var(--muted); font-size: .8rem; margin-bottom: 14px; }
+  .col.m { border-top: 3px solid var(--accent-m); }
+  .col.p { border-top: 3px solid var(--accent-p); }
+  .score { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
+  .chip {
+    background: #0d0f15;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-size: .8rem;
+    color: var(--muted);
+  }
+  .chip b { color: var(--fg); }
+
+  table { width: 100%; border-collapse: collapse; background: var(--card);
+          border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
+  th, td { padding: 10px 14px; text-align: center; font-size: .88rem; }
+  td.f, th.f { text-align: left; }
+  th { background: #10131b; color: var(--muted); font-weight: 600;
+       border-bottom: 1px solid var(--border); }
+  tbody tr { border-bottom: 1px solid var(--border); }
+  tbody tr:last-child { border-bottom: none; }
+  td.f { color: var(--fg); }
+  .yes { color: var(--ok); font-weight: 700; }
+  .no  { color: var(--no); }
+  .me  { color: var(--accent-m); }
+  .mc  { color: var(--accent-p); }
+  .foot { color: var(--muted); font-size: .78rem; margin-top: 10px; }
+
+  @media (max-width: 720px) {
+    .grid { grid-template-columns: 1fr; }
+    th, td { padding: 8px 8px; font-size: .8rem; }
+  }
+</style>
+</head>
+<body>
+
+<h1>MS PC Manager vs Mestre do PC V10</h1>
+<p class="sub">Fonte: atalho <b>C:\Users\jeanc\Desktop\PC Manager.lnk</b> (app Store <b>Microsoft.MicrosoftPCManager 3.23.5.0</b>)
+&nbsp;·&nbsp; medições de RAM na máquina local (node launcher PID 26444, portas 7777/11434)</p>
+
+<div class="grid">
+  <div class="col p">
+    <h2>PC Manager <span class="mc">(Microsoft)</span></h2>
+    <p class="ver">Store · fechado · v3.23.5.0 · 206 MB instalado</p>
+    <div class="score">
+      <span class="chip"><b>327 MB</b> RAM em repouso<br><small>3 processos: MSPCManager, Core, Service</small></span>
+      <span class="chip"><b>1 clique</b><br><small>Boost, Health Check, limpeza</small></span>
+      <span class="chip"><b>0</b> scriptável · sem IA · sem rede</small></span>
+    </div>
+  </div>
+  <div class="col m">
+    <h2>Mestre do PC V10 <span class="me">—</span></h2>
+    <p class="ver">Open source MIT · o seu controle · mcp-server 490+ tools</p>
+    <div class="score">
+      <span class="chip"><b>29 MB</b> RAM ocioso<br><small>1 processo node · Ollama sob demanda</small></span>
+      <span class="chip"><b>490+</b> tools MCP<br><small>Claude Code, VS Code, Codex</small></span>
+      <span class="chip"><b>IA + threat intel</b><br><small>Ollama, VirusTotal hash-first, OSINT</small></span>
+    </div>
+  </div>
+</div>
+
+<table>
+  <thead>
+    <tr>
+      <th class="f">Função</th>
+      <th>PC Manager 3.23</th>
+      <th>Mestre do PC V10</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td class="f">Limpeza de temporários / caches</td><td class="yes">✔</td><td class="yes">✔</td></tr>
+    <tr><td class="f">Liberar RAM ("Boost")</td><td class="yes">✔</td><td class="yes">✔</td></tr>
+    <tr><td class="f">Check-up de saúde com pontuação</td><td class="yes">✔</td><td class="yes">✔</td></tr>
+    <tr><td class="f">Gerenciador de inicialização</td><td class="yes">✔</td><td class="yes">✔</td></tr>
+    <tr><td class="f">Desinstalação / bloatware</td><td class="yes">✔</td><td class="yes">✔</td></tr>
+    <tr><td class="f">Integração Windows Defender</td><td class="me">✔</td><td class="yes">✔</td></tr>
+    <tr><td class="f">Threat intel (VirusTotal, OSINT, CT)</td><td class="no">✖</td><td class="yes">✔</td></tr>
+    <tr><td class="f">Rede: Wi-Fi, DNS, rotas, ARP, reset pilha</td><td class="no">✖</td><td class="yes">✔</td></tr>
+    <tr><td class="f">Diagnóstico de service workers / extensões</td><td class="no">✖</td><td class="yes">✔</td></tr>
+    <tr><td class="f">IA local (Ollama) · CLI · memória · voz</td><td class="no">✖</td><td class="yes">✔</td></tr>
+    <tr><td class="f">Scriptável via MCP / HTTP API</td><td class="no">✖</td><td class="yes">✔</td></tr>
+    <tr><td class="f">Whitelist e auditoria de ações</td><td class="no">✖</td><td class="yes">✔</td></tr>
+    <tr><td class="f">Uso de terminal</td><td class="yes">zero (app GUI)</td><td class="no">hoje exige browser/console</td></tr>
+    <tr><td class="f">Código auditável</td><td class="no">✖</td><td class="yes">✔ (MIT, repositório aberto)</td></tr>
+  </tbody>
+</table>
+
+<p class="foot">✔ = presente · ✖ = ausente · col "Integração Defender" do Mestre = scans via Defender + VirusTotal hash-first (arquivo nunca é enviado).
+Medições de RAM em repouso, máquina local, 2026-12-17. V10 ocioso: 29 MB (launcher node); inferência IA adiciona ~2–3 GB do modelo.</p>
+
+</body>
+</html>
