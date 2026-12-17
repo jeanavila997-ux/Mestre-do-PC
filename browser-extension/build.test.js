@@ -39,7 +39,9 @@ test("pacotes incluem manifesto correto, recursos e metadados validos", () => {
         ...(manifest.content_scripts || []).flatMap((script) => script.js), "settings.js", "tab-actions.js",
         "tools.html", "tools.js", "tools-core.js", "tools-actions.js", "page-scripts.js", "mestre-api.js",
         "llm-providers.js", "chat.html", "chat.js", "chat-core.js"];
-      assert.equal(manifest.content_scripts, undefined);
+      assert.deepEqual(manifest.content_scripts, [
+        { matches: ["https://news.ycombinator.com/*"], js: ["hn-search.js"], run_at: "document_idle" },
+      ]);
       assert.equal(manifest.web_accessible_resources, undefined);
       for (const file of resources) assert.ok(existsSync(join(unpacked, file)), file);
       // Nenhum import relativo pode ficar fora do ZIP (ex.: llm-providers.js).

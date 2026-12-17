@@ -32,13 +32,15 @@ test("browser-devtools.ps1 aceita as ações novas e só manda F12 para navegado
   assert.match(s, /https:\/\/www\.onenote\.com\/notebooks/);
 });
 
-test("manifestos da extensão em sintonia com o package.json, sem content_scripts e com host amplo só opcional", async () => {
+test("manifestos da extensão em sintonia com o package.json, com content script só do Hacker News e host amplo só opcional", async () => {
   const pkg = JSON.parse(await readFile(join(root, "browser-extension", "package.json"), "utf8"));
   for (const name of ["manifest.json", "manifest-firefox.json"]) {
     const m = JSON.parse(await readFile(join(root, "browser-extension", name), "utf8"));
     assert.equal(m.version, pkg.version);
-    assert.equal(m.content_scripts, undefined);
-    assert.deepEqual(m.host_permissions, ["http://127.0.0.1:7777/*"]);
+    assert.equal(m.content_scripts?.length, 1);
+    assert.deepEqual(m.content_scripts[0].matches, ["https://news.ycombinator.com/*"]);
+    assert.deepEqual(m.content_scripts[0].js, ["hn-search.js"]);
+    assert.deepEqual(m.host_permissions, ["http://127.0.0.1:7777/*", "https://hn.algolia.com/*"]);
     assert.ok(m.optional_host_permissions.includes("https://*/*"));
     assert.ok(m.permissions.includes("scripting") && m.permissions.includes("activeTab"));
   }

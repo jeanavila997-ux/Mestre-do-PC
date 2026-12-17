@@ -57,6 +57,7 @@ const filesToInclude = [
   "tools-core.js",
   "tools-actions.js",
   "page-scripts.js",
+  "hn-search.js",
   "mestre-api.js",
   "capabilities.json",
   "capabilities.js",
