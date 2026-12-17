@@ -84,6 +84,48 @@
             color: var(--accent);
         }
 
+        .stat-card .stat-sub {
+            margin-top: 6px;
+            font-size: 0.8em;
+            color: var(--text-secondary);
+        }
+
+        /* Contadores de tamanho/peso dentro de cada card */
+        .memory-stats {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+
+        .memory-stats .stat-pill {
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border);
+            border-radius: 999px;
+            padding: 3px 10px;
+            font-size: 0.78em;
+            color: var(--text-secondary);
+            font-variant-numeric: tabular-nums;
+        }
+
+        .memory-stats .stat-pill strong {
+            color: var(--success);
+            font-weight: 600;
+        }
+
+        /* Datas / usuário / hora */
+        .memory-dates {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px 14px;
+            font-size: 0.78em;
+            color: var(--text-secondary);
+            margin-top: 10px;
+            padding-top: 10px;
+            border-top: 1px dashed var(--border);
+            font-variant-numeric: tabular-nums;
+        }
+
         .actions-bar {
             background: var(--bg-secondary);
             padding: 20px;
@@ -413,23 +455,24 @@
                 <div class="value" id="statRecent">-</div>
             </div>
             <div class="stat-card">
+                <h3>Tipos</h3>
+                <div class="value" id="statTypes">-</div>
+            </div>
+            <div class="stat-card">
+                <h3>Tamanho Total</h3>
+                <div class="value" id="statSize">-</div>
+                <div class="stat-sub" id="statSizeSub">-</div>
+            </div>
+            <div class="stat-card">
+                <h3>Peso Total</h3>
+                <div class="value" id="statWeight">-</div>
+                <div class="stat-sub" id="statWeightSub">-</div>
+            </div>
+            <div class="stat-card">
                 <h3>Relógio</h3>
                 <div class="value" id="statClock">--:--:--</div>
+                <div class="stat-sub" id="statClockDate">-</div>
             </div>
-            <script>
-                // Relógio digital que atualiza a cada segundo
-                function updateClock() {
-                    const now = new Date();
-                    let hours = now.getHours().toString().padStart(2, '0');
-                    let minutes = now.getMinutes().toString().padStart(2, '0');
-                    let seconds = now.getSeconds().toString().padStart(2, '0');
-                    document.getElementById('statClock').textContent = `${hours}:${minutes}:${seconds}`;
-                }
-                // Atualizar a cada segundo
-                setInterval(updateClock, 1000);
-                // Atualizar imediatamente ao carregar
-                updateClock();
-            </script>
         </div>
 
         <!-- Barra de Ações -->
@@ -531,6 +574,78 @@
         const CLIENT_HEADERS = { 'X-Mestre-Client': 'v10-web' };
         let allMemories = [];
 
+        // ===== Utilitários de tamanho/peso (GB) =====
+        function byteSize(text) {
+            if (typeof text !== 'string') text = String(text ?? '');
+            try { return new TextEncoder().encode(text).length; } catch { return text.length; }
+        }
+
+        function formatBytes(bytes) {
+            const n = Number(bytes) || 0;
+            if (n <= 0) return '0 B';
+            const units = ['B', 'KB', 'MB', 'GB'];
+            let value = n, i = 0;
+            while (value >= 1024 && i < units.length - 1) { value /= 1024; i++; }
+            return `${i === 0 ? value : value.toFixed(2)} ${units[i]}`;
+        }
+
+        function gbFromBytes(bytes) {
+            return (Number(bytes) || 0) / 1073741824;
+        }
+
+        function gbFixed(gb) {
+            const v = Number(gb) || 0;
+            if (v === 0) return '0.000000000';
+            if (v >= 0.001) return v.toFixed(4);
+            if (v >= 0.000001) return v.toFixed(6);
+            // Memórias pequenas: mantém precisão para não virar 0.000000
+            return v.toFixed(9);
+        }
+
+        // ===== Datas / hora =====
+        function toDate(value) {
+            if (!value) return null;
+            const d = new Date(value);
+            return isNaN(d.getTime()) ? null : d;
+        }
+
+        function fmtDate(value) {
+            const d = toDate(value);
+            return d ? d.toLocaleDateString('pt-BR') : '—';
+        }
+
+        function fmtTime(value) {
+            const d = toDate(value);
+            return d ? d.toLocaleTimeString('pt-BR') : '—';
+        }
+
+        function fmtDateTime(value) {
+            const d = toDate(value);
+            return d ? d.toLocaleString('pt-BR', { dateStyle: '2-digit', timeStyle: 'short' }) : '—';
+        }
+
+        // ===== Relógio vinculado ao relógio do desktop =====
+        // Usa o horário local da máquina (mesmo fuso do desktop), sem drift:
+        // a cada tick recalcula a partir de Date.now() em vez de incrementar.
+        function updateClock() {
+            const now = new Date();
+            const clock = document.getElementById('statClock');
+            const clockDate = document.getElementById('statClockDate');
+            if (clock) {
+                clock.textContent = now.toLocaleTimeString('pt-BR', {
+                    hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+                });
+            }
+            if (clockDate) {
+                clockDate.textContent = now.toLocaleDateString('pt-BR', {
+                    weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric'
+                });
+            }
+        }
+        updateClock();
+        setInterval(updateClock, 1000);
+
+
         function apiFetch(path, options = {}) {
             const headers = { ...CLIENT_HEADERS, ...(options.headers || {}) };
             return fetch(`${API}${path}`, { ...options, headers });
@@ -585,9 +700,26 @@
                         </div>
                     </div>
                     <div class="memory-title">${escapeHtml(m.title)}</div>
-                    <div class="memory-content">${escapeHtml(m.content.substring(0, 300))}${m.content.length > 300 ? '...' : ''}</div>
+                    <div class="memory-content">${escapeHtml((m.content || '').substring(0, 300))}${(m.content || '').length > 300 ? '...' : ''}</div>
+                    ${(() => {
+                        const bytes = byteSize(m.content);
+                        const gbTam = Number(m.tamanho_gb) > 0 ? Number(m.tamanho_gb) : gbFromBytes(bytes);
+                        const imp = Math.max(0, Math.min(1, Number(m.metadata && m.metadata.importance) || 0));
+                        const gbPeso = Number(m.peso_gb) > 0 ? Number(m.peso_gb) : gbTam * (1 + imp);
+                        return `
+                    <div class="memory-stats">
+                        <span class="stat-pill" title="Tamanho do conteúdo desta memória">📦 <strong>${gbFixed(gbTam)} GB</strong> · ${formatBytes(bytes)}</span>
+                        <span class="stat-pill" title="Peso ponderado desta memória">⚖️ <strong>${gbFixed(gbPeso)} GB</strong></span>
+                    </div>
+                    <div class="memory-dates">
+                        <span title="Data em que a memória foi iniciada">🚀 Iniciada: ${fmtDateTime(m.data_iniciada || m.createdAt || m.metadata.createdAt)}</span>
+                        <span title="Data da última atualização">🕒 Última: ${fmtDateTime(m.ultima_memoria || m.updatedAt || m.metadata.updatedAt)}</span>
+                        <span title="Usuário responsável">👤 ${escapeHtml(m.usuario || m.userId || 'system')}</span>
+                        <span title="Hora da última execução">⏱️ ${fmtTime(m.hora_execucao || m.updatedAt || m.metadata.updatedAt)}</span>
+                    </div>`;
+                    })()}
                     <div class="memory-meta">
-                        <span>📅 ${new Date(m.metadata.createdAt).toLocaleDateString('pt-BR')}</span>
+                        <span>📅 ${fmtDate(m.metadata.createdAt || m.createdAt)}</span>
                         <span>⭐ ${'🔥'.repeat(m.metadata.importance)}</span>
                         ${m.metadata.source ? `<span>📍 ${escapeHtml(m.metadata.source)}</span>` : ''}
                     </div>
@@ -606,9 +738,30 @@
                 const res = await apiFetch('/memories/stats');
                 const data = await res.json();
                 if (data.success) {
-                    document.getElementById('statTotal').textContent = data.stats.total;
-                    document.getElementById('statRecent').textContent = data.stats.recentCount;
-                    document.getElementById('statTypes').textContent = Object.keys(data.stats.byType).length;
+                    const s = data.stats;
+                    document.getElementById('statTotal').textContent = s.total;
+                    document.getElementById('statRecent').textContent = s.recentCount;
+                    document.getElementById('statTypes').textContent = Object.keys(s.byType).length;
+
+                    // Soma de tamanho e peso de todos os cards
+                    document.getElementById('statSize').textContent = gbFixed(s.totalTamanhoGB) + ' GB';
+                    document.getElementById('statSizeSub').textContent =
+                        `${formatBytes(s.totalBytes || 0)} em ${s.total} memória(s)`;
+                    document.getElementById('statWeight').textContent = gbFixed(s.totalPesoGB) + ' GB';
+                    document.getElementById('statWeightSub').textContent =
+                        (s.usuarios && s.usuarios.length)
+                            ? `👤 ${s.usuarios.map(u => escapeHtml(u)).join(', ')}`
+                            : '👤 system';
+
+                    // Datas globais (menor data iniciada / maior última memória)
+                    const sizeEl = document.getElementById('statSize');
+                    if (s.primeiroRegistro) {
+                        sizeEl.title = `Primeira memória: ${fmtDateTime(s.primeiroRegistro)}`;
+                    }
+                    const weightEl = document.getElementById('statWeight');
+                    if (s.ultimaAtualizacao) {
+                        weightEl.title = `Última memória: ${fmtDateTime(s.ultimaAtualizacao)}`;
+                    }
                 }
             } catch (err) {
                 console.error('Erro ao carregar stats:', err);

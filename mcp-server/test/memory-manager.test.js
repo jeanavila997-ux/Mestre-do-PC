@@ -53,6 +53,13 @@ test("Memory Manager migra JSON, isola escopos e mantém CRUD/backup", async (t)
   assert.equal(duplicate.id, userMemory.id);
   assert.equal(duplicate.deduplicated, true);
 
+  // Campos V11: contador de tamanho/peso em GB, datas, usuário e hora
+  assert.ok(userMemory.tamanho_gb > 0, "tamanho_gb deve ser maior que zero");
+  assert.ok(userMemory.peso_gb >= userMemory.tamanho_gb, "peso_gb deve ser >= tamanho_gb");
+  assert.ok(userMemory.data_iniciada, "data_iniciada deve estar preenchida");
+  assert.ok(userMemory.hora_execucao, "hora_execucao deve estar preenchida");
+  assert.equal(userMemory.usuario, "jean");
+
   await memory.remember({
     userId: "jean",
     scope: "project",
@@ -78,6 +85,9 @@ test("Memory Manager migra JSON, isola escopos e mantém CRUD/backup", async (t)
 
   const updated = await memory.updateMemory(userMemory.id, { title: "Preferência de IA" }, { userId: "jean" });
   assert.equal(updated.title, "Preferência de IA");
+  // data_iniciada é preservada no update; ultima_memoria/hora_execucao avançam
+  assert.equal(updated.data_iniciada, userMemory.data_iniciada);
+  assert.ok(updated.ultima_memoria >= userMemory.ultima_memoria);
   assert.equal(await memory.forget(userMemory.id, { userId: "jean" }), true);
   assert.equal(await memory.getMemory(userMemory.id, { userId: "jean" }), null);
 

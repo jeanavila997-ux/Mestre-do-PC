@@ -80,10 +80,10 @@ function db() {
       normalized_content TEXT NOT NULL,
       tamanho_gb REAL NOT NULL DEFAULT 0,
       peso_gb REAL NOT NULL DEFAULT 0,
-      data_iniciada TEXT NOT NULL,
-      ultima_memoria TEXT NOT NULL,
+      data_iniciada TEXT NOT NULL DEFAULT '',
+      ultima_memoria TEXT NOT NULL DEFAULT '',
       usuario TEXT NOT NULL DEFAULT 'system',
-      hora_execucao TEXT NOT NULL
+      hora_execucao TEXT NOT NULL DEFAULT ''
     );
     CREATE INDEX IF NOT EXISTS idx_memories_user_scope ON memories(user_id, scope);
     CREATE INDEX IF NOT EXISTS idx_memories_project ON memories(project_id);
@@ -146,6 +146,14 @@ function normalizeImportance(value) {
   const number = Number(value);
   if (!Number.isFinite(number)) return 0.5;
   return Math.max(0, Math.min(1, number > 1 ? number / 5 : number));
+}
+
+// Peso: a importância (0..1) vira multiplicador de 1x a 2x sobre o tamanho.
+// Assim "peso" é a memória ponderada pela relevância, não uma cópia do tamanho.
+function pesoPorImportancia(importance) {
+  const valor = Number(importance);
+  if (!Number.isFinite(valor)) return 0;
+  return Math.max(0, Math.min(1, valor));
 }
 
 function cleanId(value, fallback = null) {
@@ -245,9 +253,49 @@ function matchesVisibility(memory, context = {}) {
   return true;
 }
 
+// Colunas extras da V11: contador de tamanho/peso (GB), datas, usuário e hora.
+// Bancos criados antes disso não têm essas colunas e ALTER TABLE não é
+// idempotente — por isso checamos PRAGMA table_info antes de adicionar e depois
+// preenchemos só as linhas antigas (nunca sobrescreve valor já gravado).
+const MEMORY_EXTRA_COLUMNS = [
+  ["tamanho_gb", "REAL NOT NULL DEFAULT 0"],
+  ["peso_gb", "REAL NOT NULL DEFAULT 0"],
+  ["data_iniciada", "TEXT NOT NULL DEFAULT ''"],
+  ["ultima_memoria", "TEXT NOT NULL DEFAULT ''"],
+  ["usuario", "TEXT NOT NULL DEFAULT 'system'"],
+  ["hora_execucao", "TEXT NOT NULL DEFAULT ''"],
+];
+
+function ensureMemoryColumns() {
+  const existentes = new Set(db().prepare("PRAGMA table_info(memories)").all().map((coluna) => coluna.name));
+  let adicionadas = 0;
+  for (const [nome, definicao] of MEMORY_EXTRA_COLUMNS) {
+    if (existentes.has(nome)) continue;
+    db().exec(`ALTER TABLE memories ADD COLUMN ${nome} ${definicao}`);
+    adicionadas += 1;
+  }
+  db().exec(`
+    UPDATE memories SET
+      data_iniciada = CASE WHEN IFNULL(data_iniciada,'') = '' THEN created_at ELSE data_iniciada END,
+      ultima_memoria = CASE WHEN IFNULL(ultima_memoria,'') = '' THEN updated_at ELSE ultima_memoria END,
+      hora_execucao = CASE WHEN IFNULL(hora_execucao,'') = '' THEN updated_at ELSE hora_execucao END,
+      usuario = CASE WHEN IFNULL(usuario,'') IN ('', 'system') THEN user_id ELSE usuario END,
+      tamanho_gb = CASE WHEN IFNULL(tamanho_gb, 0) = 0
+        THEN ROUND(LENGTH(CAST(content AS BLOB)) / 1073741824.0, 9) ELSE tamanho_gb END,
+      peso_gb = CASE WHEN IFNULL(peso_gb, 0) = 0
+        THEN ROUND(LENGTH(CAST(content AS BLOB)) / 1073741824.0 * (1 + MIN(1, MAX(0, IFNULL(importance, 0)))), 9)
+        ELSE peso_gb END
+    WHERE IFNULL(data_iniciada,'') = '' OR IFNULL(ultima_memoria,'') = ''
+       OR IFNULL(hora_execucao,'') = '' OR IFNULL(usuario,'') IN ('', 'system')
+       OR IFNULL(tamanho_gb, 0) = 0 OR IFNULL(peso_gb, 0) = 0
+  `);
+  return adicionadas;
+}
+
 export async function initMemories() {
   await mkdir(MEMORIES_DIR, { recursive: true });
   db();
+  ensureMemoryColumns();
   let imported = 0;
   let backup;
 
@@ -327,13 +375,17 @@ export async function remember(input, options = {}) {
       memory.scope, memory.type, memory.title, memory.content, memory.importance,
       memory.source, memory.status, now, now, JSON.stringify(memory.metadata), normalized
     );
-    // Atualizar campos novos após insert (tamanho, datas, usuário)
-    const contentSizeGB = (memory.content.length / (1024 * 1024 * 1024)).toFixed(4);
+    // Preenche os campos novos depois do INSERT (tamanho real em bytes, datas,
+    // usuário e hora). Feito em UPDATE separado para não mexer no INSERT
+    // original de 16 colunas — evita erro de contagem em bancos antigos.
+    const contentBytes = Buffer.byteLength(memory.content || "", "utf8");
+    const contentSizeGB = Number((contentBytes / 1073741824).toFixed(9));
+    const pesoGB = Number((contentSizeGB * (1 + pesoPorImportancia(memory.importance))).toFixed(9));
     db().prepare(`
       UPDATE memories SET tamanho_gb=?, peso_gb=?, data_iniciada=?, ultima_memoria=?, usuario=?, hora_execucao=?
       WHERE id=?
     `).run(
-      contentSizeGB, contentSizeGB, now, now, memory.userId, now, memory.id
+      contentSizeGB, pesoGB, now, now, memory.userId, now, memory.id
     );
   } catch (error) {
     if (/UNIQUE constraint failed/.test(error.message)) {
@@ -403,47 +455,28 @@ export async function updateMemory(id, updates, context = {}) {
     id,
   });
   const now = new Date().toISOString();
-  // Preserve data_iniciada from original, update ultima_memoria and hora_execucao
-  const updateData = {
-    ...current, // keep original data_iniciada
-    ultima_memoria: now,
-    hora_execucao: now,
-    ...definedUpdates, // allow overriding usuario, etc via updates
-  };
-  const updateFields = {
-    user_id: merged.userId,
-    agent_id: merged.agentId,
-    project_id: merged.projectId,
-    session_id: merged.sessionId,
-    scope: merged.scope,
-    type: merged.type,
-    title: merged.title,
-    content: merged.content,
-    importance: merged.importance,
-    source: merged.source,
-    updated_at: now,
-    metadata_json: JSON.stringify(merged.metadata),
-    normalized_content: normalizeText(merged.content),
-    // New fields
-    tamanho_gb: merged.tamanho_gb,
-    peso_gb: merged.peso_gb,
-    data_iniciada: current.data_iniciada, // preserve original creation date
-    ultima_memoria: now,
-    hora_execucao: now,
-    usuario: merged.usuario,
-  };
+  // Tamanho/peso recalculados a partir do conteúdo atual (bytes reais em UTF-8).
+  const contentBytes = Buffer.byteLength(merged.content || "", "utf8");
+  const contentSizeGB = Number((contentBytes / 1073741824).toFixed(9));
+  const tamanhoGb = definedUpdates.tamanho_gb !== undefined ? Number(definedUpdates.tamanho_gb) : contentSizeGB;
+  const pesoGb = definedUpdates.peso_gb !== undefined
+    ? Number(definedUpdates.peso_gb)
+    : Number((contentSizeGB * (1 + pesoPorImportancia(merged.importance))).toFixed(9));
+  // data_iniciada nunca é sobrescrita: só entra se a linha antiga estiver vazia.
+  const dataIniciada = current.data_iniciada || current.createdAt || now;
+  const usuario = definedUpdates.usuario || current.usuario || merged.userId || "system";
   db().prepare(`
     UPDATE memories SET user_id=?, agent_id=?, project_id=?, session_id=?, scope=?, type=?,
       title=?, content=?, importance=?, source=?, updated_at=?, metadata_json=?, normalized_content=?,
       tamanho_gb=?, peso_gb=?, data_iniciada=?, ultima_memoria=?, usuario=?, hora_execucao=?
     WHERE id=?
   `).run(
-    updateFields.userId, updateFields.agentId, updateFields.projectId, updateFields.sessionId,
-    updateFields.scope, updateFields.type, updateFields.title, updateFields.content,
-    updateFields.importance, updateFields.source, now,
-    JSON.stringify(updateFields.metadata), normalizeText(updateFields.content),
-    updateFields.tamanho_gb, updateFields.peso_gb, updateFields.data_iniciada,
-    updateFields.ultima_memoria, updateFields.usuario, updateFields.hora_execucao, id
+    merged.userId, merged.agentId, merged.projectId, merged.sessionId,
+    merged.scope, merged.type, merged.title, merged.content,
+    merged.importance, merged.source, now,
+    JSON.stringify(merged.metadata), normalizeText(merged.content),
+    tamanhoGb, pesoGb, dataIniciada,
+    now, usuario, now, id
   );
   audit(id, "update", { fields: Object.keys(definedUpdates) });
   return getMemory(id, context);
@@ -950,11 +983,23 @@ export async function cleanupOldMemories(days = 90) {
 
 export function getMemoryStats(filters = {}) {
   const memories = db().prepare("SELECT * FROM memories WHERE status='active'").all().map(rowToMemory).filter((item) => matchesVisibility(item, filters));
+  const totalTamanho = memories.reduce((sum, item) => sum + (Number(item.tamanho_gb) || 0), 0);
+  const totalPeso = memories.reduce((sum, item) => sum + (Number(item.peso_gb) || 0), 0);
+  const totalBytes = memories.reduce((sum, item) => sum + Buffer.byteLength(item.content || "", "utf8"), 0);
+  const datasIniciadas = memories.map((item) => item.data_iniciada).filter(Boolean).sort();
+  const datasUltima = memories.map((item) => item.ultima_memoria).filter(Boolean).sort();
   return {
     total: memories.length,
     byType: memories.reduce((acc, item) => ({ ...acc, [item.type]: (acc[item.type] || 0) + 1 }), {}),
     byScope: memories.reduce((acc, item) => ({ ...acc, [item.scope]: (acc[item.scope] || 0) + 1 }), {}),
     recentCount: memories.filter((item) => Date.now() - Date.parse(item.createdAt) < 30 * 86_400_000).length,
+    // Contadores de tamanho/peso: soma de todos os cards
+    totalTamanhoGB: Number(totalTamanho.toFixed(9)),
+    totalPesoGB: Number(totalPeso.toFixed(9)),
+    totalBytes,
+    primeiroRegistro: datasIniciadas[0] || null,
+    ultimaAtualizacao: datasUltima[datasUltima.length - 1] || null,
+    usuarios: [...new Set(memories.map((item) => item.usuario).filter(Boolean))],
   };
 }
 
