@@ -38,6 +38,7 @@ EXCLUDE_DIRS = {
     "env", "dist", "build", ".idea", ".vscode", "target", "vendor",
     ".pytest_cache", ".mypy_cache", ".next", ".nuxt", "coverage", ".tox",
     ".terraform", ".cache", "logs", "tmp",
+    "_audit",  # saída padrão desta ferramenta
 }
 EXCLUDE_EXT = {
     ".pyc", ".pyo", ".so", ".dll", ".exe", ".bin", ".jpg", ".jpeg",
@@ -99,7 +100,9 @@ DANGER_PATTERNS: list[tuple[str, re.Pattern, frozenset, str]] = [
     ("sql_concatenacao",    re.compile(r"(?i)(SELECT|INSERT|UPDATE|DELETE)[^\n]*(\+|\.\s*\$|%s.*%|f['\"])"), frozenset({".py", ".js", ".ts", ".php", ".java", ".cs"}), "ALTO"),
     ("shell_ou_os_system",  re.compile(r"(shell\s*=\s*True|os\.system\s*\(|child_process)"), frozenset({".py", ".js", ".ts"}), "MÉDIO"),
     ("tls_desligado",       re.compile(r"(verify\s*=\s*False|rejectUnauthorized\s*:\s*false|InsecureSkipVerify)"), frozenset({".py", ".js", ".ts", ".go"}), "ALTO"),
-    ("debug_ligado",        re.compile(r"(?i)(debug\s*=\s*True|DEBUG_MODE\s*=\s*true|app\.debug)"), frozenset({".py", ".js", ".ts", ".env", ".ini", ".yml", ".yaml"}), "MÉDIO"),
+    # Só atribuição literal de debug (debug=True / DEBUG_MODE=true). Não marca
+    # gates por ambiente como `app.debug = os.environ.get(...)` (falso positivo).
+    ("debug_ligado",        re.compile(r"(?i)(debug\s*=\s*True|DEBUG_MODE\s*=\s*true)"), frozenset({".py", ".js", ".ts", ".env", ".ini", ".yml", ".yaml"}), "MÉDIO"),
     ("cors_aberto",         re.compile(r"Access-Control-Allow-Origin['\"]?\s*[:=]\s*['\"]?\*"), frozenset({".py", ".js", ".ts", ".go", ".java"}), "MÉDIO"),
     ("chmod_permissivo",    re.compile(r"chmod\s+(777|666)"), frozenset({".sh", ".bash"}), "MÉDIO"),
     ("curl_pipe_shell",     re.compile(r"curl[^\n|]*\|\s*(sudo\s+)?(ba)?sh"), frozenset({".sh", ".bash", ".md"}), "ALTO"),
@@ -231,6 +234,9 @@ def analyze(root: Path, max_size_bytes: int) -> dict[str, Any]:
 
     file_deps: dict[str, list[str]] = defaultdict(list)
     module_to_files: dict[str, list[str]] = defaultdict(list)
+    # severidade por arquivo (pior achado) — evita contar o mesmo arquivo 2x
+    # quando ele tem tanto segredo quanto anti-padrão
+    file_severity: dict[str, str] = {}
 
     for path in walk_project(root):
         try:
@@ -258,7 +264,6 @@ def analyze(root: Path, max_size_bytes: int) -> dict[str, Any]:
                 secrets = scan_secrets(content)
                 if secrets:
                     severity = classify_risk(secrets, ext)
-                    report["risks"][severity] += 1
                     report["secrets"].append({
                         "file": rel,
                         "overall_severity": severity,
@@ -271,8 +276,12 @@ def analyze(root: Path, max_size_bytes: int) -> dict[str, Any]:
                     for d in dangers:
                         sev_count[d["severity"]] += 1
                     worst = max(sev_count, key=lambda s: SEVERITY_ORDER[s])
-                    report["risks"][worst] += 1
                     report["dangers"].append({"file": rel, "overall_severity": worst, "findings": dangers})
+                if secrets or dangers:
+                    file_severity[rel] = max(
+                        (file_severity.get(rel, "BAIXO"), severity if secrets else None),
+                        key=lambda s: SEVERITY_ORDER[s or "BAIXO"],
+                    )
 
                 imports = extract_imports(content, ext)
                 if imports:
@@ -280,13 +289,34 @@ def analyze(root: Path, max_size_bytes: int) -> dict[str, Any]:
                     for mod in imports:
                         module_to_files[mod].append(rel)
 
+    for sev in file_severity.values():
+        report["risks"][sev] += 1
+    report["file_severity_counts"] = dict(report["risks"])
     report["dependencies"] = dict(file_deps)
     report["module_index"] = dict(module_to_files)
 
-    # Detecção de ciclos simples (grafo de imports locais)
+    # Detecção de ciclos: para cada módulo importado, descobrir o(s) arquivo(s)
+    # que o implementam (raiz do nome do .py). Sem isso, os vizinhos ficam
+    # como nomes de módulo ("db") enquanto os nós do grafo são caminhos
+    # ("src\\app.py"), e nenhum ciclo é detectado.
+    py_impl: dict[str, str] = {}
+    report.setdefault("inventory", [])
+    for entry in report["inventory"]:
+        p = entry.get("path", "")
+        if not p.lower().endswith(".py"):
+            continue
+        stem = p.replace("\\", "/").rsplit("/", 1)[-1][:-3]
+        if stem == "__init__":
+            segs = p.replace("\\", "/").split("/")
+            if len(segs) > 1:
+                py_impl.setdefault(segs[-2], p)
+        else:
+            py_impl.setdefault(stem, p)
     local_deps: dict[str, set[str]] = {}
     for src, deps in file_deps.items():
-        local_deps[src] = {m for m in deps if m in module_to_files}
+        targets = {py_impl[m] for m in deps if m in py_impl and py_impl[m] != src}
+        if targets:
+            local_deps[src] = targets
     report["cycles"] = detect_cycles(local_deps)
 
     # Ordena findings por severidade
@@ -429,13 +459,19 @@ def to_markdown(report: dict, drift: dict | None = None) -> str:
         lines.append(f"**Total de arquivos com imports:** {len(deps)}  ")
         lines.append(f"**Total de ciclos:** {len(report['cycles'])}\n")
         module_index = report.get("module_index", {})
-        hubs = sorted(module_index.items(), key=lambda x: -len(x[1]))[:10]
+        mods = sorted(module_index.items(), key=lambda x: -len(x[1]))
+        hubs = mods if len(mods) <= 25 else mods[:10]
         if hubs:
-            lines.append("**Top 10 módulos mais referenciados (pontos de acoplamento):**\n")
+            title = ("**Módulos mais referenciados (pontos de acoplamento):**\n"
+                     if len(mods) <= 25 else
+                     "**Top 10 módulos mais referenciados (pontos de acoplamento):**\n")
+            lines.append(title)
             lines.append("| Módulo | # importadores |")
             lines.append("|---|---|")
             for mod, importers in hubs:
                 lines.append(f"| `{mod}` | {len(importers)} |")
+            if len(mods) > 25:
+                lines.append(f"| _… e mais {len(mods) - 25} módulos_ | |")
             lines.append("")
         if report["cycles"]:
             lines.append("**Ciclos detectados:**\n")
@@ -509,6 +545,10 @@ def main(argv: list[str] | None = None) -> int:
             drift = compare_baseline(report, baseline_data)
         except (OSError, json.JSONDecodeError) as e:
             print(f"AVISO: baseline inválido ({e}). Ignorando.", file=sys.stderr)
+
+    if args.fail_on == "none" and (report["risks"]["ALTO"] or report["risks"]["CRÍTICO"]):
+        print("AVISO: --fail-on none com achados ALTOS/CRÍTICOS: o pipeline vai passar "
+              "verde. Em CI prefira --fail-on high ou critical.", file=sys.stderr)
 
     out_dir = args.out or (args.path / "_audit")
     out_dir.mkdir(parents=True, exist_ok=True)

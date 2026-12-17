@@ -620,7 +620,7 @@ pre.doc{margin:0;background:var(--sunken);border:1px solid var(--line);border-ra
     const maxBytes = opts.maxBytes || 5 * 1048576;
     const R = {
       meta: { root: rootName, timestamp: new Date().toISOString(), tool_version: TOOL_VERSION, max_read_mb: +(maxBytes / 1048576).toFixed(2) },
-      inventory: [], secrets: [], dangers: [], dependencies: {}, module_index: {}, cycles: [],
+      inventory: [], secrets: [], dangers: [], dependencies: {}, module_index: {}, cycles: [], file_sev: {},
       stats: { total_files: 0, total_bytes: 0 },
       risks: { "CRÍTICO": 0, "ALTO": 0, "MÉDIO": 0, "BAIXO": 0 },
       counts: { "CRÍTICO": 0, "ALTO": 0, "MÉDIO": 0, "BAIXO": 0 },
@@ -670,17 +670,18 @@ pre.doc{margin:0;background:var(--sunken);border:1px solid var(--line);border-ra
         const content = new TextDecoder("utf-8").decode(bytes).replace(/\r\n?/g, "\n");
         if (path === ".gitignore") gitignore = content;
         const starts = lineStarts(content);
+        const bump = (p, s) => { const cur = R.file_sev[p]; if (!cur || SEV_ORDER[s] > SEV_ORDER[cur]) R.file_sev[p] = s; };
         const sx = scanSecrets(content, starts);
         if (sx.length) {
           const worst = sx.reduce((a, s) => SEV_ORDER[s.severity] > SEV_ORDER[a] ? s.severity : a, "BAIXO");
-          R.risks[worst]++;
+          bump(path, worst);
           R.secrets.push({ file: path, overall_severity: worst, findings: sx.map(({ type, severity, line, redacted }) => ({ type, severity, line, redacted })) });
           sx.forEach(s => R.findings.push({ cat: "segredo", file: path, type: s.type, label: s.label, severity: s.severity, line: s.line, sample: s.redacted, hint: HINTS[s.type] || "" }));
         }
         const dx = scanDangers(content, starts, ext);
         if (dx.length) {
           const worst = dx.reduce((a, s) => SEV_ORDER[s.severity] > SEV_ORDER[a] ? s.severity : a, "BAIXO");
-          R.risks[worst]++;
+          bump(path, worst);
           R.dangers.push({ file: path, overall_severity: worst, findings: dx.map(({ type, severity, line, snippet }) => ({ type, severity, line, snippet })) });
           dx.forEach(s => R.findings.push({ cat: "risco", file: path, type: s.type, label: s.label, severity: s.severity, line: s.line, sample: s.snippet, hint: HINTS[s.type] || "" }));
         }
@@ -730,6 +731,11 @@ pre.doc{margin:0;background:var(--sunken);border:1px solid var(--line);border-ra
       }
       graph.set(src, targets);
     }
+    // contagem de riscos por arquivo (pior achado), de-duplicada:
+    // um arquivo com segredo E anti-padrão conta uma vez, na severidade maior
+    R.risks = { "CRÍTICO": 0, "ALTO": 0, "MÉDIO": 0, "BAIXO": 0 };
+    Object.values(R.file_sev).forEach(s => { R.risks[s]++; });
+    R.file_severity_counts = { ...R.risks };
     R.module_index = modIndex;
     for (const [k, v] of graph) R.local_graph[k] = [...v].sort();
     R.cycles = sccCycles(graph).map(c => c.concat([c[0]]));
@@ -799,7 +805,7 @@ pre.doc{margin:0;background:var(--sunken);border:1px solid var(--line);border-ra
     const out = {
       meta: R.meta, case_id: R.case_id, score: R.score,
       inventory: R.inventory, secrets: R.secrets, dangers: R.dangers,
-      dependencies: R.dependencies, module_index: R.module_index, cycles: R.cycles,
+      dependencies: R.dependencies, module_index: R.module_index, cycles: R.cycles, file_severity_counts: R.file_severity_counts || R.risks,
       stats: R.stats, risks: R.risks, finding_counts: R.counts,
       manifests: R.manifests, sensitive_files: R.sensitive,
       hygiene: R.hygiene.map(({ id, label, ok }) => ({ id, label, ok })),
@@ -860,10 +866,14 @@ pre.doc{margin:0;background:var(--sunken);border:1px solid var(--line);border-ra
     else {
       L.push(`**Arquivos com imports:** ${deps.length}  `);
       L.push(`**Ciclos:** ${R.cycles.length}\n`);
-      const hubs = Object.entries(R.module_index).sort((a, b) => b[1].length - a[1].length).slice(0, 10);
+      // tabela completa quando couber (bater com o module_index do JSON);
+      // acima de 25, mostra o top 10 e o total omitido
+      const mods = Object.entries(R.module_index).sort((a, b) => b[1].length - a[1].length);
+      const hubs = mods.length <= 25 ? mods : mods.slice(0, 10);
       L.push("| Módulo | # importadores |");
       L.push("|---|---|");
       hubs.forEach(([m, im]) => L.push(`| \`${pipe(m)}\` | ${im.length} |`));
+      if (mods.length > 25) L.push(`| _… e mais ${mods.length - 25} módulos_ | |`);
       L.push("");
       if (R.cycles.length) {
         L.push("**Ciclos detectados:**\n");
@@ -872,8 +882,11 @@ pre.doc{margin:0;background:var(--sunken);border:1px solid var(--line);border-ra
       }
     }
 
+    // numeração dos títulos é estável: seção de drift só entra (e só numera)
+    // quando há baseline, e as seções seguintes renumeram na sequência
+    let sec = 5;
     if (drift) {
-      L.push("## 5. Drift vs. Baseline\n");
+      L.push(`## ${sec++}. Drift vs. Baseline\n`);
       [["added", "Adicionados"], ["removed", "Removidos"], ["modified", "Modificados"]].forEach(([k, lab]) => {
         L.push(`**${lab}:** ${drift[k].length}`);
         drift[k].slice(0, 30).forEach(p => L.push(`- \`${pipe(p)}\``));
@@ -882,7 +895,7 @@ pre.doc{margin:0;background:var(--sunken);border:1px solid var(--line);border-ra
       });
     }
 
-    L.push("## 6. Manifestos e Arquivos Sensíveis\n");
+    L.push(`## ${sec++}. Manifestos e Arquivos Sensíveis\n`);
     const man = Object.entries(R.manifests);
     if (man.length) man.forEach(([f, eco]) => L.push(`- \`${f}\` → ${eco}`)); else L.push("_Nenhum manifesto de dependências encontrado._");
     L.push("");
@@ -890,30 +903,42 @@ pre.doc{margin:0;background:var(--sunken);border:1px solid var(--line);border-ra
     else L.push("Nenhum arquivo sensível detectado.");
     L.push("");
 
-    L.push("## 7. Higiene Estrutural\n");
+    L.push(`## ${sec++}. Higiene Estrutural\n`);
     R.hygiene.forEach(h => L.push(`- ${h.ok ? "✅" : "❌"} ${h.label}`));
     L.push("");
 
-    L.push("## 8. Plano de Ação Prioritário\n");
+    L.push(`## ${sec++}. Plano de Ação Prioritário\n`);
     const plan = actionPlan(R);
     plan.forEach(p => { L.push(`**${p.when}**`); p.items.forEach(i => L.push(`- ${i}`)); L.push(""); });
     return L.join("\n");
   }
 
+  // plural simples: pl(2, "segredo", "segredos") => "2 segredos"
+  const pl = (n, sing, plur) => `${n} ${n === 1 ? sing : plur}`;
   function actionPlan(R) {
     const c = R.counts;
     const now = [], week = [], month = [];
     if (c["CRÍTICO"]) {
-      now.push(`Revogar e rotacionar os ${c["CRÍTICO"]} segredo(s) crítico(s). Considere todos comprometidos.`);
+      now.push(`Revogar e rotacionar ${pl(c["CRÍTICO"], "segredo", "segredos")} crítico${c["CRÍTICO"] > 1 ? "s" : ""}. Considere todos comprometidos.`);
       now.push("Remover os segredos do histórico do Git (git filter-repo ou BFG) se já foram commitados.");
     } else now.push("Nenhum segredo crítico. Manter assim.");
     if (R.hygiene.some(h => h.id === "env_ignored" && !h.ok)) now.push("Incluir .env* no .gitignore.");
-    if (c["ALTO"]) week.push(`Corrigir os ${c["ALTO"]} achado(s) ALTOS (SQL concatenado, TLS desligado, tokens, eval).`);
+    if (c["ALTO"]) {
+      // enumeração exaustiva a partir dos anti-padrões realmente encontrados
+      const altos = [...new Set(R.dangers.flatMap(d => d.findings).filter(f => f.severity === "ALTO").map(f => f.label || f.type))];
+      const lista = altos.map(a => a.toLowerCase()).join(", ");
+      week.push(`Corrigir ${pl(c["ALTO"], "achado ALTO", "achados ALTOS")}: ${lista}.`);
+    }
     week.push("Adicionar gitleaks ou trufflehog ao pre-commit/CI para varredura contínua.");
     week.push("Auditar dependências: pip-audit (Python) e npm audit (Node).");
-    if (R.cycles.length) month.push(`Quebrar os ${R.cycles.length} ciclo(s) de dependência com injeção ou interface.`);
+    if (R.cycles.length) month.push(`Quebrar ${pl(R.cycles.length, "ciclo", "ciclos")} de dependência com injeção ou interface.`);
     month.push("Migrar segredos para um cofre (variáveis de ambiente em produção, .env só local).");
-    if (R.hygiene.some(h => !h.ok && (h.id === "readme" || h.id === "tests"))) month.push("Criar README, testes e um pipeline de CI básico.");
+    const faltaReadme = R.hygiene.some(h => h.id === "readme" && !h.ok);
+    const faltaTests = R.hygiene.some(h => h.id === "tests" && !h.ok);
+    if (faltaReadme && faltaTests) month.push("Criar README e testes, e um pipeline de CI básico.");
+    else if (faltaReadme) month.push("Criar README e um pipeline de CI básico.");
+    else if (faltaTests) month.push("Criar testes (comece por regressão dos achados ALTOS, ex.: a SQLi não deve retornar tudo) e um pipeline de CI básico; ampliar o README existente.");
+    else month.push("Ampliar a documentação (README) e os testes existentes; adicionar um pipeline de CI básico.");
     month.push("Salvar o manifesto JSON desta varredura e usar como baseline na próxima.");
     return [{ when: "Primeiras 24 horas", items: now }, { when: "Em 7 dias", items: week }, { when: "Em 30 dias", items: month }];
   }
