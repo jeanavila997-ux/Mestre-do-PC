@@ -4,6 +4,7 @@
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
 <meta name="theme-color" content="#00d4ff"/>
+<meta name="description" content="Chat integrado do Mestre do PC: IA local, comandos da whitelist, ferramentas MCP, memória e skills."/>
 <meta name="mobile-web-app-capable" content="yes"/>
 <meta name="apple-mobile-web-app-capable" content="yes"/>
 <link rel="manifest" href="/manifest.json"/>
@@ -63,8 +64,8 @@
   <div class="top-bar">
     <button type="button" class="top-btn mobile-only-btn" title="Abrir menu" id="mobileSidebarBtn" aria-label="Menu">☰</button>
     <a href="/" class="top-btn mobile-dash-link" title="Voltar ao Painel Principal" id="btnBackDashboardTop">← Painel</a>
-    <button type="button" class="top-btn" title="Novo chat" id="btnNewChatTop">＋</button>
-    <button type="button" class="top-btn" id="btnTheme" title="Alternar tema">◐</button>
+    <button type="button" class="top-btn" title="Novo chat" aria-label="Novo chat" id="btnNewChatTop">＋</button>
+    <button type="button" class="top-btn" id="btnTheme" title="Alternar tema" aria-label="Alternar tema">◐</button>
     <label class="persona-picker">
       <span>Persona</span>
       <select id="personaSelect" aria-label="Persona ativa"></select>
@@ -235,7 +236,7 @@
 
     <div class="composer-box">
       <div class="active-memories" id="activeMemories"></div>
-      <textarea class="composer-input" id="promptInput" placeholder="Pergunte qualquer coisa. Digite / para comandos e skills, ou use 🔧 para ferramentas..." aria-label="Mensagem" aria-controls="skillsMenu" aria-expanded="false" aria-autocomplete="list" aria-haspopup="listbox"></textarea>
+      <textarea class="composer-input" id="promptInput" placeholder="Pergunte qualquer coisa. Digite / para comandos e skills, ou use 🔧 para ferramentas..." aria-label="Mensagem" aria-controls="skillsMenu" aria-autocomplete="list" aria-haspopup="listbox"></textarea>
       <input type="file" id="fileInput" multiple hidden accept=".txt,.md,.markdown,.csv,.json,.xml,.yaml,.yml,.ini,.conf,.env,.log,.ps1,.bat,.cmd,.html,.css,.js,.jsx,.ts,.tsx,.py,.java,.c,.cpp,.h,.hpp,.sql,.sh,.toml,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,image/*" />
       <div class="attachments-list" id="attachmentsList" aria-live="polite"></div>
       <div class="skills-menu" id="skillsMenu" role="listbox" aria-label="Comandos e skills disponíveis"></div>

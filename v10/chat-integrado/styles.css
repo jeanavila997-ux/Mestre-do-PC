@@ -15,7 +15,7 @@
   --accent: #00d4ff;
   --accent2: #00ff88;
   --danger: #f85149;
-  --success: #238636;
+  --success: #3fb950;
   --warning: #f0a800;
   --purple: #a200ff;
   --radius-lg: 16px;
@@ -35,6 +35,9 @@ body.light {
   --text-muted: #656d76;
   --accent: #0969da;
   --accent2: #1a7f37;
+  --success: #116329;
+  --danger: #cf222e;
+  --warning: #9a6700;
 }
 
 body.light .hero-title {
@@ -295,8 +298,9 @@ body {
   background: var(--card);
   border: 1px solid var(--border);
   color: var(--text);
-  width: 32px;
-  height: 32px;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 auto;
   border-radius: 8px;
   display: flex;
   align-items: center;
@@ -307,6 +311,19 @@ body {
 }
 
 .top-btn:hover { background: var(--hover-bg); border-color: var(--accent); color: var(--accent) }
+
+@media (max-width: 700px) {
+  .top-bar { gap: 8px; padding: 0 10px; }
+  .persona-picker > span,
+  .persona-picker small { display: none; }
+  .persona-picker select { min-width: 0; max-width: 128px; }
+}
+
+@media (max-width: 640px) {
+  .top-bar label.persona-picker:nth-of-type(2) { display: none; }
+  .persona-picker select { max-width: 104px; }
+  .credits-badge > span:last-child { display: none; }
+}
 
 .credits-badge {
   background: rgba(35, 134, 54, 0.15);
@@ -1169,9 +1186,9 @@ body.sidebar-collapsed .main { margin-left: 0 }
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 10px;
+  font-size: 12px;
   color: var(--text-muted);
-  padding: 2px 8px;
+  padding: 3px 9px;
   border-radius: 10px;
   background: var(--card);
   border: 1px solid var(--border);

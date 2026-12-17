@@ -480,7 +480,6 @@ function hideSkillsMenu() {
   $("skillsMenu").classList.remove("show");
   const input = $("promptInput");
   if (input) {
-    input.setAttribute("aria-expanded", "false");
     input.removeAttribute("aria-activedescendant");
   }
   state.skillSuggestions = [];
@@ -620,7 +619,6 @@ function renderSkillsMenu(options = {}) {
 
   const input = $("promptInput");
   input.setAttribute("aria-controls", "skillsMenu");
-  input.setAttribute("aria-expanded", "true");
   input.setAttribute("aria-activedescendant", `skill-option-${state.selectedSkillIndex}`);
 
   const selected = menu.querySelector(`#skill-option-${state.selectedSkillIndex}`);
