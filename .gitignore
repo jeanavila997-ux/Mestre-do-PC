@@ -143,3 +143,9 @@ docs/mcp-clientes/*.local.json
 # Build local da extensao (zips e unpacked gerados por build.js)
 browser-extension/dist/
 
+# Modelos e artefatos binarios de voz (grandes demais para o git; baixe via Voicebox)
+kokoro-v1.0.onnx
+voices-v1.0.bin
+*.wav
+o.id
+
