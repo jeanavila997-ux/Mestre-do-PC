@@ -35,6 +35,8 @@ test("privacidade: traduz só no launcher local e sem URLs remotas de OCR", () =
   assert.ok(!/https?:\/\//.test(ocr.replace(/\/\/.*$/gm, "")), "ocr.js não pode ter URL remota");
 });
 
-test("a extensão continua sem content_scripts", () => {
-  assert.equal(JSON.parse(ler("manifest.json")).content_scripts, undefined);
+test("a extensão só injeta content script na busca do Hacker News", () => {
+  assert.deepEqual(JSON.parse(ler("manifest.json")).content_scripts, [
+    { matches: ["https://news.ycombinator.com/*"], js: ["hn-search.js"], run_at: "document_idle" },
+  ]);
 });

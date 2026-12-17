@@ -6574,11 +6574,11 @@
       "title": "Buscar no Hacker News",
       "category": "Rede",
       "destructive": false,
-      "pattern": "$q=[uri]::EscapeDataString(\"{{QUERY}}\"); try { $r=Invoke-RestMethod -Uri (\"https://hn.algolia.com/api/v1/search?query=\"+$q+\"&tags=story&hitsPerPage=15\") -TimeoutSec 15; if(-not $r.hits){ Write-Host 'Nenhum resultado.' -ForegroundColor Yellow } else { $r.hits | ForEach-Object { Write-Host (\"- \" + $_.title + \" (\" + $_.points + \" pts, \" + $_.num_comments + \" comentários) https://news.ycombinator.com/item?id=\" + $_.objectID) } } } catch { Write-Host (\"Falha na busca HN: \" + $_.Exception.Message) -ForegroundColor Red }",
+      "pattern": "$q=[uri]::EscapeDataString(\"{{QUERY}}\"); try { $r=Invoke-RestMethod -Uri (\"https://hn.algolia.com/api/v1/search?query=\"+$q+\"&tags=story&hitsPerPage=15\") -TimeoutSec 15; if(-not $r.hits){ Write-Host 'Nenhum resultado.' -ForegroundColor Yellow } else { $i=0; $r.hits | Select-Object -First 8 | ForEach-Object { $i++; $it=$null; try { $it=Invoke-RestMethod -Uri (\"https://hacker-news.firebaseio.com/v0/item/\"+$_.objectID+\".json\") -TimeoutSec 10 } catch {}; $unix=[int64]$(if($it.time){$it.time}else{$_.created_at_i}); $dt=[DateTimeOffset]::FromUnixTimeSeconds($unix).ToLocalTime().ToString('dd/MM/yyyy HH:mm'); $pts=$(if($null -ne $it.score){$it.score}else{$_.points}); $cm=$(if($null -ne $it.descendants){$it.descendants}else{$_.num_comments}); $dom=''; if($_.url){ try { $dom=([uri]$_.url).Host -replace '^www[.]','' } catch {} }; Write-Host (\"[\"+$i+\"] \"+$_.title) -ForegroundColor Cyan; Write-Host (\"    \"+$pts+\" pts | \"+$cm+\" comentarios | por \"+$_.author+\" | \"+$dt+$(if($dom){\" | \"+$dom}else{''})) -ForegroundColor Gray; if($_.url){ Write-Host (\"    URL: \"+$_.url) -ForegroundColor DarkGray }; Write-Host (\"    HN: https://news.ycombinator.com/item?id=\"+$_.objectID) -ForegroundColor DarkGray } } } catch { Write-Host (\"Falha na busca HN: \" + $_.Exception.Message) -ForegroundColor Red }",
       "params": {
         "query": "^[a-zA-Z0-9_. -]{1,64}$"
       },
-      "description": "Busca histórias no Hacker News (API pública Algolia) pelo termo em 'query' (letras, números, espaços, ponto, hífen e underscore; até 64 caracteres). Lista título, pontos, comentários e o link do item no HN. Somente leitura."
+      "description": "Busca histórias no Hacker News (busca pública Algolia) pelo termo em 'query' (letras, números, espaços, ponto, hífen e underscore; até 64 caracteres) e enriquece os 8 primeiros resultados com a API oficial do HN (Firebase): título, pontos, comentários, autor, data/hora local, domínio, URL externa e link do item no HN. Somente leitura."
     }
   ]
 }

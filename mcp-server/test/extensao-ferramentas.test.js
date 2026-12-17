@@ -40,7 +40,7 @@ test("manifestos da extensão em sintonia com o package.json, com content script
     assert.equal(m.content_scripts?.length, 1);
     assert.deepEqual(m.content_scripts[0].matches, ["https://news.ycombinator.com/*"]);
     assert.deepEqual(m.content_scripts[0].js, ["hn-search.js"]);
-    assert.deepEqual(m.host_permissions, ["http://127.0.0.1:7777/*", "https://hn.algolia.com/*"]);
+    assert.deepEqual(m.host_permissions, ["http://127.0.0.1:7777/*", "https://hn.algolia.com/*", "https://hacker-news.firebaseio.com/*"]);
     assert.ok(m.optional_host_permissions.includes("https://*/*"));
     assert.ok(m.permissions.includes("scripting") && m.permissions.includes("activeTab"));
   }

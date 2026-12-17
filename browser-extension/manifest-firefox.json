@@ -7,7 +7,7 @@
     }
   },
   "name": "Mestre do PC - Integração",
-  "version": "1.10.0",
+  "version": "1.11.0",
   "description": "Integra o navegador ao Mestre do PC: abas, extrair dados, JSON, design, modo dev e administração do PC.",
   "permissions": [
     "storage",
@@ -19,7 +19,8 @@
   ],
   "host_permissions": [
     "http://127.0.0.1:7777/*",
-    "https://hn.algolia.com/*"
+    "https://hn.algolia.com/*",
+    "https://hacker-news.firebaseio.com/*"
   ],
   "content_scripts": [
     {

@@ -62,6 +62,11 @@ Abrem um painel em janela própria que age na aba onde você clicou.
   (malicioso/suspeito/limpo/não detectado), proporção de motores, última análise e a lista de
   detecções. Usa a chave salva nas opções e só envia a URL para `www.virustotal.com`.
 
+- **Busca no Hacker News (v1.11.0):** caixa de busca injetada em `news.ycombinator.com`
+  usando a busca textual do Algolia + API oficial do HN (Firebase) para enriquecer cada
+  resultado com pontos, comentários, autor (karma e data da conta), texto de Ask/Show/Jobs,
+  data/hora, domínio e até 6 comentários sob demanda. Também navega listas oficiais
+  (Top, Novas, Melhores, Ask HN, Show HN e Vagas), com filtro opcional. Só leitura.
 - 📋 **Extrair lista de informações:** tabelas, listas, links, e-mails, telefones, preços
   e títulos. Copiar (cola no Excel/Sheets), baixar CSV (`;`, UTF-8 com BOM) ou JSON.
 - 🧾 **JSON:** se a página for JSON, mostra formatado com busca e copiar. Em qualquer
