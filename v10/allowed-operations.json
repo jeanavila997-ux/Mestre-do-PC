@@ -700,6 +700,14 @@
       "description": "Encontrar Pastas Gigantes."
     },
     {
+      "id": "encontrar_conteudo_duplicado",
+      "title": "Encontrar Conteúdo Duplicado (hash SHA256)",
+      "category": "Disco",
+      "destructive": false,
+      "command": "if (-not $env:MESTRE_PROJETO_PATH) { $env:MESTRE_PROJETO_PATH = Join-Path $env:USERPROFILE 'Programas\\Mestre-do-PC' }; & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $env:MESTRE_PROJETO_PATH 'scripts\\encontrar-duplicados.ps1') -MinMB 5",
+      "description": "Varre o perfil do usuário em busca de arquivos duplicados (>= 5 MB) por tamanho + hash SHA256; mostra os 25 maiores grupos, o desperdício somado e salva CSV em scripts\\logs. Somente leitura."
+    },
+    {
       "id": "desativar_hibernacao_libera_espaco",
       "title": "Desativar Hibernação (libera espaço)",
       "category": "Sistema",
@@ -2806,6 +2814,7 @@
       "title": "Saúde dos Discos (SMART)",
       "category": "Hardware",
       "destructive": false,
+      "requerAdmin": true,
       "command": "Get-PhysicalDisk | Select-Object FriendlyName,MediaType,@{N='Tamanho_GB';E={[math]::Round($_.Size/1GB,0)}},HealthStatus,OperationalStatus | Format-Table -AutoSize",
       "description": "Mostra o estado de saúde (SMART) de cada disco físico: HD/SSD, tamanho e status."
     },
@@ -2814,6 +2823,7 @@
       "title": "Confiabilidade dos Discos (desgaste SSD)",
       "category": "Hardware",
       "destructive": false,
+      "requerAdmin": true,
       "command": "Get-PhysicalDisk | Get-StorageReliabilityCounter | Select-Object DeviceId,Wear,Temperature,ReadErrorsTotal,WriteErrorsTotal,PowerOnHours | Format-Table -AutoSize",
       "description": "Mostra desgaste (Wear) do SSD, temperatura, erros de leitura/escrita e horas ligado."
     },
