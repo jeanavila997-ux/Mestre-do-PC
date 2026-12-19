@@ -1058,6 +1058,7 @@
               <button class="btn-open-ps" data-agent="copilot" onclick="openAgent('copilot')" title="Abrir GitHub Copilot CLI">Copilot</button>
               <button class="btn-open-ps" data-agent="claude" onclick="openAgent('claude')" title="Abrir Claude Code no terminal">Claude</button>
               <button class="btn-open-ps" onclick="openCliAgentsMenu()" title="Todos os agentes CLI: instalado, versão, abrir ou link de instalação">🧰 Agentes CLI</button>
+              <button class="btn-open-ps" onclick="openAnythingllmMenu()" title="Integração nativa com o AnythingLLM local via MCP do Mestre">🦙 AnythingLLM</button>
               <button class="btn-open-ps btn-ia-local" onclick="mestreChat.open()">🤖 IA Local</button>
             </div>
           </section>
@@ -2793,6 +2794,98 @@
           showToast("⚠ Pop-up bloqueado. Permita pop-ups para este site.", "#f85149");
         }
       }
+      // ===== INTEGRAÇÃO AnythingLLM =====
+      async function allmStatus() {
+        const res = await fetch(API + "/anythingllm/status", { headers: PRIVILEGED_HEADERS, signal: AbortSignal.timeout(20000) });
+        const data = await res.json();
+        if (!res.ok || !data.success) throw new Error(data.output || "Falha ao consultar o AnythingLLM.");
+        return data;
+      }
+      async function anythingllmAtivarMcp(btn) {
+        if (serverOnline === false) { showToast("ℹ️ Inicie o Launcher primeiro.", "#00d4ff"); checkServer(); return; }
+        if (btn) { btn.disabled = true; btn.textContent = "⏳ Conectando..."; }
+        try {
+          const res = await fetch(API + "/anythingllm/mcp-write", {
+            method: "POST",
+            headers: { ...PRIVILEGED_HEADERS, "Content-Type": "application/json" },
+            signal: AbortSignal.timeout(20000),
+          });
+          const data = await res.json();
+          if (!res.ok || !data.success) throw new Error(data.output || "Falha ao integrar.");
+          showToast("✅ MCP do Mestre registrado no AnythingLLM.", "var(--accent2)");
+          openAnythingllmMenu(true);
+        } catch (err) {
+          showToast("❌ " + err.message, "#f85149");
+          if (btn) { btn.disabled = false; btn.textContent = "🔌 Conectar MCP do Mestre"; }
+        }
+      }
+      async function openAnythingllmMenu(refresh) {
+        let box = document.getElementById("allmModal");
+        if (!box) {
+          box = document.createElement("div");
+          box.id = "allmModal";
+          box.setAttribute("role", "dialog");
+          box.setAttribute("aria-label", "Integração AnythingLLM");
+          box.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:9999;display:flex;align-items:center;justify-content:center";
+          box.addEventListener("click", (e) => { if (e.target === box) box.remove(); });
+          document.body.appendChild(box);
+        }
+        box.innerHTML = '<div style="background:var(--card,#161b22);color:var(--text,#e6edf3);border:1px solid #30363d;border-radius:12px;padding:18px;width:min(680px,94vw);max-height:84vh;overflow:auto"><h2 style="margin:0 0 10px">🦙 AnythingLLM · Mestre do PC</h2><p>Consultando…</p></div>';
+        try {
+          const s = refresh ? await allmStatus() : (await Promise.allSettled([new Promise((r) => setTimeout(r, 0)), allmStatus()]))[1];
+          const estado = !s.instalado ? "❌ não instalado (AppData\\Local\\Programs\\AnythingLLM)"
+            : s.mestreConfigurado && s.mestreComToken ? "✅ integrado ao MCP do Mestre" + (s.rodando ? " — app em execução" : "") + (s.outrosServidores ? " (+ " + s.outrosServidores + " outro(s) MCP)" : "")
+            : s.mestreConfigurado ? "🟡 registrado, mas sem token — reconecte"
+            : "⚪ instalado" + (s.rodando ? " e em execução" : "") + " — sem integração MCP ainda";
+          box.firstChild.innerHTML =
+            '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2 style="margin:0">🦙 AnythingLLM · Mestre do PC</h2><button class="btn-open-ps" id="allmClose">✕</button></div>' +
+            '<p style="margin:12px 0 4px"><b>Status:</b> ' + estado + '</p>' +
+            '<div style="background:#1f2430;border:1px solid #30363d;border-radius:8px;padding:10px;margin:10px 0;font-size:.9rem">' +
+            '<b>Como funciona a ponte (nativa, ao vivo):</b>' +
+            '<ul style="margin:6px 0 0 18px"><li>O AnythingLLM carrega o MCP server do Mestre por stdio (<code>mcp-server/index.js</code>), com o token lido do <code>.env.local</code> — nunca exposto ao navegador.</li>' +
+            '<li>Todas as operações do launcher viram <b>tools MCP</b> no AnythingLLM: usar com <code>@agent</code> (Mestre do PC) no chat e nas habilidades (agent flow/custom skills).</li>' +
+            '<li>Aprovações de comandos sensíveis continuam na ponte do Mestre: painel mostra Permitir/Negar.</li></ul></div>' +
+            '<p style="margin:12px 0"><b>Configuração escrita em:</b> <code style="font-size:.8em">' + '<span id="allmPath">%APPDATA%\\anythingllm-desktop\\storage\\plugins\\anythingllm_mcp_servers.json</span>' + '</code></p>' +
+            '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+            (s.instalado && !(s.mestreConfigurado && s.mestreComToken) ? '<button class="btn-open-ps" id="allmAtivar">🔌 Conectar MCP do Mestre</button>' : '') +
+            (s.instalado ? '<button class="btn-open-ps" id="allmRefresh">↻ Atualizar status</button>' : '<a class="btn-open-ps" href="https://anythingllm.com/desktop" target="_blank" rel="noopener noreferrer">Baixar AnythingLLM ↗</a>') +
+            (s.instalado ? '<button class="btn-open-ps" id="allmAbrir">🚀 Abrir AnythingLLM</button>' : "") +
+            '</div>' +
+            '<p style="opacity:.8;margin:12px 0 0;font-size:.85rem">Depois de conectar: no AnythingLLM, aba de configurações → AI Providers → MCP → ative "Mestre do PC" e recarregue o chat.</p>';
+          const close = document.getElementById("allmClose"); if (close) close.addEventListener("click", () => box.remove());
+          const rfr = document.getElementById("allmRefresh"); if (rfr) rfr.addEventListener("click", () => openAnythingllmMenu(true));
+          const atv = document.getElementById("allmAtivar"); if (atv) atv.addEventListener("click", () => anythingllmAtivarMcp(atv));
+          const abr = document.getElementById("allmAbrir");
+          if (abr) abr.addEventListener("click", async () => {
+            try {
+              const res = await fetch(API + "/open-terminal", { method: "POST", headers: { ...PRIVILEGED_HEADERS, "Content-Type": "application/json" }, body: JSON.stringify({ agent: "pwsh" }), signal: AbortSignal.timeout(10000) });
+              const d = await res.json();
+              showToast(d.success ? "✅ Terminal aberto para subir o AnythingsLLM se ele estiver fechado." : "❌ " + (d.output || "Falha."));
+            } catch { showToast("❌ Falha ao abrir o terminal.", "#f85149"); }
+          });
+        } catch (err) {
+          box.firstChild.innerHTML = '<h2>🦙 AnythingLLM · Mestre do PC</h2><p>❌ ' + String(err.message || err) + '</p><button class="btn-open-ps" onclick="document.getElementById(\'allmModal\').remove()">✕ Fechar</button>';
+        }
+      }
+      async function installCliAgent(id, btn) {
+        if (serverOnline === false) { showToast("ℹ️ Inicie o Launcher primeiro.", "#00d4ff"); checkServer(); return; }
+        if (btn) { btn.disabled = true; btn.textContent = "⏳ Iniciando..."; }
+        showToast("🛠 Preparando instalador...", "#00d4ff");
+        try {
+          const res = await fetch(API + "/cli-agents/install", {
+            method: "POST",
+            headers: { ...PRIVILEGED_HEADERS, "Content-Type": "application/json" },
+            body: JSON.stringify({ id }),
+            signal: AbortSignal.timeout(30000),
+          });
+          const data = await res.json();
+          if (!res.ok || !data.success) throw new Error(data.output || "Falha ao abrir o instalador.");
+          showToast("🛠 Terminal do instalador aberto — acompanhe lá e clique ↻ Atualizar ao terminar.", "var(--accent2)");
+        } catch (err) {
+          showToast("❌ " + err.message, "#f85149");
+        }
+        if (btn) { btn.disabled = false; btn.textContent = "⬇️ Instalar"; }
+      }
       // ===== MENU DE AGENTES CLI =====
       // Lista vem de GET /cli-agents (scripts/cli-agents.ps1 -Action status-json).
       // Instalado: botão Abrir. Ausente: link oficial de instalação (o Mestre nunca instala sozinho).
@@ -2817,16 +2910,18 @@
           const linhas = data.agents.map((a) => {
             const acao = a.instalado
               ? '<button class="btn-open-ps" data-agent="' + esc(a.id) + '">Abrir</button>'
-              : (a.instalar ? '<a href="' + esc(a.instalar) + '" target="_blank" rel="noopener noreferrer">Como instalar ↗</a>' : "—");
+              : (a.instalar_cmd ? '<button class="btn-open-ps" data-instalar="' + esc(a.id) + '">⬇️ Instalar</button> ' : "") +
+                (a.instalar ? '<a href="' + esc(a.instalar) + '" target="_blank" rel="noopener noreferrer">Como instalar ↗</a>' : "—");
             return '<tr><td style="padding:6px 8px"><b>' + esc(a.nome) + '</b></td><td style="padding:6px 8px">' +
               (a.instalado ? "✅ " + esc(a.versao || "instalado") : "⚪ não instalado") +
               '</td><td style="padding:6px 8px"><code>' + esc(a.comando) + '</code></td><td style="padding:6px 8px">' + acao + "</td></tr>";
           }).join("");
           const instalados = data.agents.filter((a) => a.instalado).length;
           box.firstChild.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2 style="margin:0">🧰 Agentes CLI</h2><span>' + instalados + " de " + data.agents.length + ' instalados</span><span><button class="btn-open-ps" id="cliAgentsRefresh">↻ Atualizar</button> <button class="btn-open-ps" id="cliAgentsClose">✕</button></span></div>' +
-            '<p style="opacity:.8;margin:8px 0">Abrir usa o terminal na pasta do projeto. Nada é instalado automaticamente.</p>' +
+            '<p style="opacity:.8;margin:8px 0">Abrir usa o terminal na pasta do projeto. "Instalar" roda o comando oficial do catálogo num terminal visível — só pelo seu clique; nada roda de forma automática ou escondida.</p>' +
             '<table style="width:100%;border-collapse:collapse"><thead><tr><th align="left">Agente</th><th align="left">Status</th><th align="left">Comando</th><th align="left"></th></tr></thead><tbody>' + linhas + "</tbody></table>";
           box.querySelectorAll("button[data-agent]").forEach((b) => b.addEventListener("click", () => openAgent(b.dataset.agent)));
+          box.querySelectorAll("button[data-instalar]").forEach((b) => b.addEventListener("click", () => installCliAgent(b.dataset.instalar, b)));
           box.querySelector("#cliAgentsRefresh").addEventListener("click", () => openCliAgentsMenu(true));
           box.querySelector("#cliAgentsClose").addEventListener("click", () => box.remove());
         } catch (err) {

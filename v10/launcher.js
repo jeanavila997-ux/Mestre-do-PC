@@ -125,7 +125,8 @@ const MAX_CONCURRENT_JOBS = 3;
 const JOB_TIMEOUT_MS = 15 * 60 * 1000;
 const JOB_RETENTION_MS = 30 * 60 * 1000;
 const MAX_CMD_LENGTH = 32768;
-// Agentes CLI do menu (mesmos ids do catálogo em scripts/cli-agents.ps1). Nunca instala nada.
+// Agentes CLI do menu (mesmos ids do catálogo em scripts/cli-agents.ps1).
+// Instalar existe e é explícito: só dispara por clique do painel, abrindo o terminal com o comando oficial.
 const CLI_AGENT_IDS = ["claude","opencode","codex","gemini","qwen","aider","copilot","cursor","grok","dsh","hermes","goose","kilo","cline","crush","pi","antigravity","ori","openhands","interpreter","continue","plandex","kimi","gptme","kiro","amp","droid","omp"];
 let cliAgentsCache = { at: 0, data: null };
 // Ordem: MESTRE_PWSH_PATH real, MSI em Program Files\PowerShell\7, pacote da
@@ -1405,6 +1406,126 @@ function guardLocalModelPull(body) {
       if (!agents) return sendJson(res, 503, { success: false, output: mensagemFalhaAgentesCli(shell) }, allowedOrigin);
       cliAgentsCache = { at: Date.now(), data: agents };
       return sendJson(res, 200, { success: true, agents }, allowedOrigin);
+    }
+
+    // Instalador dos agentes CLI: abre o terminal com o comando oficial do
+    // catálogo (cli-agents.ps1 -Action install -Id <id>). O clique do painel é
+    // a escolha explícita do usuário; nada instala escondido ou automático.
+    if (path === "/cli-agents/install" && req.method === "POST") {
+      if (!isAuthorized(req)) return sendJson(res, 403, { success: false, output: "Cliente não autorizado." }, allowedOrigin);
+      const body = await readBody(req, 4 * 1024);
+      const id = String(body.id || "").toLowerCase();
+      if (!CLI_AGENT_IDS.includes(id)) return sendJson(res, 400, { success: false, output: "Agente desconhecido: " + id }, allowedOrigin);
+      const conhecido = Array.isArray(cliAgentsCache.data) ? cliAgentsCache.data.find((item) => item.id === id) : null;
+      if (!conhecido) return sendJson(res, 503, { success: false, output: "Lista de agentes desatualizada; abra o menu e clique em Atualizar." }, allowedOrigin);
+      if (!conhecido.instalar_cmd) return sendJson(res, 400, { success: false, output: (conhecido.nome || id) + " não tem instalador de um clique no catálogo; use o link oficial." }, allowedOrigin);
+      const script = join(PROJECT_DIR, "scripts", "cli-agents.ps1");
+      const shell = resolvePwsh();
+      const result = await new Promise((resolveInstall) => {
+        let out = "";
+        const child = spawn(shell, ["-NoProfile", "-File", script, "-Action", "install", "-Id", id], {
+          windowsHide: true,
+          env: { ...process.env, MESTRE_PROJETO_PATH: PROJECT_DIR },
+        });
+        const timer = setTimeout(() => { try { child.kill(); } catch {} resolveInstall({ ok: false, output: out.trim() }); }, 20000);
+        child.stdout.on("data", (d) => (out += d.toString("utf8")));
+        child.on("error", () => { clearTimeout(timer); resolveInstall({ ok: false, output: out.trim() }); });
+        child.on("close", (code) => { clearTimeout(timer); resolveInstall({ ok: code === 0, output: out.trim() }); });
+      });
+      if (!result.ok) return sendJson(res, 500, { success: false, output: result.output || "Falha ao abrir o instalador." }, allowedOrigin);
+      cliAgentsCache = { at: 0, data: null };
+      return sendJson(res, 200, { success: true, output: "Terminal do instalador aberto — acompanhe lá e clique ↻ Atualizar ao terminar." }, allowedOrigin);
+    }
+
+    // ===== AnythingLLM (integração nativa) =====
+    // O AnythingLLM Desktop carrega servidores MCP de
+    // %APPDATA%\anythingllm-desktop\storage\plugins\anythingllm_mcp_servers.json.
+    // A integração registra o MCP server do Mestre (stdio) ali, com o token
+    // local lido server-side — o token NUNCA é enviado ao navegador.
+    const ALLM_CONFIG_PATH = () => {
+      const roaming = process.env.APPDATA || join(process.env.USERPROFILE || "", "AppData", "Roaming");
+      return join(roaming, "anythingllm-desktop", "storage", "plugins", "anythingllm_mcp_servers.json");
+    };
+    const ALLM_EXE_PATH = () => {
+      const local = process.env.LOCALAPPDATA || join(process.env.USERPROFILE || "", "AppData", "Local");
+      return join(local, "Programs", "AnythingLLM", "AnythingLLM.exe");
+    };
+    function allmRodando() {
+      return new Promise((resolveRunning) => {
+        let out = "";
+        const child = spawn("tasklist", ["/FI", "IMAGENAME eq AnythingLLM.exe", "/NH"], { windowsHide: true });
+        child.stdout.on("data", (d) => (out += d.toString("utf8")));
+        child.on("error", () => resolveRunning(false));
+        child.on("close", () => resolveRunning(out.includes("AnythingLLM.exe")));
+      });
+    }
+    function allmLerServidores() {
+      const cfg = ALLM_CONFIG_PATH();
+      if (!existsSync(cfg)) return {};
+      try {
+        const parsed = JSON.parse(readFileSync(cfg, "utf8"));
+        return parsed && typeof parsed.mcpServers === "object" ? parsed.mcpServers : {};
+      } catch {
+        return {};
+      }
+    }
+
+    if (path === "/anythingllm/status" && req.method === "GET") {
+      if (!isAuthorized(req)) return sendJson(res, 403, { success: false, output: "Cliente não autorizado." }, allowedOrigin);
+      const exe = ALLM_EXE_PATH();
+      const servidores = allmLerServidores();
+      const entry = servidores["Mestre do PC"];
+      return sendJson(res, 200, {
+        success: true,
+        instalado: existsSync(exe),
+        rodando: await allmRodando(),
+        configExiste: existsSync(ALLM_CONFIG_PATH()),
+        mestreConfigurado: Boolean(entry),
+        mestreComToken: Boolean(entry && entry.env && entry.env.MESTRE_LOCAL_MCP_TOKEN),
+        outrosServidores: Object.keys(servidores).filter((k) => k !== "Mestre do PC").length,
+      }, allowedOrigin);
+    }
+
+    if (path === "/anythingllm/mcp-write" && req.method === "POST") {
+      if (!isAuthorized(req)) return sendJson(res, 403, { success: false, output: "Cliente não autorizado." }, allowedOrigin);
+      if (!isLocalMcpEnabled()) return sendJson(res, 503, { success: false, output: "Token MCP local ausente (.env.local). Reinicie o launcher para gerar." }, allowedOrigin);
+      const cfg = ALLM_CONFIG_PATH();
+      let content = {};
+      try {
+        if (existsSync(cfg)) {
+          const parsed = JSON.parse(readFileSync(cfg, "utf8"));
+          if (parsed && typeof parsed === "object") content = parsed;
+        }
+      } catch {
+        content = {}; // arquivo corrompido: preserva no backup e recria
+      }
+      // Backup único da primeira integração, para reverter se preciso.
+      const bak = cfg + ".pre-mestre"
+      if (!existsSync(bak) && existsSync(cfg)) {
+        try { writeFileSync(bak, readFileSync(cfg, "utf8")); } catch { /* segue */ }
+      }
+      content.mcpServers = content.mcpServers && typeof content.mcpServers === "object" ? content.mcpServers : {};
+      content.mcpServers["Mestre do PC"] = {
+        description: "Integração nativa com o Mestre do PC: todas as operações do launcher aparecem como tools MCP no AnythingLLM (stdio).",
+        command: process.execPath,
+        args: [join(PROJECT_DIR, "mcp-server", "index.js")],
+        env: {
+          MESTRE_BASE_URL: "http://127.0.0.1:7777",
+          MESTRE_PROJETO_PATH: PROJECT_DIR,
+          MESTRE_LOCAL_MCP_TOKEN: process.env.MESTRE_LOCAL_MCP_TOKEN,
+        },
+      };
+      await mkdir(dirname(cfg), { recursive: true });
+      writeFileSync(cfg, JSON.stringify(content, null, 2));
+      try {
+        await auditLog(AuditLevel.INFO, "anythingllm-mcp-integrado", { cfg, servidores: Object.keys(content.mcpServers).length });
+      } catch { /* segue */ }
+      return sendJson(res, 200, {
+        success: true,
+        output: "Integração escrita. No AnythingLLM: Settings → AI Providers → MCP → ative \"Mestre do PC\", depois use @agent no chat.",
+        cfg,
+        servidores: Object.keys(content.mcpServers),
+      }, allowedOrigin);
     }
 
     if (path === "/open-terminal" && req.method === "POST") {

@@ -2779,6 +2779,7 @@ except:
 
 from PIL import Image as PILImage
 from typesafe_sdk import Box, Image, TypeSafeClient
+import io
 
 img_path = sys.argv[1]
 instrucao = sys.argv[2]
@@ -2790,6 +2791,13 @@ if min(w, h) < 280:
     canvas.paste(img, ((512 - w) // 2, (512 - h) // 2), img)
     img = canvas
 
+if max(img.size) > 1568:
+    r = 1568.0 / max(img.size)
+    img = img.resize((round(img.size[0] * r), round(img.size[1] * r)))
+
+buf = io.BytesIO()
+img.save(buf, format="PNG")
+
 with TypeSafeClient(
     model="jev-1.14.0",
     headers={"TypeSafe-Danger-Zone-Images": "true"},
@@ -2797,16 +2805,18 @@ with TypeSafeClient(
     retry=None,
 ) as client:
     resp = client.system_one(
-        state={"print": Image(img)},
+        state={"print": Image(buf.getvalue())},
         questions={"alvo": Box(instructions=instrucao)},
     )
 
-box = resp.boxes.get("alvo")
+ans = resp.answers.get("alvo")
+has_box = ans is not None and ans.type == "box"
+box = ans.box if has_box else None
 result = {
-    "encontrado": !!box,
+    "encontrado": has_box,
     "bbox": {"top": box.top, "bottom": box.bottom, "left": box.left, "right": box.right} if box else None,
-    "confidence": box.confidence if box else 0,
-    "usage": {"input": resp.usage.input_tokens, "output": resp.usage.output_tokens}
+    "confidence": ans.confidence if (has_box and ans.confidence is not None) else 0,
+    "usage": {"input": resp.usage.input_tokens or 0, "output": resp.usage.output_tokens or 0}
 }
 print(json.dumps(result, ensure_ascii=False))
 `
