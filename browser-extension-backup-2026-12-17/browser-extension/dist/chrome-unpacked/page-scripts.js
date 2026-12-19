@@ -234,7 +234,7 @@ export function pageToMarkdown() {
         continue;
       }
       if (tag === "table") {
-        const linhas = [...el.rows].slice(0, 200).map((r) => [...r.cells].map((c) => texto(c).replace(/\|/g, "\\|").replace(/\n/g, " ")));
+        const linhas = [...el.rows].slice(0, 200).map((r) => [...r.cells].map((c) => texto(c).replace(/\\/g, "\\\\").replace(/\|/g, "\\|").replace(/\n/g, " ")));
         if (linhas.length) {
           const largura = Math.max(...linhas.map((l) => l.length));
           const cab = linhas[0].concat(Array(Math.max(0, largura - linhas[0].length)).fill(""));
