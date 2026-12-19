@@ -9,8 +9,10 @@
 
 .DESCRIPTION
   Catálogo único ($Agentes): cada agente tem detecção (se está instalado), versão,
-  comando para abrir e link de instalação. O menu NUNCA instala nada sozinho: agente
-  ausente devolve o link oficial para o usuário instalar se quiser.
+  comando para abrir, link de instalação e instalar_cmd (comando oficial de Windows,
+  conferido em docs/agentes-cli.json). O menu nunca instala nada escondido: o botão
+  "Instalar" do painel é escolha explícita do usuário e só abre um terminal com o
+  comando oficial; agente sem instalar_cmd devolve só o link.
 
 .EXAMPLE
   pwsh -NoProfile -File .\scripts\cli-agents.ps1 -Action status
@@ -22,6 +24,7 @@ param(
   [ValidateSet(
     'status',
     'status-json',
+    'install',
     'install-opencode',
     'install-qwen',
     'llamacpp-status',
@@ -29,7 +32,8 @@ param(
     'grok', 'dsh', 'hermes', 'goose', 'kilo', 'cline', 'crush', 'pi',
     'antigravity', 'ori', 'openhands', 'interpreter', 'continue', 'plandex', 'kimi', 'gptme', 'kiro', 'amp', 'droid', 'omp'
   )]
-  [string] $Action
+  [string] $Action,
+  [string] $Id
 )
 
 $ErrorActionPreference = 'Continue'
@@ -37,36 +41,37 @@ $Project = if ($env:MESTRE_PROJETO_PATH) { $env:MESTRE_PROJETO_PATH } else {
   Split-Path -Parent (Split-Path -Parent $PSCommandPath)
 }
 
-# id = nome da ação/rota; cmds = executáveis procurados (em ordem); abrir = linha de comando no terminal.
+# id = nome da ação/rota; cmds = executáveis procurados (em ordem); abrir = linha de comando no terminal;
+# instalar = link oficial; instalar_cmd = comando oficial de instalação no Windows (fonte: docs/agentes-cli.json).
 $Agentes = @(
-  [ordered]@{ id = 'claude';   nome = 'Claude Code';        cmds = @('claude');                 abrir = 'claude';   instalar = 'https://github.com/anthropics/claude-code' }
-  [ordered]@{ id = 'opencode'; nome = 'OpenCode';           cmds = @('opencode');               abrir = 'opencode'; instalar = 'https://github.com/anomalyco/opencode' }
-  [ordered]@{ id = 'codex';    nome = 'Codex CLI (OpenAI)'; cmds = @('codex');                  abrir = 'codex';    instalar = 'https://github.com/openai/codex' }
-  [ordered]@{ id = 'gemini';   nome = 'Gemini CLI';         cmds = @('gemini');                 abrir = 'gemini';   instalar = 'https://github.com/google-gemini/gemini-cli' }
-  [ordered]@{ id = 'qwen';     nome = 'Qwen Code';          cmds = @('qwen');                   abrir = 'qwen';     instalar = 'https://github.com/QwenLM/qwen-code' }
-  [ordered]@{ id = 'aider';    nome = 'Aider';              cmds = @('aider');                  abrir = 'aider';    instalar = 'https://github.com/Aider-AI/aider' }
-  [ordered]@{ id = 'copilot';  nome = 'GitHub Copilot CLI'; cmds = @('copilot');                abrir = 'copilot';  instalar = 'https://github.com/github/copilot-cli' }
-  [ordered]@{ id = 'cursor';   nome = 'Cursor Agent';       cmds = @('cursor-agent');           abrir = 'cursor-agent'; instalar = 'https://cursor.com/cli' }
-  [ordered]@{ id = 'grok';     nome = 'Grok CLI';           cmds = @('grok');                   abrir = 'grok';     instalar = 'https://github.com/xai-org/grok-build' }
-  [ordered]@{ id = 'dsh';      nome = 'DeepSeek Harness (dsh)'; cmds = @('dsh');                abrir = 'dsh';      instalar = 'https://github.com/deepseek-ai/deepseek-harness' }
-  [ordered]@{ id = 'hermes';   nome = 'Hermes Agent';       cmds = @('hermes');                 abrir = 'hermes';   instalar = 'https://github.com/NousResearch/hermes-agent' }
-  [ordered]@{ id = 'goose';    nome = 'Goose';              cmds = @('goose');                  abrir = 'goose session'; instalar = 'https://github.com/aaif-goose/goose' }
-  [ordered]@{ id = 'kilo';     nome = 'Kilo Code CLI';      cmds = @('kilo', 'kilocode');       abrir = 'kilo'; instalar = 'https://github.com/Kilo-Org/kilocode' }
-  [ordered]@{ id = 'cline';    nome = 'Cline CLI';          cmds = @('cline');                  abrir = 'cline';    instalar = 'https://github.com/cline/cline' }
-  [ordered]@{ id = 'crush';    nome = 'Crush (Charm)';      cmds = @('crush');                  abrir = 'crush';    instalar = 'https://github.com/charmbracelet/crush' }
-  [ordered]@{ id = 'pi';       nome = 'Pi Coding Agent';    cmds = @('pi');                     abrir = 'pi';       instalar = 'https://github.com/earendil-works/pi' }
-  [ordered]@{ id = 'antigravity'; nome = 'Antigravity CLI (agy)'; cmds = @('agy'); abrir = 'agy'; instalar = 'https://github.com/google-antigravity/antigravity-cli' }
-  [ordered]@{ id = 'ori'; nome = 'Ori (OpenRouter)'; cmds = @('ori'); abrir = 'ori code'; instalar = 'https://github.com/OpenRouterLabs/ori-releases' }
-  [ordered]@{ id = 'openhands'; nome = 'OpenHands'; cmds = @('openhands'); abrir = 'openhands'; instalar = 'https://github.com/OpenHands/OpenHands' }
-  [ordered]@{ id = 'interpreter'; nome = 'Open Interpreter'; cmds = @('interpreter'); abrir = 'interpreter'; instalar = 'https://github.com/openinterpreter/openinterpreter' }
-  [ordered]@{ id = 'continue'; nome = 'Continue CLI (cn)'; cmds = @('cn'); abrir = 'cn'; instalar = 'https://github.com/continuedev/continue' }
-  [ordered]@{ id = 'plandex'; nome = 'Plandex'; cmds = @('plandex'); abrir = 'plandex'; instalar = 'https://github.com/plandex-ai/plandex' }
-  [ordered]@{ id = 'kimi'; nome = 'Kimi Code'; cmds = @('kimi'); abrir = 'kimi'; instalar = 'https://github.com/MoonshotAI/kimi-code' }
-  [ordered]@{ id = 'gptme'; nome = 'gptme'; cmds = @('gptme'); abrir = 'gptme'; instalar = 'https://github.com/gptme/gptme' }
-  [ordered]@{ id = 'kiro'; nome = 'Kiro CLI'; cmds = @('kiro-cli'); abrir = 'kiro-cli'; instalar = 'https://github.com/kirodotdev/Kiro' }
-  [ordered]@{ id = 'amp'; nome = 'Amp'; cmds = @('amp'); abrir = 'amp'; instalar = 'https://ampcode.com' }
-  [ordered]@{ id = 'droid'; nome = 'Droid (Factory)'; cmds = @('droid'); abrir = 'droid'; instalar = 'https://github.com/Factory-AI/factory' }
-  [ordered]@{ id = 'omp';      nome = 'OMP';                cmds = @('omp');                    abrir = 'omp --model qwen2.5-coder:3b-instruct'; instalar = '' }
+  [ordered]@{ id = 'claude';   nome = 'Claude Code';        cmds = @('claude');                 abrir = 'claude';   instalar = 'https://github.com/anthropics/claude-code'; instalar_cmd = 'irm https://claude.ai/install.ps1 | iex' }
+  [ordered]@{ id = 'opencode'; nome = 'OpenCode';           cmds = @('opencode');               abrir = 'opencode'; instalar = 'https://github.com/anomalyco/opencode'; instalar_cmd = 'npm install -g @opencode/cli' }
+  [ordered]@{ id = 'codex';    nome = 'Codex CLI (OpenAI)'; cmds = @('codex');                  abrir = 'codex';    instalar = 'https://github.com/openai/codex'; instalar_cmd = 'npm i -g @openai/codex' }
+  [ordered]@{ id = 'gemini';   nome = 'Gemini CLI';         cmds = @('gemini');                 abrir = 'gemini';   instalar = 'https://github.com/google-gemini/gemini-cli'; instalar_cmd = 'npm i -g @google/gemini-cli' }
+  [ordered]@{ id = 'qwen';     nome = 'Qwen Code';          cmds = @('qwen');                   abrir = 'qwen';     instalar = 'https://github.com/QwenLM/qwen-code'; instalar_cmd = 'npm i -g @qwen-code/qwen-code' }
+  [ordered]@{ id = 'aider';    nome = 'Aider';              cmds = @('aider');                  abrir = 'aider';    instalar = 'https://github.com/Aider-AI/aider'; instalar_cmd = 'irm https://aider.chat/install.ps1 | iex' }
+  [ordered]@{ id = 'copilot';  nome = 'GitHub Copilot CLI'; cmds = @('copilot');                abrir = 'copilot';  instalar = 'https://github.com/github/copilot-cli'; instalar_cmd = 'npm i -g @github/copilot' }
+  [ordered]@{ id = 'cursor';   nome = 'Cursor Agent';       cmds = @('cursor-agent');           abrir = 'cursor-agent'; instalar = 'https://cursor.com/cli'; instalar_cmd = "irm 'https://cursor.com/install?win32=true' | iex" }
+  [ordered]@{ id = 'grok';     nome = 'Grok CLI';           cmds = @('grok');                   abrir = 'grok';     instalar = 'https://github.com/xai-org/grok-build'; instalar_cmd = 'npm install -g @xai-official/grok' }
+  [ordered]@{ id = 'dsh';      nome = 'DeepSeek Harness (dsh)'; cmds = @('dsh');                abrir = 'dsh';      instalar = 'https://github.com/deepseek-ai/deepseek-harness'; instalar_cmd = 'npm install -g @deepseek-ai/dsh' }
+  [ordered]@{ id = 'hermes';   nome = 'Hermes Agent';       cmds = @('hermes');                 abrir = 'hermes';   instalar = 'https://github.com/NousResearch/hermes-agent'; instalar_cmd = 'iex (irm https://hermes-agent.nousresearch.com/install.ps1)' }
+  [ordered]@{ id = 'goose';    nome = 'Goose';              cmds = @('goose');                  abrir = 'goose session'; instalar = 'https://github.com/aaif-goose/goose'; instalar_cmd = 'Invoke-WebRequest -Uri "https://github.com/aaif-goose/goose/releases/download/stable/download_cli.ps1" -OutFile "$env:TEMP\download_cli.ps1"; & "$env:TEMP\download_cli.ps1"' }
+  [ordered]@{ id = 'kilo';     nome = 'Kilo Code CLI';      cmds = @('kilo', 'kilocode');       abrir = 'kilo'; instalar = 'https://github.com/Kilo-Org/kilocode'; instalar_cmd = 'npm install -g @kilocode/cli' }
+  [ordered]@{ id = 'cline';    nome = 'Cline CLI';          cmds = @('cline');                  abrir = 'cline';    instalar = 'https://github.com/cline/cline'; instalar_cmd = 'npm i -g cline' }
+  [ordered]@{ id = 'crush';    nome = 'Crush (Charm)';      cmds = @('crush');                  abrir = 'crush';    instalar = 'https://github.com/charmbracelet/crush'; instalar_cmd = 'winget install --id charmbracelet.crush -e --accept-package-agreements --accept-source-agreements' }
+  [ordered]@{ id = 'pi';       nome = 'Pi Coding Agent';    cmds = @('pi');                     abrir = 'pi';       instalar = 'https://github.com/earendil-works/pi'; instalar_cmd = 'npm install -g --ignore-scripts @earendil-works/pi-coding-agent' }
+  [ordered]@{ id = 'antigravity'; nome = 'Antigravity CLI (agy)'; cmds = @('agy'); abrir = 'agy'; instalar = 'https://github.com/google-antigravity/antigravity-cli'; instalar_cmd = 'irm https://antigravity.google/cli/install.ps1 | iex' }
+  [ordered]@{ id = 'ori'; nome = 'Ori (OpenRouter)'; cmds = @('ori'); abrir = 'ori code'; instalar = 'https://github.com/OpenRouterLabs/ori-releases'; instalar_cmd = 'irm https://openrouter.ai/labs/ori/install.ps1 | iex' }
+  [ordered]@{ id = 'openhands'; nome = 'OpenHands'; cmds = @('openhands'); abrir = 'openhands'; instalar = 'https://github.com/OpenHands/OpenHands'; instalar_cmd = '' }
+  [ordered]@{ id = 'interpreter'; nome = 'Open Interpreter'; cmds = @('interpreter'); abrir = 'interpreter'; instalar = 'https://github.com/openinterpreter/openinterpreter'; instalar_cmd = 'irm https://www.openinterpreter.com/install.ps1 | iex' }
+  [ordered]@{ id = 'continue'; nome = 'Continue CLI (cn)'; cmds = @('cn'); abrir = 'cn'; instalar = 'https://github.com/continuedev/continue'; instalar_cmd = 'irm https://raw.githubusercontent.com/continuedev/continue/main/extensions/cli/scripts/install.ps1 | iex' }
+  [ordered]@{ id = 'plandex'; nome = 'Plandex'; cmds = @('plandex'); abrir = 'plandex'; instalar = 'https://github.com/plandex-ai/plandex'; instalar_cmd = '' }
+  [ordered]@{ id = 'kimi'; nome = 'Kimi Code'; cmds = @('kimi'); abrir = 'kimi'; instalar = 'https://github.com/MoonshotAI/kimi-code'; instalar_cmd = 'irm https://code.kimi.com/kimi-code/install.ps1 | iex' }
+  [ordered]@{ id = 'gptme'; nome = 'gptme'; cmds = @('gptme'); abrir = 'gptme'; instalar = 'https://github.com/gptme/gptme'; instalar_cmd = 'uv tool install gptme' }
+  [ordered]@{ id = 'kiro'; nome = 'Kiro CLI'; cmds = @('kiro-cli'); abrir = 'kiro-cli'; instalar = 'https://github.com/kirodotdev/Kiro'; instalar_cmd = "irm 'https://cli.kiro.dev/install.ps1' | iex" }
+  [ordered]@{ id = 'amp'; nome = 'Amp'; cmds = @('amp'); abrir = 'amp'; instalar = 'https://ampcode.com'; instalar_cmd = 'irm https://ampcode.com/install.ps1 | iex' }
+  [ordered]@{ id = 'droid'; nome = 'Droid (Factory)'; cmds = @('droid'); abrir = 'droid'; instalar = 'https://github.com/Factory-AI/factory'; instalar_cmd = 'irm https://app.factory.ai/cli/windows | iex' }
+  [ordered]@{ id = 'omp';      nome = 'OMP';                cmds = @('omp');                    abrir = 'omp --model qwen2.5-coder:3b-instruct'; instalar = ''; instalar_cmd = '' }
 )
 
 function Find-Cmd([string]$Name) {
@@ -91,7 +96,7 @@ function Get-AgentStatus {
   $base = foreach ($a in $Agentes) {
     $path = $null; $cmd = $null
     foreach ($n in $a.cmds) { $path = Find-Cmd $n; if ($path) { $cmd = $n; break } }
-    [pscustomobject]@{ id = $a.id; nome = $a.nome; instalado = [bool]$path; caminho = $path; comando = $a.abrir; instalar = $a.instalar; versao = $null }
+    [pscustomobject]@{ id = $a.id; nome = $a.nome; instalado = [bool]$path; caminho = $path; comando = $a.abrir; instalar = $a.instalar; instalar_cmd = $a.instalar_cmd; versao = $null }
   }
   # Windows PowerShell 5.1 não tem ForEach-Object -Parallel. A lista ainda sai;
   # a versão fica em branco e o menu mostra "instalado".
@@ -220,6 +225,23 @@ switch ($Action) {
     if ($srv) { Write-Host "llama-server: $srv" } else { Write-Host "llama-server nao esta no PATH. Suba o servidor e aponte o provedor llama.cpp no painel de chaves." -ForegroundColor Yellow }
     if ($cli) { Write-Host "llama-cli: $cli" }
     Write-Host "No Mestre: Chaves de API -> llama.cpp -> Testar conexao (porta 8080)."
+  }
+
+  'install' {
+    # Só roda quando o usuário clica em "Instalar" no painel (escolha explícita).
+    # Abre um terminal com o comando oficial do catálogo; nada roda escondido aqui.
+    $a = $Agentes | Where-Object { $_.id -eq $Id } | Select-Object -First 1
+    if (-not $a) {
+      Write-Host "Agente nao encontrado no catalogo: $Id" -ForegroundColor Red
+      exit 1
+    }
+    if ([string]::IsNullOrWhiteSpace($a.instalar_cmd)) {
+      Write-Host "$($a.nome) nao tem instalador nativo de Windows aqui. Use o link oficial: $($a.instalar)" -ForegroundColor Yellow
+      exit 1
+    }
+    Write-Host "Instalador oficial do catalogo ($($a.nome)):" -ForegroundColor Cyan
+    Write-Host "  $($a.instalar_cmd)" -ForegroundColor Cyan
+    Open-AgentTerminal "Instalando $($a.nome)" $a.instalar_cmd
   }
 
   default {

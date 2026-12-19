@@ -144,8 +144,12 @@ docs/mcp-clientes/*.local.json
 browser-extension/dist/
 
 # Modelos e artefatos binarios de voz (grandes demais para o git; baixe via Voicebox)
+*.iso
 kokoro-v1.0.onnx
 voices-v1.0.bin
 *.wav
 o.id
+
+# Saidas geradas por IA no site de landing (resultados experimentais)
+Mestre-do-PC-Landing/AI Master results/
 
