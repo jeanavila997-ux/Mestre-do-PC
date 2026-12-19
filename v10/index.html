@@ -1062,6 +1062,12 @@
               <button class="btn-open-ps btn-ia-local" onclick="mestreChat.open()">🤖 IA Local</button>
             </div>
           </section>
+          <section class="command-group" aria-label="Servidores">
+            <span class="command-group-label">Servidores</span>
+            <div class="command-group-actions">
+              <button class="btn-open-ps" onclick="openMcpServersMenu()" title="Catálogo vivo de servidores MCP (github.com/topics/mcp-server) e servidores oficiais — adicione ao AnythingLLM por clique">🖥️ Servidores MCP</button>
+            </div>
+          </section>
           <section class="command-group" aria-label="Sistema">
             <span class="command-group-label">Sistema</span>
             <div class="command-group-actions">
@@ -2865,6 +2871,103 @@
           });
         } catch (err) {
           box.firstChild.innerHTML = '<h2>🦙 AnythingLLM · Mestre do PC</h2><p>❌ ' + String(err.message || err) + '</p><button class="btn-open-ps" onclick="document.getElementById(\'allmModal\').remove()">✕ Fechar</button>';
+        }
+      }
+      // ===== MENU DE SERVIDORES MCP =====
+      async function openMcpServersMenu(refresh) {
+        if (serverOnline === false) { showToast("ℹ️ Inicie o Launcher primeiro.", "#00d4ff"); checkServer(); return; }
+        let box = document.getElementById("mcpServersModal");
+        if (!box) {
+          box = document.createElement("div");
+          box.id = "mcpServersModal";
+          box.setAttribute("role", "dialog");
+          box.setAttribute("aria-label", "Servidores MCP");
+          box.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:9999;display:flex;align-items:center;justify-content:center";
+          box.addEventListener("click", (e) => { if (e.target === box) box.remove(); });
+          document.body.appendChild(box);
+        }
+        box.innerHTML = '<div style="background:var(--card,#161b22);color:var(--text,#e6edf3);border:1px solid #30363d;border-radius:12px;padding:18px;width:min(860px,94vw);max-height:86vh;overflow:auto"><h2 style="margin:0 0 10px">🖥️ Servidores MCP</h2><p>Consultando o GitHub…</p></div>';
+        try {
+          const res = await fetch(API + "/mcp-servers" + (refresh ? "?refresh=1" : ""), { headers: PRIVILEGED_HEADERS, signal: AbortSignal.timeout(30000) });
+          const data = await res.json();
+          if (!res.ok || !data.success) throw new Error(data.output || "Falha ao listar os servidores MCP.");
+          const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+          const linhaCurado = (s) => {
+            const add = data.servidoresInstalados.includes(s.nome)
+              ? '<button class="btn-open-ps" disabled title="Já está registrado no AnythingLLM">✔ registrado</button>'
+              : '<button class="btn-open-ps" data-mcp-add="' + esc(s.id) + '">➕ Adicionar</button>';
+            const instalar = s.instalado
+              ? '<button class="btn-open-ps" data-mcp-inst="' + esc(s.id) + '" data-acao="uninstall" title="Remover o pacote do gerenciador">🗑️ Desinstalar</button>'
+              : '<button class="btn-open-ps" data-mcp-inst="' + esc(s.id) + '" data-acao="install" title="' + esc("Instala " + (s.npmPkg || s.uvPkg || "") + " num terminal visível") + '">⬇️ Instalar</button>';
+            const repo = s.repo
+              ? '<a class="btn-open-ps" href="' + esc(s.repo) + '" target="_blank" rel="noopener noreferrer">🔗 Repositório</a>'
+              : "—";
+            const status = s.instalado ? '<span style="color:var(--ok,#4ade80)">✔ instalado</span>' : '⚪ não instalado';
+            return '<tr><td style="padding:6px 8px"><b>' + esc(s.nome) + "</b><br><span style=\"font-size:.78em;opacity:.85\">" + status + "</span></td>" +
+              '<td style="padding:6px 8px;max-width:240px">' + esc(s.desc) + "</td>" +
+              '<td style="padding:6px 8px"><code style="font-size:.78em">' + esc(s.args[0] || "") + "</code></td>" +
+              '<td style="padding:6px 8px;white-space:nowrap">' + instalar + " " + repo + " " + add + "</td></tr>";
+          };
+          const linhaViva = (s) =>
+            '<tr><td style="padding:6px 8px"><b>' + esc(s.nome) + '</b>' + (s.stars ? ' <span style="opacity:.7;font-size:.8em">⭐ ' + s.stars.toLocaleString("pt-BR") + "</span>" : "") + "</td>" +
+            '<td style="padding:6px 8px;max-width:280px">' + esc(s.desc || "") + '</td><td style="padding:6px 8px"><a href="' + esc(s.repo) + '" target="_blank" rel="noopener noreferrer">🔗 Repositório</a></td><td style="padding:6px 8px">—</td></tr>';
+          box.firstChild.innerHTML =
+            '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2 style="margin:0">🖥️ Servidores MCP</h2>' +
+            '<span><button class="btn-open-ps" id="mcpServersRefresh">↻ Atualizar</button> <button class="btn-open-ps" id="mcpServersClose">✕</button></span></div>' +
+            '<p style="opacity:.8;margin:6px 0 10px">Servidores oficiais (stdio) + em alta no <a href="https://github.com/topics/mcp-server" target="_blank" rel="noopener noreferrer">github.com/topics/mcp-server ↗</a>. "Adicionar" registra o servidor no AnythingLLM pelo seu clique — recarregue o app para subir. Nada é instalado escondido.</p>' +
+            '<table style="width:100%;border-collapse:collapse"><thead><tr><th align="left">Oficial</th><th align="left">Para quê</th><th align="left">Executável</th><th align="left"></th></tr></thead><tbody>' + (data.curados || []).map(linhaCurado).join("") + "</tbody></table>" +
+            '<h3 style="margin:14px 0 6px">🔥 Em alta no tópico (' + (data.vivos || []).length + ')</h3>' +
+            '<table style="width:100%;border-collapse:collapse"><thead><tr><th align="left">Repositório</th><th align="left">Descrição</th><th align="left"></th><th align="left"></th></tr></thead><tbody>' + (data.vivos || []).map(linhaViva).join("") + "</tbody></table>";
+          box.querySelector("#mcpServersRefresh").addEventListener("click", () => openMcpServersMenu(true));
+          box.querySelector("#mcpServersClose").addEventListener("click", () => box.remove());
+          box.querySelectorAll("button[data-mcp-add]").forEach((b) => b.addEventListener("click", () => addMcpServer(b.dataset.mcpAdd, b)));
+          box.querySelectorAll("button[data-mcp-inst]").forEach((b) => b.addEventListener("click", () => instMcpServer(b.dataset.mcpInst, b.dataset.acao, b)));
+        } catch (err) {
+          box.remove();
+          showToast("❌ " + err.message, "#f85149");
+        }
+      }
+      async function addMcpServer(id, btn) {
+        if (serverOnline === false) { showToast("ℹ️ Inicie o Launcher primeiro.", "#00d4ff"); checkServer(); return; }
+        if (btn) { btn.disabled = true; btn.textContent = "⏳ Registrando…"; }
+        try {
+          const res = await fetch(API + "/mcp-servers", { headers: PRIVILEGED_HEADERS, signal: AbortSignal.timeout(15000) });
+          const catalogo = await res.json().catch(() => ({}));
+          const curado = (catalogo.curados || []).find((s) => s.id === id) || null;
+          let envValue = "";
+          if (curado?.envKey) envValue = prompt('O servidor "' + curado.nome + '" precisa de ' + curado.envKey + ". Cole a chave:") || "";
+          const r = await fetch(API + "/anythingllm/mcp-add", {
+            method: "POST",
+            headers: { ...PRIVILEGED_HEADERS, "Content-Type": "application/json" },
+            body: JSON.stringify({ nome: curado?.nome || id, id, envValue }),
+            signal: AbortSignal.timeout(15000),
+          });
+          const data = await r.json();
+          if (!r.ok || !data.success) throw new Error(data.output || "Falha ao registrar o servidor.");
+          showToast("✅ " + String(data.output), "var(--accent2)");
+          openMcpServersMenu(true);
+        } catch (err) {
+          showToast("❌ " + err.message, "#f85149");
+          if (btn) { btn.disabled = false; btn.textContent = "➕ Adicionar"; }
+        }
+      }
+      async function instMcpServer(id, acao, btn) {
+        if (serverOnline === false) { showToast("ℹ️ Inicie o Launcher primeiro.", "#00d4ff"); checkServer(); return; }
+        if (btn) { btn.disabled = true; btn.textContent = "⏳ Preparando…"; }
+        try {
+          const res = await fetch(API + "/mcp-servers/install", {
+            method: "POST",
+            headers: { ...PRIVILEGED_HEADERS, "Content-Type": "application/json" },
+            body: JSON.stringify({ id, acao }),
+            signal: AbortSignal.timeout(20000),
+          });
+          const data = await res.json();
+          if (!res.ok || !data.success) throw new Error(data.output || "Falha ao abrir o terminal.");
+          showToast("🛠️ " + String(data.output), "var(--accent2)");
+          setTimeout(() => openMcpServersMenu(true), 800);
+        } catch (err) {
+          showToast("❌ " + err.message, "#f85149");
+          if (btn) { btn.disabled = false; btn.textContent = acao === "install" ? "⬇️ Instalar" : "🗑️ Desinstalar"; }
         }
       }
       async function installCliAgent(id, btn) {

@@ -1528,6 +1528,138 @@ function guardLocalModelPull(body) {
       }, allowedOrigin);
     }
 
+    // ===== Catálogo de servidores MCP (github.com/topics/mcp-server) =====
+    // Lista viva de repositórios do tópico (API pública do GitHub, sem token,
+    // cache de 10 min) mesclada com o catálogo curado de servidores oficiais.
+    // Nada é instalado escondido: o painel só registra servidores no AnythingLLM
+    // por clique explícito em "Adicionar".
+    let mcpServersCache = { at: 0, data: null };
+    const MCPSERVERS_CURADOS = [
+      { id: "filesystem", nome: "Filesystem (oficial)", exec: "npx", npmPkg: "@modelcontextprotocol/server-filesystem", args: ["-y", "@modelcontextprotocol/server-filesystem", "%USERPROFILE%"], tipo: "stdio", repo: "https://github.com/modelcontextprotocol/servers", desc: "Acesso controlado a arquivos e pastas do PC." },
+      { id: "memory", nome: "Memory (oficial)", exec: "npx", npmPkg: "@modelcontextprotocol/server-memory", args: ["-y", "@modelcontextprotocol/server-memory"], tipo: "stdio", repo: "https://github.com/modelcontextprotocol/servers", desc: "Grafo de memória persistente para o agente lembrar fatos." },
+      { id: "sequential-thinking", nome: "Sequential Thinking (oficial)", exec: "npx", npmPkg: "@modelcontextprotocol/server-sequential-thinking", args: ["-y", "@modelcontextprotocol/server-sequential-thinking"], tipo: "stdio", repo: "https://github.com/modelcontextprotocol/servers", desc: "Raciocínio passo a passo estruturado." },
+      { id: "puppeteer", nome: "Puppeteer (oficial)", exec: "npx", npmPkg: "@modelcontextprotocol/server-puppeteer", args: ["-y", "@modelcontextprotocol/server-puppeteer"], tipo: "stdio", repo: "https://github.com/modelcontextprotocol/servers", desc: "Automação de navegador: navegar, clicar, capturar telas." },
+      { id: "everything", nome: "Everything (oficial)", exec: "npx", npmPkg: "@modelcontextprotocol/server-everything", args: ["-y", "@modelcontextprotocol/server-everything"], tipo: "stdio", repo: "https://github.com/modelcontextprotocol/servers", desc: "Servidor de teste com todas as features MCP." },
+      { id: "github", nome: "GitHub (oficial)", exec: "npx", npmPkg: "@modelcontextprotocol/server-github", args: ["-y", "@modelcontextprotocol/server-github"], tipo: "stdio", envKey: "GITHUB_PERSONAL_ACCESS_TOKEN", repo: "https://github.com/modelcontextprotocol/servers", desc: "Issues, PRs e repos via API do GitHub (exige PAT)." },
+      { id: "brave-search", nome: "Brave Search (oficial)", exec: "npx", npmPkg: "@modelcontextprotocol/server-brave-search", args: ["-y", "@modelcontextprotocol/server-brave-search"], tipo: "stdio", envKey: "BRAVE_API_KEY", repo: "https://github.com/modelcontextprotocol/servers", desc: "Busca na web via API do Brave (exige chave)." },
+      { id: "fetch", nome: "Fetch (oficial)", exec: "uvx", uvPkg: "mcp-server-fetch", args: ["mcp-server-fetch"], tipo: "stdio", repo: "https://github.com/modelcontextprotocol/servers", desc: "Busca e extrai conteúdo de páginas web (precisa uv/uvx)." },
+      { id: "time", nome: "Time (oficial)", exec: "uvx", uvPkg: "mcp-server-time", args: ["mcp-server-time"], tipo: "stdio", repo: "https://github.com/modelcontextprotocol/servers", desc: "Horários, fusos e conversão de tempo." },
+      { id: "context7", nome: "Context7 (Upstash)", exec: "npx", npmPkg: "@upstash/context7-mcp", args: ["-y", "@upstash/context7-mcp"], tipo: "stdio", repo: "https://github.com/upstash/context7", desc: "Documentação atualizada de bibliotecas no prompt." },
+      { id: "desktop-commander", nome: "Desktop Commander", exec: "npx", npmPkg: "@wonderwhy-er/desktop-commander", args: ["-y", "@wonderwhy-er/desktop-commander"], tipo: "stdio", repo: "https://github.com/wonderwhy-er/DesktopCommanderMCP", desc: "Execução de comandos e edição de arquivos locais." },
+    ];
+    function mcpServersDetectarInstalados() {
+      // Uma única chamada npm/uv por refresh; a detecção não precisa ser
+      // instantânea porque fica no cache de 10 min do catálogo.
+      const out = { npm: "", uv: "" };
+      try { out.npm = spawnSync("cmd", ["/c", "npm ls -g --depth=0"], { windowsHide: true, timeout: 20000 }).stdout?.toString() || ""; } catch { /* npm ausente */ }
+      try { out.uv = spawnSync("cmd", ["/c", "uv tool list"], { windowsHide: true, timeout: 10000 }).stdout?.toString() || ""; } catch { /* uv ausente */ }
+      return out;
+    }
+    function allmServerWinCmd(item) {
+      // Windows: npx/uvx precisam do cmd.exe como shim do .cmd.
+      if (!item.exec) return null;
+      const shim = item.exec === "npx" || item.exec === "uvx" ? ["cmd", "/c"] : [];
+      return { command: shim[0] || item.exec, args: shim[1] ? [shim[1], item.exec, ...item.args] : [...item.args] };
+    }
+
+    if (path === "/mcp-servers" && req.method === "GET") {
+      if (!isAuthorized(req)) return sendJson(res, 403, { success: false, output: "Cliente não autorizado." }, allowedOrigin);
+      const fresh = url.searchParams.get("refresh") === "1";
+      if (!fresh && mcpServersCache.data && Date.now() - mcpServersCache.at < 600000) {
+        return sendJson(res, 200, { success: true, ...mcpServersCache.data, cached: true }, allowedOrigin);
+      }
+      let vivos = [];
+      try {
+        const r = await fetch("https://api.github.com/search/repositories?q=topic:mcp-server&sort=stars&order=desc&per_page=12", {
+          headers: { "User-Agent": "MestreDoPC-Panel", Accept: "application/vnd.github+json" },
+          signal: AbortSignal.timeout(8000),
+        });
+        if (r.ok) {
+          const data = await r.json();
+          vivos = (data.items || []).map((it) => ({
+            id: it.name, nome: it.name, owner: it.owner?.login || "",
+            stars: it.stargazers_count, desc: (it.description || "").slice(0, 160), repo: it.html_url,
+          }));
+        }
+      } catch { /* offline: catálogo curado segue */ }
+      const servidoresInstalados = Object.keys(allmLerServidores());
+      let instaladosRaw = null;
+      if (!fresh && mcpServersCache.data?._instaladosRaw) instaladosRaw = mcpServersCache.data._instaladosRaw;
+      if (!instaladosRaw) instaladosRaw = mcpServersDetectarInstalados();
+      const curados = MCPSERVERS_CURADOS.map((s) => ({
+        ...s,
+        instalado: s.npmPkg ? instaladosRaw.npm.includes(s.npmPkg) : Boolean(s.uvPkg && instaladosRaw.uv.includes(s.uvPkg)),
+      }));
+      const data = { curados, vivos, servidoresInstalados, _instaladosRaw: instaladosRaw };
+      mcpServersCache = { at: Date.now(), data };
+      const { _instaladosRaw, ...resposta } = data;
+      return sendJson(res, 200, { success: true, ...resposta }, allowedOrigin);
+    }
+
+    // Instala / desinstala um servidor MCP do catálogo num terminal VISÍVEL.
+    // Mesma política dos agentes CLI: nada roda sem o clique do usuário.
+    if (path === "/mcp-servers/install" && req.method === "POST") {
+      if (!isAuthorized(req)) return sendJson(res, 403, { success: false, output: "Cliente não autorizado." }, allowedOrigin);
+      const body = await readBody(req, 4 * 1024);
+      const id = String(body.id || "");
+      const item = MCPSERVERS_CURADOS.find((s) => s.id === id);
+      if (!item) return sendJson(res, 400, { success: false, output: "Servidor não está no catálogo: " + id }, allowedOrigin);
+      const acao = String(body.acao || "install");
+      if (!["install", "uninstall"].includes(acao)) return sendJson(res, 400, { success: false, output: "Ação inválida: " + acao }, allowedOrigin);
+      const pkg = item.npmPkg || item.uvPkg;
+      if (!pkg) return sendJson(res, 400, { success: false, output: item.nome + " não tem gerenciador configurado; instal manualmente via " + (item.repo || "repositório") }, allowedOrigin);
+      const gerenciador = item.npmPkg ? "npm" : "uv";
+      const cmd = acao === "install"
+        ? (item.npmPkg ? `npm install -g ${pkg}` : `uv tool install ${pkg}`)
+        : (item.npmPkg ? `npm uninstall -g ${pkg}` : `uv tool uninstall ${pkg}`);
+      const titulo = (acao === "install" ? "Instalando " : "Desinstalando ") + item.nome;
+      const inner = `Set-Location -LiteralPath '${PROJECT_DIR.replace(/'/g, "''")}'; Write-Host '=== ${titulo} ===' -ForegroundColor Cyan; Write-Host '$> ${cmd}' -ForegroundColor DarkGray; ${cmd}`;
+      const temWt = spawnSync("cmd", ["/c", "where", "wt"], { windowsHide: true, timeout: 3000 }).status === 0;
+      if (temWt) {
+        spawn("cmd.exe", ["/c", "start", "", "wt.exe", "-d", PROJECT_DIR, "--", resolveShell(), "-NoLogo", "-NoExit", "-Command", inner], { windowsHide: true, detached: true, stdio: "ignore" }).unref();
+      } else {
+        spawn(resolveShell(), ["-NoLogo", "-NoExit", "-Command", inner], { cwd: PROJECT_DIR, detached: true, stdio: "ignore" }).unref();
+      }
+      mcpServersCache = { at: 0, data: null };
+      return sendJson(res, 200, { success: true, output: "Terminal aberto: " + titulo.toLowerCase() + ". Acompanhe lá; depois ↻ Atualizar." }, allowedOrigin);
+    }
+
+    // Adiciona um servidor MCP (stdio) ao AnythingLLM por escolha explícita.
+    if (path === "/anythingllm/mcp-add" && req.method === "POST") {
+      if (!isAuthorized(req)) return sendJson(res, 403, { success: false, output: "Cliente não autorizado." }, allowedOrigin);
+      const body = await readBody(req, 16 * 1024);
+      const nome = String(body.nome || "").trim();
+      // O servidor nunca confia no cliente para o comando: só entradas do
+      // catálogo curado (procuradas pelo id) ganham exec/args aqui.
+      const curado = MCPSERVERS_CURADOS.find((s) => s.id === String(body.id || "")) || null;
+      const win = curado ? allmServerWinCmd(curado) : null;
+      const command = String(win?.command || "").trim();
+      let args = Array.isArray(win?.args) ? [...win.args] : [];
+      if (!nome || nome.length > 80) return sendJson(res, 400, { success: false, output: "Nome do servidor inválido." }, allowedOrigin);
+      if (!command) return sendJson(res, 400, { success: false, output: "Servidor sem comando executável." }, allowedOrigin);
+      const allmCfg = ALLM_CONFIG_PATH();
+      const atual = allmLerServidores();
+      if (atual[nome] && body.force !== true) return sendJson(res, 409, { success: false, output: 'Servidor "' + nome + '" já existe no AnythingLLM (re-envie com force=true para sobrescrever).' }, allowedOrigin);
+      const entry = { description: String(body.description || "Servidor MCP adicionado pelo Mestre do PC."), command, args };
+      const env = {};
+      if (curado?.envKey) {
+        const valor = String(body.envValue || "").trim();
+        if (valor) env[curado.envKey] = valor;
+      }
+      if (curado?.exec === "uvx" && !existsSync(join(process.env.USERPROFILE || "", ".local", "bin", "uvx.exe"))) {
+        entry.description += " (requer uv/uvx instalado)";
+      }
+      if (Object.keys(env).length) entry.env = env;
+      content.mcpServers = content.mcpServers && typeof content.mcpServers === "object" ? content.mcpServers : {};
+      const atual2 = allmLerServidores();
+      content.mcpServers = { ...content.mcpServers, ...atual2, [nome]: entry };
+      writeFileSync(allmCfg, JSON.stringify(content, null, 2));
+      try {
+        await auditLog(AuditLevel.INFO, "anythingllm-mcp-servidor-adicionado", { nome });
+      } catch { /* segue */ }
+      return sendJson(res, 200, { success: true, output: '"' + nome + '" registrado no AnythingLLM. Recarregue o app para ele subir.', servidores: Object.keys(content.mcpServers) }, allowedOrigin);
+    }
+
     if (path === "/open-terminal" && req.method === "POST") {
       if (!isAuthorized(req)) return sendJson(res, 403, { success: false, output: "Cliente não autorizado." }, allowedOrigin);
       const body = await readBody(req, 16 * 1024);
