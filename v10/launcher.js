@@ -8,7 +8,7 @@ import http from "node:http";
 import { spawn, spawnSync } from "node:child_process";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { readFile, mkdir, writeFile } from "node:fs/promises";
-import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, extname, join, resolve, sep } from "node:path";
 import { checkPromptInjection } from "../mcp-server/security.js";
@@ -82,6 +82,42 @@ function loadGeneratedExtensionToken() {
 }
 const EXTENSION_TOKEN_SOURCE = process.env.MESTRE_EXTENSION_TOKEN ? "env" : "gerado";
 const EXTENSION_TOKEN = process.env.MESTRE_EXTENSION_TOKEN || loadGeneratedExtensionToken();
+/**
+ * Cofre das opções da extensão: backup de chrome.storage.local em data/, para
+ * restauração quando o Chrome esvazia o storage do perfil (reset, extensão
+ * reinstalada, limpeza agressiva). Leitura e gravação restritas às origens da
+ * extensão em loopback direto, SEM exigir o token — pois restaurar o token é
+ * justamente o objetivo deste cofre.
+ */
+const CHROME_OPTIONS_VAULT_FILE = join(__dirname, "data", "chrome-settings-backup.json");
+const CHROME_OPTIONS_CHAVES = [
+  "launcherUrl", "extensionToken", "analysisModel", "allowPageAnalysis",
+  "skillsAutoSave", "usarDecisaoAuto", "decisionModel", "embeddingModel",
+  "memoriaAutoConsolidar", "virustotalApiKey",
+];
+function sanitizeChromeOptions(bruto) {
+  if (!bruto || typeof bruto !== "object" || Array.isArray(bruto)) return null;
+  const limpo = {};
+  for (const chave of CHROME_OPTIONS_CHAVES) {
+    const valor = bruto[chave];
+    if (typeof valor === "string" && valor.length <= 4096) limpo[chave] = valor;
+    else if (typeof valor === "boolean") limpo[chave] = valor;
+  }
+  return Object.keys(limpo).length ? limpo : null;
+}
+function readChromeOptionsVault() {
+  try { return sanitizeChromeOptions(JSON.parse(readFileSync(CHROME_OPTIONS_VAULT_FILE, "utf8"))); }
+  catch { return null; }
+}
+function writeChromeOptionsVault(bruto) {
+  const limpo = sanitizeChromeOptions(bruto);
+  if (!limpo) return false;
+  mkdirSync(join(__dirname, "data"), { recursive: true });
+  const tmp = CHROME_OPTIONS_VAULT_FILE + ".tmp";
+  writeFileSync(tmp, JSON.stringify({ ...limpo, atualizado_em: new Date().toISOString() }, null, 2) + "\n", { encoding: "utf8", mode: 0o600 });
+  renameSync(tmp, CHROME_OPTIONS_VAULT_FILE);
+  return true;
+}
 /** ID deterministico de extensao Chrome/Edge a partir da chave publica do manifest. */
 function extensionIdFromKey(base64Key) {
   const der = Buffer.from(String(base64Key || ""), "base64");
@@ -1118,6 +1154,28 @@ function guardLocalModelPull(body) {
         return sendJson(res, 403, { error: "Cliente não autorizado." }, allowedOrigin);
       }
       return sendJson(res, 200, { token: EXTENSION_TOKEN, origem: EXTENSION_TOKEN_SOURCE }, allowedOrigin);
+    }
+
+    // Cofre de opções da extensão: backup/restauração de chrome.storage.local.
+    // Somente a extensão carregada (origem conhecida) em loopback direto; sem
+    // exigir o token, para que a extensão consiga recuperar o próprio token.
+    if (path === "/chrome-options-vault" && (req.method === "GET" || req.method === "POST")) {
+      const originCofre = req.headers.origin || "";
+      if (!isDirectLoopback(req) || !originCofre || !isExtensionOrigin(originCofre)) {
+        return sendJson(res, 403, { ok: false, reason: "Cofre acessível apenas pela extensão carregada, via loopback." }, allowedOrigin);
+      }
+      if (req.method === "POST") {
+        let bruto;
+        try { bruto = await readBody(req, 8192); } catch { bruto = null; }
+        const ok = writeChromeOptionsVault(bruto);
+        try { auditLog(AuditLevel.SECURITY, "cofre_extensao_" + (ok ? "salvo" : "recusado"), { origem: originCofre }); } catch { /* segue */ }
+        return sendJson(res, ok ? 200 : 400, { ok }, allowedOrigin);
+      }
+      // Cofre vazio: devolve o token corrente do launcher como fallback, pois
+      // o token vivo aqui é a fonte da verdade (data/extension-token.json).
+      const doCofre = readChromeOptionsVault();
+      const settings = doCofre || (EXTENSION_TOKEN ? { extensionToken: EXTENSION_TOKEN } : null);
+      return sendJson(res, 200, { ok: true, settings, origem: doCofre ? "cofre" : "token-launcher" }, allowedOrigin);
     }
 
     if (path === "/ping") {

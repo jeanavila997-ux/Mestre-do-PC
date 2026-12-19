@@ -2,7 +2,7 @@
  * Options page script for Mestre do PC browser extension.
  */
 
-import { DEFAULTS, getSettings, localBaseUrl, fetchLocal } from "./settings.js";
+import { DEFAULTS, getSettings, salvarNoCofre, localBaseUrl, fetchLocal } from "./settings.js";
 import { ProviderStore, normalizeProvider, chatCompletion, requestHostPermission, TIPOS } from "./llm-providers.js";
 
 function showError(error) {
@@ -47,6 +47,16 @@ async function save() {
   await chrome.storage.sync.remove(Object.keys(DEFAULTS));
   // Limpa legado da integração com Chat Hub (removida na v1.4.0: só mostrava status).
   await chrome.storage.local.remove(["chathubUrl", "chathubEnabled"]);
+  // Espelha no cofre do launcher: recuperação automática quando o Chrome
+  // apagar o chrome.storage.local deste perfil.
+  salvarNoCofre(settings).then((cofreOk) => {
+    const status = document.getElementById("status");
+    if (!cofreOk) {
+      status.textContent = "⚠️ Configurações salvas, mas o cofre do app não confirmou.";
+      status.style.color = "#f0ad4e";
+      setTimeout(() => { status.textContent = ""; }, 5000);
+    }
+  }).catch(() => { /* cofre indisponível: o GET tem fallback do token atual */ });
   const status = document.getElementById("status");
   status.textContent = "✅ Configurações salvas.";
   status.style.color = "#00ff88";

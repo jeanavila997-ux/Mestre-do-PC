@@ -2322,27 +2322,27 @@
     },
     {
       "id": "abrir_windows_terminal",
-      "title": "Abrir Windows Terminal",
+      "title": "Abrir Terminal Oculto (segundo plano)",
       "category": "Terminal",
       "destructive": false,
-      "command": "Start-Process wt.exe; Write-Host \"✅ Windows Terminal aberto!\" -ForegroundColor Green",
-      "description": "Abre uma nova janela do Windows Terminal."
+      "command": "Start-Process powershell.exe -WindowStyle Hidden; Write-Host \"✅ Terminal oculto em segundo plano!\" -ForegroundColor Green",
+      "description": "Inicia um terminal (PowerShell/console) totalmente invisível, em segundo plano, sem roubar foco nem aparecer na tela."
     },
     {
       "id": "abrir_windows_terminal_no_projeto",
-      "title": "Abrir Windows Terminal no Projeto",
+      "title": "Abrir Terminal Oculto no Projeto",
       "category": "Terminal",
       "destructive": false,
-      "command": "Start-Process wt.exe -ArgumentList \"-d\",\"$env:MESTRE_PROJETO_PATH\"; Write-Host \"✅ Windows Terminal aberto no projeto!\" -ForegroundColor Green",
-      "description": "Abre o Windows Terminal já na pasta do projeto Mestre do PC."
+      "command": "Start-Process powershell.exe -WindowStyle Hidden -ArgumentList '-NoExit',\"Set-Location -LiteralPath '$($env:MESTRE_PROJETO_PATH)'\"; Write-Host \"✅ Terminal oculto do projeto em segundo plano!\" -ForegroundColor Green",
+      "description": "Inicia um terminal (PowerShell/console) invisível já na pasta do projeto Mestre do PC, em segundo plano."
     },
     {
       "id": "abrir_cmd_no_projeto",
       "title": "Abrir CMD no Projeto",
       "category": "Terminal",
       "destructive": false,
-      "command": "Start-Process cmd.exe -ArgumentList \"/K\",\"cd /d \"\"$env:MESTRE_PROJETO_PATH\"\"\"; Write-Host \"✅ CMD aberto no projeto!\" -ForegroundColor Green",
-      "description": "Abre o Prompt de Comando (CMD) já na pasta do projeto Mestre do PC."
+      "command": "Start-Process cmd.exe -WindowStyle Hidden -ArgumentList \"/K\",\"cd /d \"\"$env:MESTRE_PROJETO_PATH\"\"\"; Write-Host \"✅ CMD do projeto em segundo plano (oculto)!\" -ForegroundColor Green",
+      "description": "Inicia o Prompt de Comando na pasta do projeto em janela oculta, rodando em segundo plano."
     },
     {
       "id": "verificar_terminal_padrao",
