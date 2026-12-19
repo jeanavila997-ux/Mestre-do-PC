@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Memórias — Mestre do PC</title>
+  <style>
+    :root { color-scheme: light dark; }
+    body {
+      font-family: system-ui, sans-serif;
+      margin: 0 auto;
+      max-width: 760px;
+      padding: 20px 16px 48px;
+      line-height: 1.45;
+    }
+    h1 { font-size: 20px; font-weight: 600; margin: 0 0 4px; }
+    .sub { opacity: .7; font-size: 13px; margin: 0 0 20px; }
+    section { margin-bottom: 24px; }
+    h2 { font-size: 14px; font-weight: 600; margin: 0 0 8px; }
+    input, textarea, select, button {
+      font: inherit;
+      padding: 7px 10px;
+      border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+      border-radius: 6px;
+      background: transparent;
+      color: inherit;
+    }
+    button { cursor: pointer; }
+    button:hover { background: color-mix(in srgb, currentColor 8%, transparent); }
+    .linha { display: flex; gap: 8px; flex-wrap: wrap; }
+    .linha > * { flex: 1 1 auto; }
+    textarea { width: 100%; box-sizing: border-box; min-height: 64px; }
+    form .linha { margin-top: 8px; }
+    #aviso { min-height: 20px; font-size: 13px; margin: 10px 0; }
+    #aviso.erro { color: #c0392b; }
+    ul { list-style: none; margin: 0; padding: 0; }
+    li {
+      border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+    }
+    li .titulo { font-weight: 600; }
+    li .meta { font-size: 12px; opacity: .7; margin-top: 4px; }
+    li .acoes { margin-top: 8px; display: flex; gap: 8px; }
+    li .acoes button { padding: 3px 10px; font-size: 13px; }
+    .vazio { opacity: .7; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <h1>Memórias</h1>
+  <p class="sub">
+    Guardadas só neste navegador (IndexedDB), sem rede e sem envio para
+    servidores. Não guarde senhas, chaves ou tokens aqui — segredo fica no cofre.
+  </p>
+
+  <p id="aviso" role="status"></p>
+
+  <section>
+    <h2>Buscar</h2>
+    <div class="linha">
+      <input id="busca" type="search" placeholder="Palavras, categoria ou tag…">
+      <button id="botao-buscar" type="button">Buscar</button>
+      <button id="botao-todas" type="button">Ver todas</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>Adicionar memória</h2>
+    <form id="formulario">
+      <input id="titulo" type="text" placeholder="Título (opcional)" style="width:100%;box-sizing:border-box">
+      <textarea id="texto" placeholder="O que lembrar?" required></textarea>
+      <div class="linha">
+        <input id="categoria" type="text" placeholder="Categoria (ex.: projetos)">
+        <input id="tags" type="text" placeholder="Tags separadas por vírgula">
+        <select id="importancia" aria-label="Importância">
+          <option value="1">Importância 1</option>
+          <option value="2">Importância 2</option>
+          <option value="3" selected>Importância 3</option>
+          <option value="4">Importância 4</option>
+          <option value="5">Importância 5</option>
+        </select>
+        <button type="submit">Salvar</button>
+      </div>
+    </form>
+  </section>
+
+  <section>
+    <h2>Backup</h2>
+    <div class="linha">
+      <button id="botao-exportar" type="button">Exportar JSON</button>
+      <label>
+        Importar JSON
+        <input id="arquivo-importar" type="file" accept="application/json,.json">
+      </label>
+    </div>
+    <p class="sub" id="estatisticas"></p>
+  </section>
+
+  <section>
+    <h2 id="titulo-lista">Todas as memórias</h2>
+    <ul id="lista"></ul>
+    <p class="vazio" id="vazio" hidden>Nenhuma memória por aqui ainda.</p>
+  </section>
+
+  <script type="module" src="memoria.js"></script>
+</body>
+</html>

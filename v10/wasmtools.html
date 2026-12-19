@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#00d4ff" />
+    <link rel="icon" type="image/png" sizes="512x512" href="/favicon.png" />
+    <title>🧰 Wasm Tools — Mestre do PC</title>
+    <style>
+      /* Catálogo offline: sem fontes, CDNs ou scripts externos. */
+      :root {
+        --bg: #05070a; --panel: #0d1117; --card: #161b22; --text: #e6edf3; --muted: #8b98a5;
+        --border: rgba(255, 255, 255, 0.1); --accent: #00d4ff; --accent2: #00ff88;
+      }
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      body { font-family: "Segoe UI", system-ui, sans-serif; background: var(--bg); color: var(--text); line-height: 1.45; padding: 24px 16px 48px; }
+      .wrap { max-width: 1100px; margin: 0 auto; }
+      .topbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; }
+      .back { display: inline-flex; align-items: center; gap: 6px; color: var(--accent); text-decoration: none; font-size: .88rem; font-weight: 600; }
+      .repo-links { display: flex; flex-wrap: wrap; gap: 8px; }
+      .repo-link { color: var(--text); text-decoration: none; font-size: .78rem; padding: 6px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); }
+      .repo-link:hover { border-color: var(--accent); color: var(--accent); }
+      .kicker { font-size: .72rem; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+      h1 { font-size: clamp(1.5rem, 4vw, 2.1rem); font-weight: 800; letter-spacing: -.02em; }
+      .lede { margin-top: 8px; color: var(--muted); max-width: 78ch; }
+      .lede strong { color: var(--accent2); }
+      .controls { margin-top: 20px; display: grid; gap: 12px; }
+      .search-box { width: 100%; background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 11px 14px; font: inherit; }
+      .search-box:focus { outline: 2px solid var(--accent); border-color: var(--accent); }
+      .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+      .chip { border: 1px solid var(--border); background: var(--card); color: var(--text); border-radius: 999px; padding: 6px 12px; font: 600 .8rem "Segoe UI", system-ui, sans-serif; cursor: pointer; }
+      .chip:hover { border-color: var(--accent); }
+      .chip[aria-pressed="true"] { background: var(--accent); color: #05070a; border-color: var(--accent); }
+      .meta-bar { margin-top: 14px; font-size: .82rem; color: var(--muted); display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+      .grid { margin-top: 14px; display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
+      .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; justify-content: space-between; gap: 10px; transition: border-color .15s, transform .15s; }
+      .card:hover { border-color: rgba(0, 212, 255, .5); transform: translateY(-1px); }
+      .card-cat { font-size: .72rem; color: var(--muted); letter-spacing: .04em; text-transform: uppercase; }
+      .card-title { font-size: .98rem; font-weight: 700; margin-top: 4px; }
+      .card-desc { font-size: .8rem; color: var(--muted); margin-top: 4px; }
+      .card-actions { display: flex; gap: 8px; margin-top: 4px; }
+      .btn { flex: 1; text-align: center; text-decoration: none; font: 600 .78rem "Segoe UI", system-ui, sans-serif; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--border); cursor: pointer; background: var(--card); color: var(--text); }
+      .btn-primary { background: rgba(0, 212, 255, .14); border-color: rgba(0, 212, 255, .45); color: var(--accent); }
+      .btn-primary:hover { background: var(--accent); color: #05070a; }
+      .btn:hover { border-color: var(--accent); }
+      .empty { margin-top: 18px; padding: 28px; text-align: center; color: var(--muted); border: 1px dashed var(--border); border-radius: 12px; }
+      :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main class="wrap">
+      <div class="topbar">
+        <a class="back" href="/">← Voltar ao Mestre do PC</a>
+        <div class="repo-links">
+          <a class="repo-link" href="https://wasmtools.dev" target="_blank" rel="noopener noreferrer">🌐 wasmtools.dev</a>
+          <a class="repo-link" href="https://github.com/wasmtools/wasmtools" target="_blank" rel="noopener noreferrer">⭐ wasmtools/wasmtools</a>
+          <a class="repo-link" href="https://github.com/wasmtools/office-web" target="_blank" rel="noopener noreferrer">📝 wasmtools/office-web</a>
+        </div>
+      </div>
+
+      <p class="kicker">Integração WebAssembly · Privacidade local</p>
+      <h1>🧰 Wasm Tools — Ferramentas no Navegador</h1>
+      <p class="lede">
+        Catálogo integrado do repositório <strong>wasmtools/wasmtools</strong> (<span id="totalCount"></span> ferramentas).
+        Cada ferramenta roda <strong>100% localmente no seu navegador</strong> via WebAssembly e APIs nativas — sem servidor e sem upload dos seus arquivos.
+      </p>
+
+      <div class="controls">
+        <input id="search" class="search-box" type="search" placeholder="Filtrar ferramenta (ex: ocr, whisper, pdf, sqlite, ffmpeg, json)..." aria-label="Filtrar ferramentas Wasm Tools" autocomplete="off" />
+        <div id="chips" class="chips" role="group" aria-label="Filtrar por categoria"></div>
+      </div>
+
+      <div class="meta-bar">
+        <span id="statusCount">Carregando...</span>
+        <span>Baseado no catálogo oficial de wasmtools.dev</span>
+      </div>
+
+      <div id="grid" class="grid"></div>
+      <div id="empty" class="empty" hidden>Nenhuma ferramenta encontrada para este filtro.</div>
+    </main>
+
+    <script>
+      const BASE_URL = "https://wasmtools.dev/tools/";
+      const CATEGORIES = [
+        { id: "all", label: "✨ Todas" },
+        { id: "ai", label: "🤖 IA Local" },
+        { id: "image", label: "🖼️ Imagem" },
+        { id: "video", label: "🎬 Vídeo" },
+        { id: "audio", label: "🔊 Áudio" },
+        { id: "pdf", label: "📄 PDF" },
+        { id: "docs", label: "📝 Documentos" },
+        { id: "dev", label: "🛠️ Dev & Dados" },
+      ];
+
+      const TOOLS = [
+        // IA Local (on-device)
+        { cat: "ai", slug: "ai-chat", name: "AI Chat (Local)", desc: "Chat com modelos abertos rodando em WebAssembly no dispositivo." },
+        { cat: "ai", slug: "ai-extractor", name: "AI Data Extractor", desc: "Extração estruturada de dados usando IA local." },
+        { cat: "ai", slug: "ai-rewriter", name: "AI Rewriter", desc: "Reescrita de texto offline no navegador." },
+        { cat: "ai", slug: "ai-summarize", name: "AI Summarizer", desc: "Resumo de textos direto no dispositivo." },
+        { cat: "ai", slug: "ai-translator", name: "AI Translator", desc: "Tradução local sem envio para nuvem." },
+
+        // Imagem
+        { cat: "image", slug: "background-remover", name: "Background Remover", desc: "Remove fundo de imagens localmente." },
+        { cat: "image", slug: "image-upscaler", name: "Image Upscaler (AI 2×)", desc: "Amplia resolução de imagens 2× com IA local." },
+        { cat: "image", slug: "ocr", name: "OCR — Image to Text", desc: "Extrai texto de imagens direto no navegador." },
+        { cat: "image", slug: "image-compressor", name: "Image Compressor", desc: "Comprime imagens sem upload." },
+        { cat: "image", slug: "image-cropper", name: "Image Cropper", desc: "Recorte de imagens offline." },
+        { cat: "image", slug: "image-resizer", name: "Image Resizer", desc: "Redimensionamento rápido de imagens." },
+        { cat: "image", slug: "image-watermark", name: "Image Watermark", desc: "Adiciona marca d'água em imagens." },
+        { cat: "image", slug: "paint", name: "Paint", desc: "Editor simples de desenho no navegador." },
+        { cat: "image", slug: "barcode-generator", name: "Barcode Generator", desc: "Gera códigos de barras localmente." },
+        { cat: "image", slug: "barcode-scanner", name: "Barcode & QR Scanner", desc: "Lê códigos de barras e QR Codes." },
+        { cat: "image", slug: "qr-code-generator", name: "QR Code Generator", desc: "Cria QR Codes offline." },
+        { cat: "image", slug: "exif-viewer", name: "EXIF Metadata Viewer", desc: "Inspeciona metadados EXIF de fotos." },
+        { cat: "image", slug: "remove-exif", name: "EXIF Remover", desc: "Remove metadados EXIF por privacidade." },
+        { cat: "image", slug: "svg-to-png", name: "SVG to PNG", desc: "Converte SVG para PNG." },
+        { cat: "image", slug: "heic-to-jpg", name: "HEIC to JPG", desc: "Converte fotos HEIC (iPhone) para JPG." },
+        { cat: "image", slug: "jpg-to-png", name: "JPG↔PNG", desc: "Conversor entre JPG e PNG." },
+        { cat: "image", slug: "jpg-to-webp", name: "JPG→WebP", desc: "Converte JPG para WebP." },
+        { cat: "image", slug: "webp-to-jpg", name: "WebP→JPG", desc: "Converte WebP para JPG." },
+        { cat: "image", slug: "webp-to-png", name: "WebP→PNG", desc: "Converte WebP para PNG." },
+        { cat: "image", slug: "png-to-webp", name: "PNG→WebP", desc: "Converte PNG para WebP." },
+        { cat: "image", slug: "png-to-jpg", name: "PNG→JPG", desc: "Converte PNG para JPG." },
+        { cat: "image", slug: "avif-to-jpg", name: "AVIF→JPG", desc: "Converte AVIF para JPG." },
+        { cat: "image", slug: "avif-to-png", name: "AVIF→PNG", desc: "Converte AVIF para PNG." },
+        { cat: "image", slug: "jpg-to-avif", name: "JPG→AVIF", desc: "Converte JPG para AVIF." },
+        { cat: "image", slug: "gif-tools", name: "GIF Tools", desc: "Conjunto de ferramentas para GIFs." },
+        { cat: "image", slug: "gif-to-frames", name: "GIF to Frames", desc: "Extrai quadros individuais de um GIF." },
+        { cat: "image", slug: "reverse-gif", name: "Reverse GIF", desc: "Inverte a reprodução de um GIF." },
+        { cat: "image", slug: "optimize-gif", name: "Optimize GIF", desc: "Reduz o tamanho de arquivos GIF." },
+
+        // Vídeo
+        { cat: "video", slug: "video-cutter", name: "Video Cutter", desc: "Corta trechos de vídeo via FFmpeg WebAssembly." },
+        { cat: "video", slug: "video-compressor", name: "Video Compressor", desc: "Comprime vídeos localmente." },
+        { cat: "video", slug: "mute-video", name: "Video Muter", desc: "Remove faixa de áudio do vídeo." },
+        { cat: "video", slug: "video-frame-extractor", name: "Video Frame Extractor", desc: "Captura frames do vídeo como imagem." },
+        { cat: "video", slug: "video-to-mp4", name: "Video to MP4", desc: "Converte vídeos para MP4." },
+        { cat: "video", slug: "video-to-webm", name: "Video to WebM", desc: "Converte vídeos para WebM." },
+        { cat: "video", slug: "video-to-gif", name: "Video to GIF", desc: "Converte vídeos para GIF animado." },
+        { cat: "video", slug: "video-to-mp3", name: "Video to MP3", desc: "Extrai áudio MP3 de vídeos." },
+        { cat: "video", slug: "video-toolkit", name: "All Video Tools", desc: "Suite completa de ferramentas de vídeo." },
+
+        // Áudio
+        { cat: "audio", slug: "audio-transcribe", name: "Audio Transcriber (Whisper)", desc: "Transcrição de áudio local usando Whisper." },
+        { cat: "audio", slug: "text-to-speech", name: "Text to Speech", desc: "Síntese de fala local (espeak-ng / Wasm)." },
+        { cat: "audio", slug: "audio-recorder", name: "Voice Recorder", desc: "Gravador de voz no navegador." },
+        { cat: "audio", slug: "audio-cutter", name: "Audio Cutter", desc: "Corta trechos de áudio." },
+        { cat: "audio", slug: "audio-converter", name: "Audio Converter", desc: "Converte formatos de áudio localmente." },
+        { cat: "audio", slug: "audio-speed", name: "Audio Speed Changer", desc: "Altera velocidade de reprodução de áudio." },
+        { cat: "audio", slug: "audio-denoise", name: "Audio Noise Reducer", desc: "Reduz ruído de gravações de áudio." },
+        { cat: "audio", slug: "voice-changer", name: "Voice Changer", desc: "Aplica efeitos e modulação na voz." },
+        { cat: "audio", slug: "volume-booster", name: "Volume Booster", desc: "Amplifica o ganho de arquivos de áudio." },
+        { cat: "audio", slug: "audio-toolkit", name: "All Audio Tools", desc: "Suite completa de ferramentas de áudio." },
+
+        // PDF
+        { cat: "pdf", slug: "sign-pdf", name: "Sign PDF", desc: "Assina arquivos PDF localmente." },
+        { cat: "pdf", slug: "compress-pdf", name: "Compress PDF", desc: "Comprime PDFs sem upload." },
+        { cat: "pdf", slug: "merge-pdf", name: "Merge PDF", desc: "Junta múltiplos arquivos PDF." },
+        { cat: "pdf", slug: "split-pdf", name: "Split PDF", desc: "Divide páginas de um PDF." },
+        { cat: "pdf", slug: "rotate-pdf", name: "Rotate PDF", desc: "Gira páginas de PDF." },
+        { cat: "pdf", slug: "watermark-pdf", name: "Watermark PDF", desc: "Adiciona marca d'água em PDF." },
+        { cat: "pdf", slug: "pdf-to-images", name: "PDF to Images", desc: "Converte páginas de PDF em imagens." },
+        { cat: "pdf", slug: "pdf-to-text", name: "PDF to Text/Markdown", desc: "Extrai texto e Markdown de PDFs." },
+        { cat: "pdf", slug: "image-to-pdf", name: "Image to PDF", desc: "Converte imagens para PDF." },
+
+        // Documentos & Office
+        { cat: "docs", slug: "docx-to-markdown", name: "DOCX → Markdown", desc: "Converte Word (.docx) para Markdown." },
+        { cat: "docs", slug: "doc-to-markdown-legacy", name: "DOC → Markdown", desc: "Converte Word legado (.doc) para Markdown." },
+        { cat: "docs", slug: "xlsx-to-markdown", name: "Excel → Markdown", desc: "Converte planilhas Excel para Markdown." },
+        { cat: "docs", slug: "pptx-to-markdown", name: "PowerPoint → Markdown", desc: "Converte apresentações (.pptx) para Markdown." },
+        { cat: "docs", slug: "ppt-to-markdown", name: "PPT → Markdown", desc: "Converte PowerPoint legado (.ppt) para Markdown." },
+        { cat: "docs", slug: "odt-to-markdown", name: "ODT → Markdown", desc: "Converte OpenDocument Text para Markdown." },
+        { cat: "docs", slug: "ods-to-markdown", name: "ODS → Markdown", desc: "Converte planilhas ODS para Markdown." },
+        { cat: "docs", slug: "odp-to-markdown", name: "ODP → Markdown", desc: "Converte apresentações ODP para Markdown." },
+        { cat: "docs", slug: "epub-to-markdown", name: "EPUB → Markdown", desc: "Converte livros EPUB para Markdown." },
+        { cat: "docs", slug: "rtf-to-markdown", name: "RTF → Markdown", desc: "Converte arquivos RTF para Markdown." },
+        { cat: "docs", slug: "office-editor", name: "Online Office Editor", desc: "Editor Word/Excel/PowerPoint em Wasm no navegador." },
+        { cat: "docs", slug: "slides-export", name: "Slides to Images/PDF", desc: "Exporta slides para imagens ou PDF." },
+
+        // Dev & Dados
+        { cat: "dev", slug: "sqlite-viewer", name: "SQLite Viewer", desc: "Abre e consulta bancos SQLite localmente." },
+        { cat: "dev", slug: "wat-tool", name: "WAT⇄WASM Converter", desc: "Converte entre WebAssembly Text e binário." },
+        { cat: "dev", slug: "wasm-explorer", name: "Wasm File Explorer", desc: "Inspeciona seções e exports de módulos .wasm." },
+        { cat: "dev", slug: "json-formatter", name: "JSON Formatter", desc: "Formata e valida JSON." },
+        { cat: "dev", slug: "js-formatter", name: "JavaScript Formatter", desc: "Formata código JavaScript." },
+        { cat: "dev", slug: "css-formatter", name: "CSS Formatter", desc: "Formata folhas de estilo CSS." },
+        { cat: "dev", slug: "html-formatter", name: "HTML Formatter", desc: "Formata marcação HTML." },
+        { cat: "dev", slug: "sql-formatter", name: "SQL Formatter", desc: "Formata queries SQL." },
+        { cat: "dev", slug: "csv-to-json", name: "CSV→JSON", desc: "Converte CSV para JSON." },
+        { cat: "dev", slug: "json-to-csv", name: "JSON→CSV", desc: "Converte JSON para CSV." },
+        { cat: "dev", slug: "html-to-markdown", name: "HTML→Markdown", desc: "Converte HTML para Markdown." },
+        { cat: "dev", slug: "markdown-to-html", name: "Markdown→HTML", desc: "Converte Markdown para HTML." },
+        { cat: "dev", slug: "base64", name: "Base64", desc: "Codifica e decodifica Base64." },
+        { cat: "dev", slug: "url-encoder", name: "URL Encoder", desc: "Codifica e decodifica parâmetros de URL." },
+        { cat: "dev", slug: "image-to-base64", name: "Image→Base64", desc: "Converte imagens em Data URI Base64." },
+        { cat: "dev", slug: "color-converter", name: "Color Converter", desc: "Converte HEX, RGB, HSL e OKLCH." },
+        { cat: "dev", slug: "encrypt-text", name: "Text Encryptor/Decryptor", desc: "Criptografa e descriptografa textos no navegador." },
+        { cat: "dev", slug: "hash-generator", name: "Hash Generator", desc: "Gera hashes SHA/MD5 localmente." },
+        { cat: "dev", slug: "password-generator", name: "Password Generator", desc: "Gera senhas fortes via Web Crypto." },
+        { cat: "dev", slug: "uuid-generator", name: "UUID Generator", desc: "Gera UUIDs v4 localmente." },
+        { cat: "dev", slug: "jwt-decoder", name: "JWT Decoder", desc: "Decodifica tokens JWT offline." },
+        { cat: "dev", slug: "diff-checker", name: "Diff Checker", desc: "Compara diferenças entre textos." },
+        { cat: "dev", slug: "regex-tester", name: "Regex Tester", desc: "Testa expressões regulares em tempo real." },
+        { cat: "dev", slug: "cron-parser", name: "Cron Parser", desc: "Interpreta e valida expressões cron." },
+        { cat: "dev", slug: "timestamp-converter", name: "Timestamp Converter", desc: "Converte timestamps Unix e datas." },
+        { cat: "dev", slug: "zip-compressor", name: "ZIP Compressor", desc: "Compacta arquivos em ZIP no navegador." },
+        { cat: "dev", slug: "zip-extractor", name: "ZIP Extractor", desc: "Extrai arquivos ZIP localmente." },
+        { cat: "dev", slug: "sort-dedup", name: "Sort/Dedup Lines", desc: "Ordena e remove linhas duplicadas." },
+        { cat: "dev", slug: "text-splitter", name: "Text Splitter", desc: "Divide textos por delimitador ou tamanho." },
+        { cat: "dev", slug: "case-converter", name: "Case Converter", desc: "Converte maiúsculas, minúsculas e camelCase." },
+        { cat: "dev", slug: "word-counter", name: "Word Counter", desc: "Conta palavras, caracteres e linhas." },
+        { cat: "dev", slug: "lorem-ipsum", name: "Lorem Ipsum", desc: "Gera texto de preenchimento." },
+        { cat: "dev", slug: "og-tag-generator", name: "OG/Meta Tags", desc: "Gera meta tags Open Graph." },
+        { cat: "dev", slug: "robots-txt-generator", name: "Robots.txt", desc: "Gera arquivos robots.txt." },
+        { cat: "dev", slug: "css-generator", name: "CSS Gradient & Shadow", desc: "Gera gradientes e sombras CSS." },
+        { cat: "dev", slug: "color-palette-extractor", name: "Color Palette Extractor", desc: "Extrai paleta de cores de imagens." },
+        { cat: "dev", slug: "unit-converter", name: "Unit Converter", desc: "Converte unidades de medida." },
+        { cat: "dev", slug: "age-calculator", name: "Age Calculator", desc: "Calcula idade e intervalos entre datas." },
+        { cat: "dev", slug: "typing-test", name: "Typing Speed Test", desc: "Teste de velocidade de digitação." },
+        { cat: "dev", slug: "pomodoro-timer", name: "Pomodoro Timer", desc: "Temporizador Pomodoro offline." },
+        { cat: "dev", slug: "random-name-picker", name: "Random Name Picker", desc: "Sorteador de nomes." }
+      ];
+
+      const catLabel = new Map(CATEGORIES.map((c) => [c.id, c.label]));
+      let activeCat = "all";
+
+      function esc(text) {
+        return String(text || "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      function renderChips() {
+        const counts = new Map();
+        for (const t of TOOLS) counts.set(t.cat, (counts.get(t.cat) || 0) + 1);
+        const host = document.getElementById("chips");
+        host.innerHTML = CATEGORIES.map((c) => {
+          const n = c.id === "all" ? TOOLS.length : (counts.get(c.id) || 0);
+          return `<button type="button" class="chip" data-cat="${c.id}" aria-pressed="${c.id === activeCat}">${esc(c.label)} (${n})</button>`;
+        }).join("");
+        host.querySelectorAll(".chip").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            activeCat = btn.dataset.cat;
+            renderChips();
+            renderGrid();
+          });
+        });
+      }
+
+      function copyUrl(url, btn) {
+        navigator.clipboard?.writeText(url).then(() => {
+          const prev = btn.textContent;
+          btn.textContent = "✅ Copiado!";
+          setTimeout(() => { btn.textContent = prev; }, 1200);
+        }).catch(() => {});
+      }
+
+      function renderGrid() {
+        const q = document.getElementById("search").value.trim().toLowerCase();
+        const filtered = TOOLS.filter((t) => {
+          if (activeCat !== "all" && t.cat !== activeCat) return false;
+          if (!q) return true;
+          return `${t.name} ${t.desc} ${t.slug} ${catLabel.get(t.cat) || ""}`.toLowerCase().includes(q);
+        });
+
+        document.getElementById("statusCount").textContent =
+          `Exibindo ${filtered.length} de ${TOOLS.length} ferramentas`;
+
+        const grid = document.getElementById("grid");
+        const empty = document.getElementById("empty");
+        if (!filtered.length) {
+          grid.innerHTML = "";
+          empty.hidden = false;
+          return;
+        }
+        empty.hidden = true;
+        grid.innerHTML = filtered.map((t) => {
+          const url = `${BASE_URL}${encodeURIComponent(t.slug)}/`;
+          return `<article class="card">
+            <div>
+              <div class="card-cat">${esc(catLabel.get(t.cat) || t.cat)}</div>
+              <h2 class="card-title">${esc(t.name)}</h2>
+              <p class="card-desc">${esc(t.desc)}</p>
+            </div>
+            <div class="card-actions">
+              <a class="btn btn-primary" href="${esc(url)}" target="_blank" rel="noopener noreferrer">🌐 Abrir</a>
+              <button type="button" class="btn btn-copy" data-url="${esc(url)}">📋 Copiar URL</button>
+            </div>
+          </article>`;
+        }).join("");
+
+        grid.querySelectorAll(".btn-copy").forEach((btn) => {
+          btn.addEventListener("click", () => copyUrl(btn.dataset.url, btn));
+        });
+      }
+
+      document.getElementById("totalCount").textContent = String(TOOLS.length);
+      document.getElementById("search").addEventListener("input", renderGrid);
+      renderChips();
+      renderGrid();
+    </script>
+  </body>
+</html>

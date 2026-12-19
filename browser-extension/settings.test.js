@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { DEFAULTS, getSettings, localBaseUrl, fetchLocal } from "./settings.js";
+import { DEFAULTS, getSettings, salvarNoCofre, localBaseUrl, fetchLocal } from "./settings.js";
 
 function storage(data, failWrite = false) {
   return {
@@ -30,6 +30,57 @@ test("falha de gravacao preserva credencial anterior", async () => {
   assert.equal(sync.data.extensionToken, "test-token");
 });
 
+const cofreUrl = "http://127.0.0.1:7777/chrome-options-vault";
+
+test("recupera credencial sumida do cofre do launcher", async () => {
+  const local = storage({ launcherUrl: DEFAULTS.launcherUrl });
+  globalThis.chrome = { storage: { local, sync: storage({}) } };
+  globalThis.fetch = async (url, options) => {
+    assert.equal(url, cofreUrl);
+    assert.ok(options?.signal instanceof AbortSignal);
+    return { ok: true, json: async () => ({ ok: true, settings: { extensionToken: "cofre-token", virustotalApiKey: "vt-key" } }) };
+  };
+  try {
+    const result = await getSettings();
+    assert.equal(result.extensionToken, "cofre-token");
+    assert.equal(result.virustotalApiKey, "vt-key");
+    assert.equal(local.data.extensionToken, "cofre-token");
+  } finally {
+    delete globalThis.fetch;
+    delete globalThis.chrome;
+  }
+});
+
+test("cofre offline não impede getSettings", async () => {
+  const local = storage({ launcherUrl: DEFAULTS.launcherUrl });
+  globalThis.chrome = { storage: { local, sync: storage({}) } };
+  globalThis.fetch = async () => { throw new Error("ECONNREFUSED"); };
+  try {
+    const result = await getSettings();
+    assert.equal(result.launcherUrl, DEFAULTS.launcherUrl);
+    assert.equal(result.extensionToken, "");
+  } finally {
+    delete globalThis.fetch;
+    delete globalThis.chrome;
+  }
+});
+
+test("salvarNoCofre envia POST para o launcher", async () => {
+  globalThis.chrome = { storage: { local: storage({}), sync: storage({}) } };
+  globalThis.fetch = async (url, options) => {
+    assert.equal(url, cofreUrl);
+    assert.equal(options.method, "POST");
+    assert.match(options.headers["Content-Type"], /json/);
+    assert.match(options.body, /"extensionToken"/);
+    return { ok: true };
+  };
+  try {
+    assert.equal(await salvarNoCofre({ ...DEFAULTS, extensionToken: "t" }), true);
+  } finally {
+    delete globalThis.fetch;
+    delete globalThis.chrome;
+  }
+});
 test("URLs aceitam somente base HTTP loopback sem credenciais", () => {
   assert.equal(localBaseUrl("http://127.0.0.1:7777/"), DEFAULTS.launcherUrl);
   for (const value of ["https://example.com", "http://localhost:7777", "http://127.0.0.1.evil.test", "http://secret@127.0.0.1", "http://127.0.0.1/path", "http://127.0.0.1/?token=secret", "file:///C:/test"]) {

@@ -8,7 +8,7 @@ import http from "node:http";
 import { spawn, spawnSync } from "node:child_process";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { readFile, mkdir, writeFile } from "node:fs/promises";
-import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, extname, join, resolve, sep } from "node:path";
 import { checkPromptInjection } from "../mcp-server/security.js";
@@ -82,6 +82,42 @@ function loadGeneratedExtensionToken() {
 }
 const EXTENSION_TOKEN_SOURCE = process.env.MESTRE_EXTENSION_TOKEN ? "env" : "gerado";
 const EXTENSION_TOKEN = process.env.MESTRE_EXTENSION_TOKEN || loadGeneratedExtensionToken();
+/**
+ * Cofre das opções da extensão: backup de chrome.storage.local em data/, para
+ * restauração quando o Chrome esvazia o storage do perfil (reset, extensão
+ * reinstalada, limpeza agressiva). Leitura e gravação restritas às origens da
+ * extensão em loopback direto, SEM exigir o token — pois restaurar o token é
+ * justamente o objetivo deste cofre.
+ */
+const CHROME_OPTIONS_VAULT_FILE = join(__dirname, "data", "chrome-settings-backup.json");
+const CHROME_OPTIONS_CHAVES = [
+  "launcherUrl", "extensionToken", "analysisModel", "allowPageAnalysis",
+  "skillsAutoSave", "usarDecisaoAuto", "decisionModel", "embeddingModel",
+  "memoriaAutoConsolidar", "virustotalApiKey",
+];
+function sanitizeChromeOptions(bruto) {
+  if (!bruto || typeof bruto !== "object" || Array.isArray(bruto)) return null;
+  const limpo = {};
+  for (const chave of CHROME_OPTIONS_CHAVES) {
+    const valor = bruto[chave];
+    if (typeof valor === "string" && valor.length <= 4096) limpo[chave] = valor;
+    else if (typeof valor === "boolean") limpo[chave] = valor;
+  }
+  return Object.keys(limpo).length ? limpo : null;
+}
+function readChromeOptionsVault() {
+  try { return sanitizeChromeOptions(JSON.parse(readFileSync(CHROME_OPTIONS_VAULT_FILE, "utf8"))); }
+  catch { return null; }
+}
+function writeChromeOptionsVault(bruto) {
+  const limpo = sanitizeChromeOptions(bruto);
+  if (!limpo) return false;
+  mkdirSync(join(__dirname, "data"), { recursive: true });
+  const tmp = CHROME_OPTIONS_VAULT_FILE + ".tmp";
+  writeFileSync(tmp, JSON.stringify({ ...limpo, atualizado_em: new Date().toISOString() }, null, 2) + "\n", { encoding: "utf8", mode: 0o600 });
+  renameSync(tmp, CHROME_OPTIONS_VAULT_FILE);
+  return true;
+}
 /** ID deterministico de extensao Chrome/Edge a partir da chave publica do manifest. */
 function extensionIdFromKey(base64Key) {
   const der = Buffer.from(String(base64Key || ""), "base64");
@@ -125,7 +161,8 @@ const MAX_CONCURRENT_JOBS = 3;
 const JOB_TIMEOUT_MS = 15 * 60 * 1000;
 const JOB_RETENTION_MS = 30 * 60 * 1000;
 const MAX_CMD_LENGTH = 32768;
-// Agentes CLI do menu (mesmos ids do catálogo em scripts/cli-agents.ps1). Nunca instala nada.
+// Agentes CLI do menu (mesmos ids do catálogo em scripts/cli-agents.ps1).
+// Instalar existe e é explícito: só dispara por clique do painel, abrindo o terminal com o comando oficial.
 const CLI_AGENT_IDS = ["claude","opencode","codex","gemini","qwen","aider","copilot","cursor","grok","dsh","hermes","goose","kilo","cline","crush","pi","antigravity","ori","openhands","interpreter","continue","plandex","kimi","gptme","kiro","amp","droid","omp"];
 let cliAgentsCache = { at: 0, data: null };
 // Ordem: MESTRE_PWSH_PATH real, MSI em Program Files\PowerShell\7, pacote da
@@ -1120,6 +1157,28 @@ function guardLocalModelPull(body) {
       return sendJson(res, 200, { token: EXTENSION_TOKEN, origem: EXTENSION_TOKEN_SOURCE }, allowedOrigin);
     }
 
+    // Cofre de opções da extensão: backup/restauração de chrome.storage.local.
+    // Somente a extensão carregada (origem conhecida) em loopback direto; sem
+    // exigir o token, para que a extensão consiga recuperar o próprio token.
+    if (path === "/chrome-options-vault" && (req.method === "GET" || req.method === "POST")) {
+      const originCofre = req.headers.origin || "";
+      if (!isDirectLoopback(req) || !originCofre || !isExtensionOrigin(originCofre)) {
+        return sendJson(res, 403, { ok: false, reason: "Cofre acessível apenas pela extensão carregada, via loopback." }, allowedOrigin);
+      }
+      if (req.method === "POST") {
+        let bruto;
+        try { bruto = await readBody(req, 8192); } catch { bruto = null; }
+        const ok = writeChromeOptionsVault(bruto);
+        try { auditLog(AuditLevel.SECURITY, "cofre_extensao_" + (ok ? "salvo" : "recusado"), { origem: originCofre }); } catch { /* segue */ }
+        return sendJson(res, ok ? 200 : 400, { ok }, allowedOrigin);
+      }
+      // Cofre vazio: devolve o token corrente do launcher como fallback, pois
+      // o token vivo aqui é a fonte da verdade (data/extension-token.json).
+      const doCofre = readChromeOptionsVault();
+      const settings = doCofre || (EXTENSION_TOKEN ? { extensionToken: EXTENSION_TOKEN } : null);
+      return sendJson(res, 200, { ok: true, settings, origem: doCofre ? "cofre" : "token-launcher" }, allowedOrigin);
+    }
+
     if (path === "/ping") {
       return sendJson(res, 200, {
         status: "ok",
@@ -1405,6 +1464,258 @@ function guardLocalModelPull(body) {
       if (!agents) return sendJson(res, 503, { success: false, output: mensagemFalhaAgentesCli(shell) }, allowedOrigin);
       cliAgentsCache = { at: Date.now(), data: agents };
       return sendJson(res, 200, { success: true, agents }, allowedOrigin);
+    }
+
+    // Instalador dos agentes CLI: abre o terminal com o comando oficial do
+    // catálogo (cli-agents.ps1 -Action install -Id <id>). O clique do painel é
+    // a escolha explícita do usuário; nada instala escondido ou automático.
+    if (path === "/cli-agents/install" && req.method === "POST") {
+      if (!isAuthorized(req)) return sendJson(res, 403, { success: false, output: "Cliente não autorizado." }, allowedOrigin);
+      const body = await readBody(req, 4 * 1024);
+      const id = String(body.id || "").toLowerCase();
+      if (!CLI_AGENT_IDS.includes(id)) return sendJson(res, 400, { success: false, output: "Agente desconhecido: " + id }, allowedOrigin);
+      const conhecido = Array.isArray(cliAgentsCache.data) ? cliAgentsCache.data.find((item) => item.id === id) : null;
+      if (!conhecido) return sendJson(res, 503, { success: false, output: "Lista de agentes desatualizada; abra o menu e clique em Atualizar." }, allowedOrigin);
+      if (!conhecido.instalar_cmd) return sendJson(res, 400, { success: false, output: (conhecido.nome || id) + " não tem instalador de um clique no catálogo; use o link oficial." }, allowedOrigin);
+      const script = join(PROJECT_DIR, "scripts", "cli-agents.ps1");
+      const shell = resolvePwsh();
+      const result = await new Promise((resolveInstall) => {
+        let out = "";
+        const child = spawn(shell, ["-NoProfile", "-File", script, "-Action", "install", "-Id", id], {
+          windowsHide: true,
+          env: { ...process.env, MESTRE_PROJETO_PATH: PROJECT_DIR },
+        });
+        const timer = setTimeout(() => { try { child.kill(); } catch {} resolveInstall({ ok: false, output: out.trim() }); }, 20000);
+        child.stdout.on("data", (d) => (out += d.toString("utf8")));
+        child.on("error", () => { clearTimeout(timer); resolveInstall({ ok: false, output: out.trim() }); });
+        child.on("close", (code) => { clearTimeout(timer); resolveInstall({ ok: code === 0, output: out.trim() }); });
+      });
+      if (!result.ok) return sendJson(res, 500, { success: false, output: result.output || "Falha ao abrir o instalador." }, allowedOrigin);
+      cliAgentsCache = { at: 0, data: null };
+      return sendJson(res, 200, { success: true, output: "Terminal do instalador aberto — acompanhe lá e clique ↻ Atualizar ao terminar." }, allowedOrigin);
+    }
+
+    // ===== AnythingLLM (integração nativa) =====
+    // O AnythingLLM Desktop carrega servidores MCP de
+    // %APPDATA%\anythingllm-desktop\storage\plugins\anythingllm_mcp_servers.json.
+    // A integração registra o MCP server do Mestre (stdio) ali, com o token
+    // local lido server-side — o token NUNCA é enviado ao navegador.
+    const ALLM_CONFIG_PATH = () => {
+      const roaming = process.env.APPDATA || join(process.env.USERPROFILE || "", "AppData", "Roaming");
+      return join(roaming, "anythingllm-desktop", "storage", "plugins", "anythingllm_mcp_servers.json");
+    };
+    const ALLM_EXE_PATH = () => {
+      const local = process.env.LOCALAPPDATA || join(process.env.USERPROFILE || "", "AppData", "Local");
+      return join(local, "Programs", "AnythingLLM", "AnythingLLM.exe");
+    };
+    function allmRodando() {
+      return new Promise((resolveRunning) => {
+        let out = "";
+        const child = spawn("tasklist", ["/FI", "IMAGENAME eq AnythingLLM.exe", "/NH"], { windowsHide: true });
+        child.stdout.on("data", (d) => (out += d.toString("utf8")));
+        child.on("error", () => resolveRunning(false));
+        child.on("close", () => resolveRunning(out.includes("AnythingLLM.exe")));
+      });
+    }
+    function allmLerServidores() {
+      const cfg = ALLM_CONFIG_PATH();
+      if (!existsSync(cfg)) return {};
+      try {
+        const parsed = JSON.parse(readFileSync(cfg, "utf8"));
+        return parsed && typeof parsed.mcpServers === "object" ? parsed.mcpServers : {};
+      } catch {
+        return {};
+      }
+    }
+
+    if (path === "/anythingllm/status" && req.method === "GET") {
+      if (!isAuthorized(req)) return sendJson(res, 403, { success: false, output: "Cliente não autorizado." }, allowedOrigin);
+      const exe = ALLM_EXE_PATH();
+      const servidores = allmLerServidores();
+      const entry = servidores["Mestre do PC"];
+      return sendJson(res, 200, {
+        success: true,
+        instalado: existsSync(exe),
+        rodando: await allmRodando(),
+        configExiste: existsSync(ALLM_CONFIG_PATH()),
+        mestreConfigurado: Boolean(entry),
+        mestreComToken: Boolean(entry && entry.env && entry.env.MESTRE_LOCAL_MCP_TOKEN),
+        outrosServidores: Object.keys(servidores).filter((k) => k !== "Mestre do PC").length,
+      }, allowedOrigin);
+    }
+
+    if (path === "/anythingllm/mcp-write" && req.method === "POST") {
+      if (!isAuthorized(req)) return sendJson(res, 403, { success: false, output: "Cliente não autorizado." }, allowedOrigin);
+      if (!isLocalMcpEnabled()) return sendJson(res, 503, { success: false, output: "Token MCP local ausente (.env.local). Reinicie o launcher para gerar." }, allowedOrigin);
+      const cfg = ALLM_CONFIG_PATH();
+      let content = {};
+      try {
+        if (existsSync(cfg)) {
+          const parsed = JSON.parse(readFileSync(cfg, "utf8"));
+          if (parsed && typeof parsed === "object") content = parsed;
+        }
+      } catch {
+        content = {}; // arquivo corrompido: preserva no backup e recria
+      }
+      // Backup único da primeira integração, para reverter se preciso.
+      const bak = cfg + ".pre-mestre"
+      if (!existsSync(bak) && existsSync(cfg)) {
+        try { writeFileSync(bak, readFileSync(cfg, "utf8")); } catch { /* segue */ }
+      }
+      content.mcpServers = content.mcpServers && typeof content.mcpServers === "object" ? content.mcpServers : {};
+      content.mcpServers["Mestre do PC"] = {
+        description: "Integração nativa com o Mestre do PC: todas as operações do launcher aparecem como tools MCP no AnythingLLM (stdio).",
+        command: process.execPath,
+        args: [join(PROJECT_DIR, "mcp-server", "index.js")],
+        env: {
+          MESTRE_BASE_URL: "http://127.0.0.1:7777",
+          MESTRE_PROJETO_PATH: PROJECT_DIR,
+          MESTRE_LOCAL_MCP_TOKEN: process.env.MESTRE_LOCAL_MCP_TOKEN,
+        },
+      };
+      await mkdir(dirname(cfg), { recursive: true });
+      writeFileSync(cfg, JSON.stringify(content, null, 2));
+      try {
+        await auditLog(AuditLevel.INFO, "anythingllm-mcp-integrado", { cfg, servidores: Object.keys(content.mcpServers).length });
+      } catch { /* segue */ }
+      return sendJson(res, 200, {
+        success: true,
+        output: "Integração escrita. No AnythingLLM: Settings → AI Providers → MCP → ative \"Mestre do PC\", depois use @agent no chat.",
+        cfg,
+        servidores: Object.keys(content.mcpServers),
+      }, allowedOrigin);
+    }
+
+    // ===== Catálogo de servidores MCP (github.com/topics/mcp-server) =====
+    // Lista viva de repositórios do tópico (API pública do GitHub, sem token,
+    // cache de 10 min) mesclada com o catálogo curado de servidores oficiais.
+    // Nada é instalado escondido: o painel só registra servidores no AnythingLLM
+    // por clique explícito em "Adicionar".
+    let mcpServersCache = { at: 0, data: null };
+    const MCPSERVERS_CURADOS = [
+      { id: "filesystem", nome: "Filesystem (oficial)", exec: "npx", npmPkg: "@modelcontextprotocol/server-filesystem", args: ["-y", "@modelcontextprotocol/server-filesystem", "%USERPROFILE%"], tipo: "stdio", repo: "https://github.com/modelcontextprotocol/servers", desc: "Acesso controlado a arquivos e pastas do PC." },
+      { id: "memory", nome: "Memory (oficial)", exec: "npx", npmPkg: "@modelcontextprotocol/server-memory", args: ["-y", "@modelcontextprotocol/server-memory"], tipo: "stdio", repo: "https://github.com/modelcontextprotocol/servers", desc: "Grafo de memória persistente para o agente lembrar fatos." },
+      { id: "sequential-thinking", nome: "Sequential Thinking (oficial)", exec: "npx", npmPkg: "@modelcontextprotocol/server-sequential-thinking", args: ["-y", "@modelcontextprotocol/server-sequential-thinking"], tipo: "stdio", repo: "https://github.com/modelcontextprotocol/servers", desc: "Raciocínio passo a passo estruturado." },
+      { id: "puppeteer", nome: "Puppeteer (oficial)", exec: "npx", npmPkg: "@modelcontextprotocol/server-puppeteer", args: ["-y", "@modelcontextprotocol/server-puppeteer"], tipo: "stdio", repo: "https://github.com/modelcontextprotocol/servers", desc: "Automação de navegador: navegar, clicar, capturar telas." },
+      { id: "everything", nome: "Everything (oficial)", exec: "npx", npmPkg: "@modelcontextprotocol/server-everything", args: ["-y", "@modelcontextprotocol/server-everything"], tipo: "stdio", repo: "https://github.com/modelcontextprotocol/servers", desc: "Servidor de teste com todas as features MCP." },
+      { id: "github", nome: "GitHub (oficial)", exec: "npx", npmPkg: "@modelcontextprotocol/server-github", args: ["-y", "@modelcontextprotocol/server-github"], tipo: "stdio", envKey: "GITHUB_PERSONAL_ACCESS_TOKEN", repo: "https://github.com/modelcontextprotocol/servers", desc: "Issues, PRs e repos via API do GitHub (exige PAT)." },
+      { id: "brave-search", nome: "Brave Search (oficial)", exec: "npx", npmPkg: "@modelcontextprotocol/server-brave-search", args: ["-y", "@modelcontextprotocol/server-brave-search"], tipo: "stdio", envKey: "BRAVE_API_KEY", repo: "https://github.com/modelcontextprotocol/servers", desc: "Busca na web via API do Brave (exige chave)." },
+      { id: "fetch", nome: "Fetch (oficial)", exec: "uvx", uvPkg: "mcp-server-fetch", args: ["mcp-server-fetch"], tipo: "stdio", repo: "https://github.com/modelcontextprotocol/servers", desc: "Busca e extrai conteúdo de páginas web (precisa uv/uvx)." },
+      { id: "time", nome: "Time (oficial)", exec: "uvx", uvPkg: "mcp-server-time", args: ["mcp-server-time"], tipo: "stdio", repo: "https://github.com/modelcontextprotocol/servers", desc: "Horários, fusos e conversão de tempo." },
+      { id: "context7", nome: "Context7 (Upstash)", exec: "npx", npmPkg: "@upstash/context7-mcp", args: ["-y", "@upstash/context7-mcp"], tipo: "stdio", repo: "https://github.com/upstash/context7", desc: "Documentação atualizada de bibliotecas no prompt." },
+      { id: "desktop-commander", nome: "Desktop Commander", exec: "npx", npmPkg: "@wonderwhy-er/desktop-commander", args: ["-y", "@wonderwhy-er/desktop-commander"], tipo: "stdio", repo: "https://github.com/wonderwhy-er/DesktopCommanderMCP", desc: "Execução de comandos e edição de arquivos locais." },
+    ];
+    function mcpServersDetectarInstalados() {
+      // Uma única chamada npm/uv por refresh; a detecção não precisa ser
+      // instantânea porque fica no cache de 10 min do catálogo.
+      const out = { npm: "", uv: "" };
+      try { out.npm = spawnSync("cmd", ["/c", "npm ls -g --depth=0"], { windowsHide: true, timeout: 20000 }).stdout?.toString() || ""; } catch { /* npm ausente */ }
+      try { out.uv = spawnSync("cmd", ["/c", "uv tool list"], { windowsHide: true, timeout: 10000 }).stdout?.toString() || ""; } catch { /* uv ausente */ }
+      return out;
+    }
+    function allmServerWinCmd(item) {
+      // Windows: npx/uvx precisam do cmd.exe como shim do .cmd.
+      if (!item.exec) return null;
+      const shim = item.exec === "npx" || item.exec === "uvx" ? ["cmd", "/c"] : [];
+      return { command: shim[0] || item.exec, args: shim[1] ? [shim[1], item.exec, ...item.args] : [...item.args] };
+    }
+
+    if (path === "/mcp-servers" && req.method === "GET") {
+      if (!isAuthorized(req)) return sendJson(res, 403, { success: false, output: "Cliente não autorizado." }, allowedOrigin);
+      const fresh = url.searchParams.get("refresh") === "1";
+      if (!fresh && mcpServersCache.data && Date.now() - mcpServersCache.at < 600000) {
+        return sendJson(res, 200, { success: true, ...mcpServersCache.data, cached: true }, allowedOrigin);
+      }
+      let vivos = [];
+      try {
+        const r = await fetch("https://api.github.com/search/repositories?q=topic:mcp-server&sort=stars&order=desc&per_page=12", {
+          headers: { "User-Agent": "MestreDoPC-Panel", Accept: "application/vnd.github+json" },
+          signal: AbortSignal.timeout(8000),
+        });
+        if (r.ok) {
+          const data = await r.json();
+          vivos = (data.items || []).map((it) => ({
+            id: it.name, nome: it.name, owner: it.owner?.login || "",
+            stars: it.stargazers_count, desc: (it.description || "").slice(0, 160), repo: it.html_url,
+          }));
+        }
+      } catch { /* offline: catálogo curado segue */ }
+      const servidoresInstalados = Object.keys(allmLerServidores());
+      let instaladosRaw = null;
+      if (!fresh && mcpServersCache.data?._instaladosRaw) instaladosRaw = mcpServersCache.data._instaladosRaw;
+      if (!instaladosRaw) instaladosRaw = mcpServersDetectarInstalados();
+      const curados = MCPSERVERS_CURADOS.map((s) => ({
+        ...s,
+        instalado: s.npmPkg ? instaladosRaw.npm.includes(s.npmPkg) : Boolean(s.uvPkg && instaladosRaw.uv.includes(s.uvPkg)),
+      }));
+      const data = { curados, vivos, servidoresInstalados, _instaladosRaw: instaladosRaw };
+      mcpServersCache = { at: Date.now(), data };
+      const { _instaladosRaw, ...resposta } = data;
+      return sendJson(res, 200, { success: true, ...resposta }, allowedOrigin);
+    }
+
+    // Instala / desinstala um servidor MCP do catálogo num terminal VISÍVEL.
+    // Mesma política dos agentes CLI: nada roda sem o clique do usuário.
+    if (path === "/mcp-servers/install" && req.method === "POST") {
+      if (!isAuthorized(req)) return sendJson(res, 403, { success: false, output: "Cliente não autorizado." }, allowedOrigin);
+      const body = await readBody(req, 4 * 1024);
+      const id = String(body.id || "");
+      const item = MCPSERVERS_CURADOS.find((s) => s.id === id);
+      if (!item) return sendJson(res, 400, { success: false, output: "Servidor não está no catálogo: " + id }, allowedOrigin);
+      const acao = String(body.acao || "install");
+      if (!["install", "uninstall"].includes(acao)) return sendJson(res, 400, { success: false, output: "Ação inválida: " + acao }, allowedOrigin);
+      const pkg = item.npmPkg || item.uvPkg;
+      if (!pkg) return sendJson(res, 400, { success: false, output: item.nome + " não tem gerenciador configurado; instal manualmente via " + (item.repo || "repositório") }, allowedOrigin);
+      const gerenciador = item.npmPkg ? "npm" : "uv";
+      const cmd = acao === "install"
+        ? (item.npmPkg ? `npm install -g ${pkg}` : `uv tool install ${pkg}`)
+        : (item.npmPkg ? `npm uninstall -g ${pkg}` : `uv tool uninstall ${pkg}`);
+      const titulo = (acao === "install" ? "Instalando " : "Desinstalando ") + item.nome;
+      const inner = `Set-Location -LiteralPath '${PROJECT_DIR.replace(/'/g, "''")}'; Write-Host '=== ${titulo} ===' -ForegroundColor Cyan; Write-Host '$> ${cmd}' -ForegroundColor DarkGray; ${cmd}`;
+      const temWt = spawnSync("cmd", ["/c", "where", "wt"], { windowsHide: true, timeout: 3000 }).status === 0;
+      if (temWt) {
+        spawn("cmd.exe", ["/c", "start", "", "wt.exe", "-d", PROJECT_DIR, "--", resolveShell(), "-NoLogo", "-NoExit", "-Command", inner], { windowsHide: true, detached: true, stdio: "ignore" }).unref();
+      } else {
+        spawn(resolveShell(), ["-NoLogo", "-NoExit", "-Command", inner], { cwd: PROJECT_DIR, detached: true, stdio: "ignore" }).unref();
+      }
+      mcpServersCache = { at: 0, data: null };
+      return sendJson(res, 200, { success: true, output: "Terminal aberto: " + titulo.toLowerCase() + ". Acompanhe lá; depois ↻ Atualizar." }, allowedOrigin);
+    }
+
+    // Adiciona um servidor MCP (stdio) ao AnythingLLM por escolha explícita.
+    if (path === "/anythingllm/mcp-add" && req.method === "POST") {
+      if (!isAuthorized(req)) return sendJson(res, 403, { success: false, output: "Cliente não autorizado." }, allowedOrigin);
+      const body = await readBody(req, 16 * 1024);
+      const nome = String(body.nome || "").trim();
+      // O servidor nunca confia no cliente para o comando: só entradas do
+      // catálogo curado (procuradas pelo id) ganham exec/args aqui.
+      const curado = MCPSERVERS_CURADOS.find((s) => s.id === String(body.id || "")) || null;
+      const win = curado ? allmServerWinCmd(curado) : null;
+      const command = String(win?.command || "").trim();
+      let args = Array.isArray(win?.args) ? [...win.args] : [];
+      if (!nome || nome.length > 80) return sendJson(res, 400, { success: false, output: "Nome do servidor inválido." }, allowedOrigin);
+      if (!command) return sendJson(res, 400, { success: false, output: "Servidor sem comando executável." }, allowedOrigin);
+      const allmCfg = ALLM_CONFIG_PATH();
+      const atual = allmLerServidores();
+      if (atual[nome] && body.force !== true) return sendJson(res, 409, { success: false, output: 'Servidor "' + nome + '" já existe no AnythingLLM (re-envie com force=true para sobrescrever).' }, allowedOrigin);
+      const entry = { description: String(body.description || "Servidor MCP adicionado pelo Mestre do PC."), command, args };
+      const env = {};
+      if (curado?.envKey) {
+        const valor = String(body.envValue || "").trim();
+        if (valor) env[curado.envKey] = valor;
+      }
+      if (curado?.exec === "uvx" && !existsSync(join(process.env.USERPROFILE || "", ".local", "bin", "uvx.exe"))) {
+        entry.description += " (requer uv/uvx instalado)";
+      }
+      if (Object.keys(env).length) entry.env = env;
+      content.mcpServers = content.mcpServers && typeof content.mcpServers === "object" ? content.mcpServers : {};
+      const atual2 = allmLerServidores();
+      content.mcpServers = { ...content.mcpServers, ...atual2, [nome]: entry };
+      writeFileSync(allmCfg, JSON.stringify(content, null, 2));
+      try {
+        await auditLog(AuditLevel.INFO, "anythingllm-mcp-servidor-adicionado", { nome });
+      } catch { /* segue */ }
+      return sendJson(res, 200, { success: true, output: '"' + nome + '" registrado no AnythingLLM. Recarregue o app para ele subir.', servidores: Object.keys(content.mcpServers) }, allowedOrigin);
     }
 
     if (path === "/open-terminal" && req.method === "POST") {

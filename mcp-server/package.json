@@ -31,7 +31,7 @@
     },
     "dependencies": {
         "@modelcontextprotocol/sdk": "^1.32.2",
-        "chrome-devtools-mcp": "^1.16.0",
+        "chrome-devtools-mcp": "^1.17.0",
         "mysql2": "^3.27.0"
     },
     "overrides": {

@@ -58,7 +58,8 @@ let database;
 function db() {
   if (database) return database;
   database = new DatabaseSync(DB_FILE);
-  database.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;");
+  database.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 2000;");
+  database.prepare("PRAGMA wal_checkpoint(TRUNCATE)").get();
   database.exec(`
     CREATE TABLE IF NOT EXISTS memories (
       id TEXT PRIMARY KEY,
@@ -110,21 +111,18 @@ function db() {
   try {
     database.exec(`
       CREATE VIRTUAL TABLE IF NOT EXISTS memories_fts USING fts5(
-        memory_id UNINDEXED, title, content, content='memories', content_rowid='rowid'
+        memory_id UNINDEXED, title, content
       );
       CREATE TRIGGER IF NOT EXISTS memories_ai AFTER INSERT ON memories BEGIN
         INSERT INTO memories_fts(rowid, memory_id, title, content)
         VALUES (new.rowid, new.id, new.title, new.content);
       END;
       CREATE TRIGGER IF NOT EXISTS memories_ad AFTER DELETE ON memories BEGIN
-        INSERT INTO memories_fts(memories_fts, rowid, memory_id, title, content)
-        VALUES ('delete', old.rowid, old.id, old.title, old.content);
+        DELETE FROM memories_fts WHERE rowid = old.rowid;
       END;
       CREATE TRIGGER IF NOT EXISTS memories_au AFTER UPDATE ON memories BEGIN
-        INSERT INTO memories_fts(memories_fts, rowid, memory_id, title, content)
-        VALUES ('delete', old.rowid, old.id, old.title, old.content);
-        INSERT INTO memories_fts(rowid, memory_id, title, content)
-        VALUES (new.rowid, new.id, new.title, new.content);
+        DELETE FROM memories_fts WHERE rowid = new.rowid;
+        INSERT INTO memories_fts(rowid, memory_id, title, content) VALUES (new.rowid, new.id, new.title, new.content);
       END;
     `);
   } catch (error) {
@@ -548,8 +546,11 @@ export async function context(options = {}) {
   }
   if (selected.length) {
     const ids = memories.slice(0, selected.length).map((item) => item.id);
-    const placeholders = ids.map(() => "?").join(",");
-    db().prepare(`UPDATE memories SET last_used_at=? WHERE id IN (${placeholders})`).run(new Date().toISOString(), ...ids);
+    for (let i = 0; i < ids.length; i += 500) {
+      const chunk = ids.slice(i, i + 500);
+      const placeholders = chunk.map(() => "?").join(",");
+      db().prepare(`UPDATE memories SET last_used_at=? WHERE id IN (${placeholders})`).run(new Date().toISOString(), ...chunk);
+    }
     ids.forEach((id) => audit(id, "context_use", { query: String(options.query || "").slice(0, 200) }));
   }
   return {

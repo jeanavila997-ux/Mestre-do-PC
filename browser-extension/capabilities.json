@@ -27,11 +27,17 @@
             "properties": {
               "mode": {
                 "type": "string",
-                "enum": ["full", "summary", "main_content"],
+                "enum": [
+                  "full",
+                  "summary",
+                  "main_content"
+                ],
                 "description": "Nível de detalhamento da extração"
               }
             },
-            "required": ["mode"]
+            "required": [
+              "mode"
+            ]
           },
           "riskLevel": "low",
           "requiredApproval": false
@@ -40,7 +46,10 @@
           "id": "browser.get_selection",
           "name": "Capturar Seleção",
           "description": "Obtém o texto que o usuário selecionou com o mouse na página.",
-          "inputSchema": { "type": "object", "properties": {} },
+          "inputSchema": {
+            "type": "object",
+            "properties": {}
+          },
           "riskLevel": "low",
           "requiredApproval": false
         },
@@ -48,7 +57,10 @@
           "id": "browser.capture_metadata",
           "name": "Capturar Metadados",
           "description": "Extrai URL, Título, Favicon e Tags de SEO da página atual.",
-          "inputSchema": { "type": "object", "properties": {} },
+          "inputSchema": {
+            "type": "object",
+            "properties": {}
+          },
           "riskLevel": "low",
           "requiredApproval": false
         }
@@ -64,10 +76,19 @@
           "inputSchema": {
             "type": "object",
             "properties": {
-              "selector": { "type": "string", "description": "Seletor CSS do elemento (ex: #email)" },
-              "text": { "type": "string", "description": "O conteúdo a ser digitado" }
+              "selector": {
+                "type": "string",
+                "description": "Seletor CSS do elemento (ex: #email)"
+              },
+              "text": {
+                "type": "string",
+                "description": "O conteúdo a ser digitado"
+              }
             },
-            "required": ["selector", "text"]
+            "required": [
+              "selector",
+              "text"
+            ]
           },
           "riskLevel": "medium",
           "requiredApproval": true
@@ -79,9 +100,14 @@
           "inputSchema": {
             "type": "object",
             "properties": {
-              "selector": { "type": "string", "description": "Seletor CSS do elemento" }
+              "selector": {
+                "type": "string",
+                "description": "Seletor CSS do elemento"
+              }
             },
-            "required": ["selector"]
+            "required": [
+              "selector"
+            ]
           },
           "riskLevel": "medium",
           "requiredApproval": true
@@ -98,11 +124,29 @@
           "inputSchema": {
             "type": "object",
             "properties": {
-              "path": { "type": "string", "description": "Caminho relativo ou absoluto no OS" },
-              "content": { "type": "string", "description": "O conteúdo do arquivo" },
-              "format": { "type": "string", "enum": ["md", "txt", "json", "csv"] }
+              "path": {
+                "type": "string",
+                "description": "Caminho relativo ou absoluto no OS"
+              },
+              "content": {
+                "type": "string",
+                "description": "O conteúdo do arquivo"
+              },
+              "format": {
+                "type": "string",
+                "enum": [
+                  "md",
+                  "txt",
+                  "json",
+                  "csv"
+                ]
+              }
             },
-            "required": ["path", "content", "format"]
+            "required": [
+              "path",
+              "content",
+              "format"
+            ]
           },
           "riskLevel": "high",
           "requiredApproval": true
@@ -114,10 +158,19 @@
           "inputSchema": {
             "type": "object",
             "properties": {
-              "tool_id": { "type": "string", "description": "ID da tool no Mestre (ex: mestre.analyze_hash)" },
-              "arguments": { "type": "object", "description": "Argumentos para a tool local" }
+              "tool_id": {
+                "type": "string",
+                "description": "ID da tool no Mestre (ex: mestre.analyze_hash)"
+              },
+              "arguments": {
+                "type": "object",
+                "description": "Argumentos para a tool local"
+              }
             },
-            "required": ["tool_id", "arguments"]
+            "required": [
+              "tool_id",
+              "arguments"
+            ]
           },
           "riskLevel": "high",
           "requiredApproval": true
@@ -129,10 +182,52 @@
           "inputSchema": {
             "type": "object",
             "properties": {
-              "app_name": { "type": "string", "description": "Nome do executável ou app (ex: vscode, notepad)" },
-              "target": { "type": "string", "description": "Caminho do arquivo ou URL" }
+              "app_name": {
+                "type": "string",
+                "description": "Nome do executável ou app (ex: vscode, notepad)"
+              },
+              "target": {
+                "type": "string",
+                "description": "Caminho do arquivo ou URL"
+              }
             },
-            "required": ["app_name", "target"]
+            "required": [
+              "app_name",
+              "target"
+            ]
+          },
+          "riskLevel": "medium",
+          "requiredApproval": true
+        },
+        {
+          "id": "agent.session.omp",
+          "name": "Sessão de Integração de Agentes (omp × Mestre)",
+          "description": "Ponte desktop↔agentes omp: acao 'status' (diagnóstico), 'skills' (listar habilidades), 'broadcast' (entrega mensagem ao inbox dos agentes) e 'prompt' (roda prompt do omp no projeto). Executa via whitelist do Mestre (job + auditoria).",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "acao": {
+                "type": "string",
+                "enum": [
+                  "status",
+                  "skills",
+                  "broadcast",
+                  "prompt"
+                ],
+                "description": "Operação da sessão"
+              },
+              "mensagem": {
+                "type": "string",
+                "description": "Mensagem p/ broadcast (obrigatória se acao=broadcast)"
+              },
+              "prompt": {
+                "type": "string",
+                "description": "Prompt do omp (obrigatório se acao=prompt)"
+              }
+            },
+            "required": [
+              "acao"
+            ]
           },
           "riskLevel": "medium",
           "requiredApproval": true
@@ -149,11 +244,24 @@
           "inputSchema": {
             "type": "object",
             "properties": {
-              "fact": { "type": "string", "description": "A informação compacta a ser memorizada" },
-              "source_url": { "type": "string", "description": "URL de onde a informação veio" },
-              "importance": { "type": "integer", "minimum": 1, "maximum": 5 }
+              "fact": {
+                "type": "string",
+                "description": "A informação compacta a ser memorizada"
+              },
+              "source_url": {
+                "type": "string",
+                "description": "URL de onde a informação veio"
+              },
+              "importance": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 5
+              }
             },
-            "required": ["fact", "source_url"]
+            "required": [
+              "fact",
+              "source_url"
+            ]
           },
           "riskLevel": "low",
           "requiredApproval": false
