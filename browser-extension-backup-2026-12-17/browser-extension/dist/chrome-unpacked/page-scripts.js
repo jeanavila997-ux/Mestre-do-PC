@@ -201,7 +201,7 @@ export function pageToMarkdown() {
     if (tag === "a") {
       const href = node.href || "";
       const rotulo = dentro.trim() || href;
-      if (!href || href.startsWith("javascript:")) return rotulo;
+      if (!href || /^(javascript|data|vbscript):/i.test(href)) return rotulo;
       return `[${rotulo}](${href})`;
     }
     return dentro;
