@@ -1068,6 +1068,7 @@
               <a class="btn-open-ps" href="/gerenciar-comandos.html" title="Editar, ativar e desativar comandos e ferramentas">⚙️ Gerenciar</a>
               <a class="btn-open-ps" href="/novidades-v11.html" title="Ver novidades da V11.2">🎉 Novidades V11.2</a>
               <a class="btn-open-ps" href="/calculadora-llm.html" title="Comparar o custo de uso de modelos de IA (offline)">💸 Calculadora LLM</a>
+              <a class="btn-open-ps" href="/wasmtools.html" title="Catálogo de ferramentas WebAssembly no navegador (wasmtools.dev)">🧰 Wasm Tools</a>
               <button class="btn-open-ps btn-pwa-install" id="pwaInstallBtn" onclick="installPwaApp()" title="Instalar aplicativo no Android / PC">📲 Instalar App</button>
             </div>
           </section>
@@ -1320,6 +1321,8 @@
             ["firecrawl/skills", "npx skills add firecrawl/skills", "", { kind: "repo", url: "https://github.com/firecrawl/skills", desc: "Skills de busca, scraping e navegação web para agentes." }],
             ["anthropics/skills", "npx skills add anthropics/skills", "", { kind: "repo", url: "https://github.com/anthropics/skills", desc: "Repositório público de Agent Skills." }],
             ["OpenWhispr/openwhispr", "git clone https://github.com/OpenWhispr/openwhispr.git", "", { kind: "repo", url: "https://github.com/OpenWhispr/openwhispr", desc: "Ditado por voz e transcrição de reuniões, de código aberto e com modo offline (macOS, Windows e Linux)." }],
+            ["wasmtools/wasmtools", "git clone https://github.com/wasmtools/wasmtools.git", "", { kind: "repo", url: "https://github.com/wasmtools/wasmtools", desc: "Catálogo oficial de ferramentas WebAssembly gratuitas que rodam 100% no navegador (wasmtools.dev)." }],
+            ["wasmtools/office-web", "git clone https://github.com/wasmtools/office-web.git", "", { kind: "repo", url: "https://github.com/wasmtools/office-web", desc: "Suíte Office em WebAssembly no navegador (AGPL-3.0, baseada no x2t do ONLYOFFICE)." }],
           ],
         },
         {
@@ -1339,6 +1342,20 @@
             ["DeepSeek V4 Flash (Blackbox)", "blackbox/deepseek-v4-flash", "", { kind: "9router-model", desc: "Flash rápido para o dia a dia." }],
           ],
         },
+        {
+          id: "cat-wasmtools",
+          label: "🧰 Wasm Tools (Browser)",
+          cmds: [
+            ["🧰 Catálogo Completo Wasm Tools", "/wasmtools.html", "", { kind: "webtool", url: "/wasmtools.html", local: true, desc: "Abre a página local do Mestre com todas as 114 ferramentas WebAssembly de wasmtools.dev pesquisáveis por categoria." }],
+            ["🤖 AI Chat (Local Wasm)", "https://wasmtools.dev/tools/ai-chat/", "", { kind: "webtool", url: "https://wasmtools.dev/tools/ai-chat/", desc: "Chat com modelos abertos (LFM2.5, Qwen3.5, MiniCPM5) rodando em WebAssembly no navegador." }],
+            ["🔊 Transcrição de Áudio (Whisper)", "https://wasmtools.dev/tools/audio-transcribe/", "", { kind: "webtool", url: "https://wasmtools.dev/tools/audio-transcribe/", desc: "Transcreve áudios com Whisper localmente via WebAssembly, sem upload." }],
+            ["🖼️ OCR — Imagem para Texto", "https://wasmtools.dev/tools/ocr/", "", { kind: "webtool", url: "https://wasmtools.dev/tools/ocr/", desc: "Extrai texto de imagens direto no navegador." }],
+            ["✂️ Remover Fundo de Imagem", "https://wasmtools.dev/tools/background-remover/", "", { kind: "webtool", url: "https://wasmtools.dev/tools/background-remover/", desc: "Remove fundo de imagens com IA local em WebAssembly." }],
+            ["📄 PDF para Texto/Markdown", "https://wasmtools.dev/tools/pdf-to-text/", "", { kind: "webtool", url: "https://wasmtools.dev/tools/pdf-to-text/", desc: "Extrai texto e Markdown de PDFs sem enviar arquivos." }],
+            ["🗄️ SQLite Viewer", "https://wasmtools.dev/tools/sqlite-viewer/", "", { kind: "webtool", url: "https://wasmtools.dev/tools/sqlite-viewer/", desc: "Inspeciona e consulta bancos .sqlite/.db direto no navegador." }],
+            ["⚙️ WAT⇄WASM Converter", "https://wasmtools.dev/tools/wat-tool/", "", { kind: "webtool", url: "https://wasmtools.dev/tools/wat-tool/", desc: "Converte entre WebAssembly Text (WAT) e binário (WASM)." }],
+          ],
+        },
       ];
       const opsById = new Map();
       let homeCategories = [];
@@ -1352,7 +1369,7 @@
         ia: ["agentes cli", "21st.dev", "modelos", "ollama", "deepseek harness (dsh)", "integracoes", "plugins", "git", "node.js", "python",
           "linguagens", "pacotes", "devops", "terminal"],
       };
-      const CATEGORIAS_UI_IA = ["cat-web", "cat-computer-use", "cat-prompts", "cat-repos-estrela", "cat-9router-skills"];
+      const CATEGORIAS_UI_IA = ["cat-web", "cat-computer-use", "cat-prompts", "cat-repos-estrela", "cat-9router-skills", "cat-wasmtools"];
       function normalizarRotulo(texto) {
         return String(texto || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
       }
@@ -1561,6 +1578,23 @@
       <div class="btn-row">
         <button class="btn btn-copy" onclick="copyById('${uid}')">📋 Copiar ID</button>
         <button class="btn btn-run" data-model="${esc}" onclick="definirModeloPadrao9Router(this)">⭐ Tornar padrão</button>
+      </div>
+    </div>`;
+            return;
+          }
+          if (meta && meta.kind === "webtool") {
+            const rawUrl = meta.url || "";
+            const safeUrl = meta.local
+              ? (/^\/[a-z0-9-]+\.html$/i.test(rawUrl) ? rawUrl : "")
+              : (/^https:\/\/wasmtools\.dev\/tools\/[a-z0-9-]+\/?$/i.test(rawUrl) ? rawUrl : "");
+            const targetAttr = meta.local ? "" : ` target="_blank" rel="noopener noreferrer"`;
+            cards += `<div class="cmd-card cmd-card-web cmd-card-repo">
+      <h4>${title}</h4>
+      <p class="web-card-desc">${escapeHtml(meta.desc || "")}</p>
+      <code id="${uid}">${esc}</code>
+      <div class="btn-row">
+        ${safeUrl ? `<a class="btn btn-run" href="${escapeHtml(safeUrl)}"${targetAttr}>🌐 Abrir</a>` : ""}
+        <button class="btn btn-copy" onclick="copyById('${uid}')">📋 Copiar link</button>
       </div>
     </div>`;
             return;

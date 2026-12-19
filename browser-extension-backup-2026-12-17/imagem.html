@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Imagem - Mestre do PC</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; background: #0d1117; color: #e6edf3; font-family: "Segoe UI", system-ui, sans-serif; font-size: 14px; }
+    header { padding: 10px 16px; background: linear-gradient(135deg, #a200ff, #00d4ff); color: #fff; }
+    header h1 { margin: 0; font-size: 15px; font-weight: 600; }
+    main { max-width: 760px; margin: 0 auto; padding: 16px; }
+    #status { color: #8b949e; margin-bottom: 12px; }
+    #aviso { padding: 10px 12px; border-radius: 6px; margin-bottom: 12px; background: #3a2e05; border: 1px solid #9e6a03; }
+    #erro { padding: 10px 12px; border-radius: 6px; margin-bottom: 12px; background: #3d1418; border: 1px solid #f85149; }
+    #resultado { white-space: pre-wrap; word-break: break-word; padding: 12px; background: #161b22; border: 1px solid #30363d; border-radius: 6px; min-height: 80px; }
+    .acoes { display: flex; gap: 8px; margin-top: 12px; }
+    button { background: #21262d; color: #e6edf3; border: 1px solid #30363d; border-radius: 6px; padding: 7px 14px; cursor: pointer; }
+    button:hover { background: #30363d; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <header><h1 id="titulo">Imagem</h1></header>
+  <main>
+    <div id="status" role="status">Preparando…</div>
+    <div id="aviso" hidden></div>
+    <div id="erro" role="alert" hidden></div>
+    <pre id="resultado" hidden></pre>
+    <div class="acoes">
+      <button id="copiar" type="button" hidden>Copiar</button>
+      <button id="fechar" type="button">Fechar</button>
+    </div>
+  </main>
+  <script src="vendor/tesseract/tesseract.min.js"></script>
+  <script type="module" src="imagem.js"></script>
+</body>
+</html>

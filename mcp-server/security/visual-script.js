@@ -10,6 +10,7 @@ except Exception:
 
 from PIL import Image as PILImage
 from typesafe_sdk import Choice, Noul, Image, TypeSafeClient
+import io
 
 img_path = sys.argv[1]
 contexto = sys.argv[2] if len(sys.argv) > 2 else ""
@@ -20,6 +21,13 @@ if min(w, h) < 280:
     img = img.convert("RGBA")
     canvas.paste(img, ((512 - w) // 2, (512 - h) // 2), img)
     img = canvas
+
+if max(img.size) > 1568:
+    r = 1568.0 / max(img.size)
+    img = img.resize((round(img.size[0] * r), round(img.size[1] * r)))
+
+buf = io.BytesIO()
+img.save(buf, format="PNG")
 
 instrucao = "Classifique o erro visível na imagem \`print\`. Considere o contexto: " + contexto
 with TypeSafeClient(
@@ -45,18 +53,22 @@ with TypeSafeClient(
         ),
     }
     resp = client.system_one(
-        state={"print": Image(img)},
+        state={"print": Image(buf.getvalue())},
         questions=questions,
     )
 
-choice = resp.choices.get("categoria")
-noul = resp.nouls.get("dialogo_aberto")
+def _typed(key, kind):
+    a = resp.answers.get(key)
+    return a if a is not None and a.type == kind else None
+
+choice = _typed("categoria", "choice")
+noul = _typed("dialogo_aberto", "noul")
 result = {
     "categoria": choice.choice if choice else "erro",
     "confianca_categoria": choice.confidence if choice else 0,
     "probabilidades": choice.probabilities if choice else {},
     "dialogo_aberto": noul.noul if noul else None,
-    "usage": {"input": resp.usage.input_tokens, "output": resp.usage.output_tokens}
+    "usage": {"input": resp.usage.input_tokens or 0, "output": resp.usage.output_tokens or 0}
 }
 print(json.dumps(result, ensure_ascii=False))
 `;

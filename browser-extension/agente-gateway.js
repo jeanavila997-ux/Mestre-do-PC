@@ -140,6 +140,39 @@ async function h_run_local_tool(args) {
   return { tool: args.tool_id, jobId: job.jobId, state: st.state, exitCode: st.exitCode ?? null, output: String(st.output || "").slice(0, 8000) };
 }
 
+/* ---------- Agentes & omp (medium) ---------- */
+
+async function h_agent_session_omp(args = {}) {
+  const acao = String(args.acao || "status");
+  if (acao === "status") {
+    const job = await runOperation("agentes_status_omp");
+    const st = await waitForJob(job.jobId, { timeoutMs: 60000 });
+    return { acao, jobId: job.jobId, state: st.state, output: String(st.output || "").slice(0, 4000) };
+  }
+  if (acao === "skills") {
+    const job = await runOperation("agentes_habilidades_listar");
+    const st = await waitForJob(job.jobId, { timeoutMs: 60000 });
+    return { acao, jobId: job.jobId, state: st.state, output: String(st.output || "").slice(0, 4000) };
+  }
+  if (acao === "broadcast") {
+    const msg = String(args.mensagem || "").trim();
+    if (!msg) throw new Error("Informe 'mensagem' para o broadcast.");
+    if (msg.length > 1500) throw new Error("Mensagem acima de 1500 caracteres.");
+    const job = await runOperation("agentes_mensagem_broadcast", { mensagem: msg });
+    const st = await waitForJob(job.jobId, { timeoutMs: 60000 });
+    return { acao, jobId: job.jobId, state: st.state, output: String(st.output || "").slice(0, 2000) };
+  }
+  if (acao === "prompt") {
+    const p = String(args.prompt || "").trim();
+    if (!p) throw new Error("Informe 'prompt'.");
+    if (p.length > 600) throw new Error("Prompt acima de 600 caracteres.");
+    const job = await runOperation("agentes_prompt_omp", { prompt: p });
+    const st = await waitForJob(job.jobId, { timeoutMs: 120000 });
+    return { acao, jobId: job.jobId, state: st.state, exitCode: st.exitCode ?? null, output: String(st.output || "").slice(0, 8000) };
+  }
+  throw new Error(`acao inválida: ${acao}`);
+}
+
 const APPS = {
   notepad: { exe: "notepad.exe", exigeArquivo: true },
   explorer: { exe: "explorer.exe", exigeArquivo: false },
@@ -172,6 +205,7 @@ const HANDLERS = {
   "bridge.run_local_tool": h_run_local_tool,
   "bridge.open_local_app": h_open_local_app,
   "memory.store_web_fact": h_store_web_fact,
+  "agent.session.omp": h_agent_session_omp,
 };
 
 /* ---------- entrada única do gateway ---------- */

@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mestre do PC – Ferramentas</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: "Segoe UI", system-ui, sans-serif; background: #0d1117; color: #e6edf3; font-size: 13px; }
+    header { padding: 10px 14px; background: linear-gradient(135deg, #a200ff, #00d4ff); display: flex; gap: 10px; align-items: center; }
+    header img { width: 24px; height: 24px; }
+    header h1 { margin: 0; font-size: 15px; }
+    #target { font-size: 11px; opacity: .9; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 380px; }
+    nav { display: flex; flex-wrap: wrap; gap: 4px; padding: 8px 10px; border-bottom: 1px solid #21262d; }
+    nav button { width: auto; padding: 6px 9px; font-size: 12px; }
+    nav button[aria-selected="true"] { background: linear-gradient(135deg, #a200ff, #00d4ff); color: #fff; }
+    main { padding: 12px 14px 40px; }
+    section[hidden] { display: none; }
+    h2 { font-size: 14px; margin: 4px 0 10px; }
+    h3 { font-size: 13px; margin: 14px 0 6px; color: #7ff6ff; }
+    p.hint { color: #8b949e; font-size: 12px; margin: 4px 0 10px; }
+    button { padding: 8px 10px; border: none; border-radius: 7px; background: #21262d; color: #e6edf3; cursor: pointer; font-size: 12px; }
+    button:hover { background: #30363d; }
+    button.primary { background: linear-gradient(135deg, #a200ff, #00d4ff); color: #fff; }
+    button.danger { background: #8b1d1d; color: #fff; }
+    button:disabled { opacity: .45; cursor: not-allowed; }
+    .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0; }
+    select, input[type=text], input[type=search], input[type=number] { background: #161b22; color: #e6edf3; border: 1px solid #30363d; border-radius: 6px; padding: 6px 8px; font-size: 12px; }
+    label { display: inline-flex; gap: 6px; align-items: center; }
+    .table-wrap { max-height: 380px; overflow: auto; border: 1px solid #21262d; border-radius: 6px; margin-top: 8px; }
+    table { border-collapse: collapse; width: 100%; font-size: 12px; }
+    th, td { border-bottom: 1px solid #21262d; padding: 4px 6px; text-align: left; vertical-align: top; word-break: break-word; }
+    th { background: #161b22; position: sticky; top: 0; }
+    pre { background: #010409; border: 1px solid #21262d; border-radius: 6px; padding: 8px; max-height: 420px; overflow: auto; font-size: 12px; white-space: pre-wrap; word-break: break-word; margin: 8px 0; }
+    pre .hit { background: #6b5800; }
+    .msg { margin: 8px 0; padding: 8px; border-radius: 6px; background: #161b22; border: 1px solid #30363d; display: none; white-space: pre-wrap; }
+    .msg.show { display: block; }
+    .msg.error { border-color: #f85149; color: #f85149; }
+    .msg.success { border-color: #00ff88; color: #00ff88; }
+    .card { border: 1px solid #21262d; border-radius: 8px; padding: 10px; margin: 8px 0; background: #0f141b; }
+    .badge { display: inline-block; font-size: 10px; padding: 1px 6px; border-radius: 9px; margin-left: 4px; border: 1px solid #30363d; }
+    .badge.leitura { color: #00ff88; border-color: #00ff88; }
+    .badge.execucao { color: #f0ad4e; border-color: #f0ad4e; }
+    .badge.destrutiva { color: #f85149; border-color: #f85149; }
+    .badge.elevado { color: #c99bff; border-color: #c99bff; }
+    .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+    .grid button { text-align: left; }
+    ul.plain { padding-left: 18px; margin: 4px 0; }
+    kbd { background: #21262d; border: 1px solid #30363d; border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; font-size: 12px; }
+    a { color: #00d4ff; }
+  </style>
+</head>
+<body>
+  <header>
+    <img src="icons/icon32.png" alt="" />
+    <div>
+      <h1>Ferramentas do Mestre</h1>
+      <div id="target">Página: …</div>
+    </div>
+  </header>
+  <nav role="tablist" aria-label="Ferramentas">
+    <button role="tab" data-view="pesquisa">🔎 Pesquisar</button>
+    <button role="tab" data-view="extrair">📋 Extrair</button>
+    <button role="tab" data-view="markdown">📝 Markdown</button>
+    <button role="tab" data-view="json">🧾 JSON</button>
+    <button role="tab" data-view="habilidades">🧙 Habilidades</button>
+    <button role="tab" data-view="agente">🎛️ Agente</button>
+    <button role="tab" data-view="memoria">🧠 Memória</button>
+    <button role="tab" data-view="design">🎨 Design</button>
+    <button role="tab" data-view="dev">🧪 Modo dev</button>
+    <button role="tab" data-view="apps">🗒️ Nota</button>
+    <button role="tab" data-view="seguranca">🛡️ Segurança</button>
+    <button role="tab" data-view="admin">⚙️ Administração</button>
+  </nav>
+  <main>
+    <div id="msg" class="msg" role="status" aria-live="polite"></div>
+
+    <section id="view-pesquisa" role="tabpanel">
+      <h2>🔎 Pesquisa no navegador</h2>
+      <p class="hint">Busca na página atual, na web (pelo Mestre local) ou nos mecanismos que você escolher.</p>
+      <div class="row">
+        <input id="searchTerm" type="search" placeholder="O que procurar?" aria-label="Termo de busca" />
+        <button id="btnFindPage" class="primary">🔍 Buscar nesta página</button>
+        <button id="btnFindClear" disabled>✕ Limpar marcas</button>
+      </div>
+      <div class="row">
+        <button id="btnSearchSelected">📌 Buscar seleção na página</button>
+        <span id="findCount" class="hint"></span>
+      </div>
+      <div class="row">
+        <button id="btnWebSearch" class="primary">🌐 Pesquisar na web (Mestre)</button>
+        <select id="webMax" aria-label="Quantidade de resultados">
+          <option value="3">3 resultados</option><option value="5" selected>5 resultados</option><option value="10">10 resultados</option>
+        </select>
+      </div>
+      <div class="row">
+        <label>Abrir em <select id="searchEngine"></select></label>
+        <button id="btnSearchEngine">↗ Abrir busca no mecanismo</button>
+      </div>
+      <div id="webResults"></div>
+      <div class="row"><button id="btnSearchTabs">🗂️ Filtrar abas abertas por este termo</button></div>
+      <div id="tabsResults"></div>
+    </section>
+
+    <section id="view-markdown" role="tabpanel" hidden>
+      <h2>📝 Markdown completo da página</h2>
+      <p class="hint">Converte a página atual (títulos, listas, links, tabelas e código) em Markdown. Nada é enviado para fora.</p>
+      <div class="row">
+        <button id="btnMarkdown" class="primary">Gerar Markdown</button>
+        <button id="btnMarkdownCopy" disabled>Copiar</button>
+        <button id="btnMarkdownSave" disabled>Baixar .md</button>
+        <button id="btnMarkdownAI" disabled>🧠 Enviar para a IA do Mestre</button>
+      </div>
+      <div id="markdownInfo" class="hint"></div>
+      <pre id="markdownOut" tabindex="0"></pre>
+    </section>
+
+    <section id="view-extrair" role="tabpanel">
+      <h2>📋 Extrair lista de informações</h2>
+      <p class="hint">Lê a página atual neste computador. Nada é enviado para fora.</p>
+      <div class="row">
+        <select id="extractType" aria-label="Tipo de informação"></select>
+        <button id="btnExtract" class="primary">Extrair</button>
+        <button id="btnCopyTsv" disabled>Copiar</button>
+        <button id="btnCsv" disabled>Baixar CSV</button>
+        <button id="btnJsonDl" disabled>Baixar JSON</button>
+      </div>
+      <div id="extractCount" class="hint"></div>
+      <div class="table-wrap"><table id="extractTable"></table></div>
+    </section>
+
+    <section id="view-json" role="tabpanel" hidden>
+      <h2>🧾 JSON</h2>
+      <p class="hint">Se a página for um JSON, mostra formatado. Em qualquer página, gera um resumo em JSON.</p>
+      <div class="row">
+        <button id="btnJsonView" class="primary">Ver JSON da página</button>
+        <button id="btnJsonSummary">Resumo em JSON da página</button>
+      </div>
+      <div class="row">
+        <input id="jsonSearch" type="search" placeholder="Buscar no JSON" aria-label="Buscar no JSON" />
+        <span id="jsonHits" class="hint"></span>
+        <button id="btnJsonCopy" disabled>Copiar</button>
+        <button id="btnJsonSave" disabled>Baixar</button>
+        <button id="btnJsonAI" disabled>🧠 Enviar resumo para a IA do Mestre</button>
+      </div>
+      <pre id="jsonOut" tabindex="0"></pre>
+    </section>
+
+    <section id="view-habilidades" role="tabpanel" hidden>
+      <h2>🧙 Gerar habilidades da página</h2>
+      <p class="hint">Lê o contexto da página — JSON puro (se for JSON) ou Markdown — e pede à IA habilidades reutilizáveis para este site.
+        Com “Salvar habilidades automaticamente” nas opções, o Mestre salva direto no acervo; senão, você escolhe o que salvar.</p>
+      <div class="row">
+        <button id="btnSkillCtx" class="primary">📖 Ler contexto da página</button>
+        <button id="btnSkillGen" disabled>✨ Gerar habilidades</button>
+      </div>
+      <p id="skillCtxInfo" class="hint"></p>
+      <div class="row">
+        <button id="btnSkillSave" disabled>💾 Salvar selecionadas</button>
+        <button id="btnSkillSelAll" hidden>Marcar todas</button>
+        <button id="btnSkillMd" disabled>⬇ Baixar SKILL.md</button>
+        <button id="btnSkillCopy" disabled>📋 Copiar JSON</button>
+      </div>
+      <p id="skillSaveHint" class="hint"></p>
+      <div id="skillSugestoes"></div>
+      <h3>🗂️ Acervo salvo</h3>
+      <div class="row">
+        <button id="btnSkillList">Atualizar acervo</button>
+        <button id="btnSkillSync">☁️ Sincronizar com o Mestre</button>
+      </div>
+      <div id="skillAcervo"></div>
+      <pre id="skillOut" tabindex="0"></pre>
+    </section>
+
+    <section id="view-agente" role="tabpanel" hidden>
+      <h2>🎛️ Agente — capabilities do navegador (browser-agent.local)</h2>
+      <p class="hint">Ferramentas do manifesto de capabilities. Perception/Memory rodam direto; Interaction (médio) e Bridge (alto) exigem receibo Ed25519 assinado aqui no navegador e validado pelo Mestre.</p>
+      <div class="row">
+        <select id="agCap" aria-label="Capability" style="max-width:340px"></select>
+        <button id="btnAgInfo" class="primary">ℹ️ Detalhe</button>
+      </div>
+      <pre id="agInfo" hidden></pre>
+      <div class="row">
+        <input id="agArgs" type="text" placeholder='args JSON (ex.: {"mode":"main_content"})' style="flex:1" />
+        <label><input id="agAprova" type="checkbox" /> Aprovo (gera receibo)</label>
+        <button id="btnAgExec" disabled>▶ Executar</button>
+      </div>
+      <pre id="agOut" hidden></pre>
+      <div class="row"><button id="btnAgCatalog">🔄 Recarregar catálogo</button><span id="agStatus" class="hint"></span></div>
+    </section>
+
+    <section id="view-memoria" role="tabpanel" hidden>
+      <h2>🧠 Memória local (IndexedDB + embeddings)</h2>
+      <p class="hint">Memórias guardadas só neste navegador. A busca usa o modelo de embeddings do Ollama (via Mestre) e cai para palavras se ele estiver offline. O chat injeta as memórias relevantes nas respostas.
+        A consolidação roda 2 modelos independentes por conta própria: embeddings interpretam a memória total e agrupam; o modelo de resumo/decisão compacta cada grupo — o relatório vira arquivo (.md) e o fato compacto é persistido no Mestre, reduzindo o peso.</p>
+      <div class="row">
+        <input id="memTexto" type="text" placeholder="Ex.: prefiro respostas curtas; me chamo Ana" style="flex:1" />
+        <button id="btnMemAdd" class="primary">➕ Salvar</button>
+      </div>
+      <div class="row">
+        <input id="memBusca" type="search" placeholder="Buscar memórias… (Enter)" style="flex:1" />
+        <select id="memK" aria-label="Quantidade">
+          <option value="3">3</option><option value="5" selected>5</option><option value="10">10</option>
+        </select>
+        <button id="btnMemBusca" class="primary">🔍 Buscar</button>
+      </div>
+      <div class="row">
+        <button id="btnMemCapturar">🪄 Capturar fatos do contexto da página</button>
+        <button id="btnMemConsolidar" class="primary">🧬 Consolidar (2 modelos)</button>
+        <button id="btnMemLimpar" class="danger">🧹 Limpar memória</button>
+      </div>
+      <p id="memInfo" class="hint"></p>
+      <div class="row">
+        <button id="btnMemRelBaixar" disabled>⬇ Baixar relatório de consolidação</button>
+      </div>
+      <pre id="memRelatorio" hidden tabindex="0"></pre>
+      <div id="memLista"></div>
+    </section>
+
+    <section id="view-design" role="tabpanel" hidden>
+      <h2>🎨 Mudar design da página</h2>
+      <p class="hint">Só muda o que você vê (CSS injetado). O site não é alterado. Fica salvo para este site.</p>
+      <div class="row"><label>Tema <select id="designTheme"></select></label></div>
+      <div class="row"><label>Tamanho da fonte <input id="designFont" type="range" min="70" max="200" step="5" /></label> <span id="designFontVal"></span></div>
+      <div class="row"><label>Largura do texto
+        <select id="designWidth">
+          <option value="0">Original</option><option value="640">Estreita (640 px)</option>
+          <option value="800">Média (800 px)</option><option value="1000">Larga (1000 px)</option><option value="1280">Muito larga (1280 px)</option>
+        </select></label></div>
+      <div class="row"><label><input id="designAds" type="checkbox" /> Esconder anúncios e banners</label></div>
+      <div class="row">
+        <button id="btnDesignApply" class="primary">Aplicar e salvar</button>
+        <button id="btnDesignReset">Restaurar original</button>
+      </div>
+      <div class="card">
+        <label><input id="designAuto" type="checkbox" /> Reaplicar sozinho ao abrir o site</label>
+        <p class="hint">Pede permissão <b>só para este site</b> (para injetar o CSS salvo). Sem ela, o design salvo volta quando você abre o popup da extensão no site.</p>
+      </div>
+    </section>
+
+    <section id="view-dev" role="tabpanel" hidden>
+      <h2>🧪 Modo dev</h2>
+      <div class="row">
+        <button id="btnDevRefresh" class="primary">Atualizar painel</button>
+        <button id="btnAuditSeg">Auditoria de segurança (azul)</button>
+        <button id="btnHardReload">Recarregar sem cache</button>
+        <button id="btnExtPage">Abrir página de extensões</button>
+      </div>
+      <p class="hint">Os erros do console são capturados a partir do momento em que você abre este painel.</p>
+      <div id="devOut"></div>
+      <div id="auditOut"></div>
+      <div class="card">
+        <h3>Limpar dados do site</h3>
+        <p class="hint">Apaga localStorage, sessionStorage, cookies visíveis, Cache Storage, IndexedDB e service workers <b>só deste site</b>. Você pode sair da conta nele. Cookies HttpOnly ficam.</p>
+        <label><input id="clearConfirm" type="checkbox" /> Entendi, quero limpar os dados deste site</label>
+        <div class="row"><button id="btnClearSite" class="danger" disabled>Limpar dados do site</button></div>
+      </div>
+    </section>
+
+    <section id="view-apps" role="tabpanel" hidden>
+      <h2>🗒️ Copiar página como nota</h2>
+      <div class="card">
+        <p class="hint">Copia título, link e trecho selecionado em formato de nota, para colar no OneNote, Notepad ou onde quiser (sem login, sem enviar nada).</p>
+        <div class="row">
+          <button id="btnOneNoteCopy" class="primary">Copiar página como nota</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-seguranca" role="tabpanel" hidden>
+      <h2>🛡️ Segurança do link (VirusTotal)</h2>
+      <p class="hint">Consulta o VirusTotal com a chave salva nas opções. Só o link é enviado para <code>www.virustotal.com</code>.
+        Sem chave, o painel abre o relatório público no navegador.</p>
+      <div class="row">
+        <input id="vtUrl" type="text" placeholder="https://exemplo.com/..." aria-label="Link para analisar" />
+        <button id="btnVtUseTab">Usar link desta aba</button>
+      </div>
+      <div class="row">
+        <button id="btnVtCheck" class="primary">🔎 Analisar link</button>
+        <button id="btnVtOpen" disabled>↗ Abrir relatório no VirusTotal</button>
+      </div>
+      <div id="vtVerdict" class="card" hidden></div>
+      <div id="vtDetections" class="table-wrap"></div>
+      <div class="card">
+        <p class="hint">A análise é <b>por link (URL)</b>, não abre a página. O veredito vem dos motores do VirusTotal e pode não detectar
+          ameaças recém-publicadas. Desconfie de encurtadores e de páginas que pedem senha ou pagamento.</p>
+      </div>
+    </section>
+
+    <section id="view-admin" role="tabpanel" hidden>
+      <h2>🛡️ Administração</h2>
+      <p class="hint">Operações fixas do Mestre (nada de comando livre). O que precisa de administrador abre uma janela com UAC visível. Nada roda sem você confirmar aqui.</p>
+      <div id="adminList"></div>
+      <div id="adminDetail" class="card" hidden>
+        <h3 id="adminTitle"></h3>
+        <div id="adminBadges"></div>
+        <p id="adminDesc"></p>
+        <div id="adminConfirmBox">
+          <label><input id="adminConfirm" type="checkbox" /> Li o que esta operação faz e quero executar</label>
+          <div id="adminWordBox" class="row" hidden>
+            <label>Digite <b id="adminWord"></b> para confirmar <input id="adminTyped" type="text" autocomplete="off" /></label>
+          </div>
+        </div>
+        <div class="row"><button id="btnAdminRun" class="primary">Executar</button></div>
+        <pre id="adminOut" hidden></pre>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="tools.js"></script>
+</body>
+</html>

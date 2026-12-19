@@ -18,9 +18,9 @@ test("manifesto: provider, versão, unique ids e política medium/high => aprova
   assert.equal(PROVIDER_ID, "browser-agent.local");
   assert.equal(VERSAO_MANIFESTO, "1.0.0");
   const lista = capacidades();
-  assert.equal(lista.length, 9);
+  assert.equal(lista.length, 10);
   const ids = new Set(lista.map((c) => c.id));
-  for (const esperado of ["browser.read_semantic", "bridge.save_local_file", "memory.store_web_fact"]) {
+  for (const esperado of ["browser.read_semantic", "bridge.save_local_file", "memory.store_web_fact", "agent.session.omp"]) {
     assert.ok(ids.has(esperado), `falta ${esperado}`);
   }
   for (const c of lista) {
