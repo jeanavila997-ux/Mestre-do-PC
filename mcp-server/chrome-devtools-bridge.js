@@ -22,7 +22,7 @@
 // ============================================================================
 
 import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { dirname } from "node:path";
@@ -42,22 +42,25 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
  */
 function resolveChromeDevToolsEntry() {
   const explicit = process.env.CHROME_DEVTOOLS_MCP_HOME && String(process.env.CHROME_DEVTOOLS_MCP_HOME).trim();
-  const rel = join("node_modules", "chrome-devtools-mcp", "build", "src", "bin", "chrome-devtools-mcp.js");
-  const candidates = [];
+  const roots = [];
   if (explicit) {
-    candidates.push(join(resolve(explicit), rel));
-    candidates.push(resolve(explicit));
+    roots.push(resolve(explicit));
+    roots.push(resolve(explicit, "node_modules"));
   }
-  // mcp-server/node_modules (onde o pacote e instalado por padrao)
-  candidates.push(join(__dirname, rel));
-  // raiz do projeto
-  candidates.push(resolve(__dirname, "..", rel));
-  // sibling node_modules (ex.: install global)
-  candidates.push(resolve(__dirname, "..", "..", rel));
-  // bin global do npm
-  candidates.push(join(resolve(__dirname, "..", "..", "node_modules"), rel));
-  for (const c of candidates) {
-    if (c && existsSync(c)) return c;
+  // mcp-server/node_modules (padrao), raiz do projeto e node_modules global
+  roots.push(join(__dirname, "node_modules"));
+  roots.push(resolve(__dirname, "..", "node_modules"));
+  roots.push(resolve(__dirname, "..", "..", "node_modules"));
+  for (const root of roots) {
+    const dirPkg = join(root, "chrome-devtools-mcp", "package.json");
+    if (!existsSync(dirPkg)) continue;
+    try {
+      const pkg = JSON.parse(readFileSync(dirPkg, "utf8"));
+      for (const rel of [pkg.bin?.["chrome-devtools-mcp"], pkg.main].filter(Boolean)) {
+        const entry = resolve(root, "chrome-devtools-mcp", rel);
+        if (existsSync(entry)) return entry;
+      }
+    } catch { /* package.json corrompido: tenta a próxima raiz */ }
   }
   return null;
 }
