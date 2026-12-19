@@ -4429,6 +4429,54 @@
       "destructive": false,
       "command": "if (-not $env:MESTRE_PROJETO_PATH) { Write-Host 'MESTRE_PROJETO_PATH nao definido.' -ForegroundColor Red; exit 1 }; & pwsh -NoProfile -File (Join-Path $env:MESTRE_PROJETO_PATH 'scripts\\defeitos-projeto.ps1')",
       "description": "Varre o projeto Mestre do PC e lista todos os defeitos por severidade: JSON invalido, whitelist (IDs duplicados, sintaxe PowerShell, scripts ausentes), catalogos de skills, sintaxe JS/Node, sintaxe PowerShell, segredos hardcoded, TODOs e testes unitarios. Apos a varredura, executa a suite de testes unitarios de v10 (ate 120 s) — rode com o launcher parado para resultados estaveis."
+    },
+    {
+      "id": "ponte_chat_ler",
+      "title": "Ponte: Ler Chat Compartilhado (últimas 20)",
+      "category": "Agentes & omp",
+      "destructive": false,
+      "command": "$f=Join-Path $env:USERPROFILE 'Programas\\Mestre-do-PC\\v10\\data\\ponte\\chat-geral.jsonl'; if(Test-Path $f){Get-Content $f -Tail 20 -Encoding UTF8} else {Write-Host 'Canal vazio.' -ForegroundColor Yellow}",
+      "description": "Lê as últimas 20 mensagens do chat da ponte."
+    },
+    {
+      "id": "ponte_conteudo_listar",
+      "title": "Ponte: Listar Conteúdos Compartilhados",
+      "category": "Agentes & omp",
+      "destructive": false,
+      "command": "$dir=Join-Path $env:USERPROFILE 'Programas\\Mestre-do-PC\\v10\\data\\ponte'; if(Test-Path $dir){Get-ChildItem $dir -File | Select-Object Name,Length,LastWriteTime | Format-Table -AutoSize | Out-String -Width 200} else {Write-Host 'Sem conteudos.' -ForegroundColor Yellow}",
+      "description": "Lista os conteúdos publicados na ponte."
+    },
+    {
+      "id": "agentes_status_omp",
+      "title": "Agentes: Status da Integração (omp + Mestre)",
+      "category": "Agentes & omp",
+      "destructive": false,
+      "command": "$ping=curl.exe -s -m 3 http://127.0.0.1:7777/ping; $omp=Get-Command omp -ErrorAction SilentlyContinue; Write-Host (\"Launcher Mestre : \" + $(if($ping){'ONLINE'} else {'OFFLINE (servico mestre-launcher parado)'})) -ForegroundColor Cyan; Write-Host (\"CLI omp         : \" + $(if($omp){$omp.Source} else {'nao encontrado'})) -ForegroundColor Cyan; $mcp=Join-Path $env:USERPROFILE '.omp\\agent\\mcp.json'; Write-Host (\"MCP global      : \" + $(if(Test-Path $mcp){'mestre-do-pc registrado em ' + $mcp} else {'sem ~/.omp/agent/mcp.json'})) -ForegroundColor Cyan",
+      "description": "Diagnóstico da ponte desktop↔omp: launcher 7777, CLI do omp e MCP global do usuário."
+    },
+    {
+      "id": "agentes_habilidades_listar",
+      "title": "Agentes: Listar Habilidades (skills omp)",
+      "category": "Agentes & omp",
+      "destructive": false,
+      "command": "$sk=Join-Path $env:USERPROFILE '.omp\\agent\\skills'; if(Test-Path $sk){Get-ChildItem $sk -File | Select-Object Name,Length,LastWriteTime | Format-Table -AutoSize | Out-String -Width 200} else {Write-Host 'Pasta de skills ainda nao existe.' -ForegroundColor Yellow}",
+      "description": "Lista as habilidades/skills registradas para os agentes omp em ~/.omp/agent/skills."
+    },
+    {
+      "id": "agentes_sessao_omp_abrir",
+      "title": "Agentes: Abrir Sessão omp no Projeto",
+      "category": "Agentes & omp",
+      "destructive": false,
+      "command": "$d=$env:MESTRE_PROJETO_PATH; if(-not $d){$d=Join-Path $env:USERPROFILE 'Projetos'}; $wt=Get-Command wt.exe -ErrorAction SilentlyContinue; if($wt){Start-Process wt.exe -WorkingDirectory $d -ArgumentList 'omp'} else {Start-Process powershell.exe -WorkingDirectory $d -ArgumentList '-NoExit','omp'}; Write-Host (\"\\u2705 omp aberto em \" + $d) -ForegroundColor Green",
+      "description": "Abre uma sessão interativa do omp (terminal) já dentro do projeto MESTRE_PROJETO_PATH."
+    },
+    {
+      "id": "agentes_mcp_mestre_conferir",
+      "title": "Agentes: Conferir mcp.json Global",
+      "category": "Agentes & omp",
+      "destructive": false,
+      "command": "$mcp=Join-Path $env:USERPROFILE '.omp\\agent\\mcp.json'; if(Test-Path $mcp){$j=Get-Content $mcp -Raw | ConvertFrom-Json; $nomes=($j.mcpServers.PSObject.Properties.Name -join ', '); Write-Host (\"Servidores MCP no mcp.json global: \" + $nomes) -ForegroundColor Green; $ping=curl.exe -s -m 3 http://127.0.0.1:7777/ping; Write-Host (\"Launcher: \" + $(if($ping){'ONLINE'} else {'OFFLINE'})) -ForegroundColor Cyan} else {Write-Host 'mcp.json global ausente.' -ForegroundColor Yellow}",
+      "description": "Confere o MCP global do usuário (mcp.json) e o estado do launcher."
     }
   ],
   "templates": [
@@ -6589,6 +6637,31 @@
         "query": "^[a-zA-Z0-9_. -]{1,64}$"
       },
       "description": "Busca histórias no Hacker News (busca pública Algolia) pelo termo em 'query' (letras, números, espaços, ponto, hífen e underscore; até 64 caracteres) e enriquece os 8 primeiros resultados com a API oficial do HN (Firebase): título, pontos, comentários, autor, data/hora local, domínio, URL externa e link do item no HN. Somente leitura."
+    },
+    {
+      "id": "ponte_chat_publicar",
+      "title": "Ponte: Publicar Mensagem (omp ↔ MultiChatHub)",
+      "category": "Agentes & omp",
+      "destructive": false,
+      "pattern": "$dir=Join-Path $env:USERPROFILE 'Programas\\Mestre-do-PC\\v10\\data\\ponte'; New-Item -ItemType Directory -Force -Path $dir | Out-Null; $f=Join-Path $dir 'chat-geral.jsonl'; $msg=[ordered]@{de='{{DE}}'; texto='{{TEXTO}}'; ts=(Get-Date).ToString('s'); origem='{{ORIGEM}}'}; Add-Content -LiteralPath $f -Value ($msg | ConvertTo-Json -Compress) -Encoding UTF8; Write-Host ('\\u2705 publicado em ' + $f)",
+      "params": {
+        "de": "^[A-Za-z0-9_ -]{1,40}$",
+        "texto": "[^']{1,1500}",
+        "origem": "^[a-z-]{1,30}$"
+      },
+      "description": "Publica mensagem no canal compartilhado da ponte (lido pelos dois apps)."
+    },
+    {
+      "id": "ponte_conteudo_salvar",
+      "title": "Ponte: Salvar Conteúdo Compartilhado",
+      "category": "Agentes & omp",
+      "destructive": false,
+      "pattern": "$dir=Join-Path $env:USERPROFILE 'Programas\\Mestre-do-PC\\v10\\data\\ponte'; New-Item -ItemType Directory -Force -Path $dir | Out-Null; $f=Join-Path $dir ('conteudo-' + '{{SLUG}}' + '.md'); Set-Content -LiteralPath $f -Value '{{CONTEUDO}}' -Encoding UTF8; Write-Host ('\\u2705 conteudo salvo em ' + $f)",
+      "params": {
+        "slug": "^[a-z0-9-]{3,60}$",
+        "conteudo": "[^']{1,5000}"
+      },
+      "description": "Salva conteúdo (markdown/texto) na biblioteca da ponte, visível nos dois apps."
     }
   ]
 }
