@@ -6105,7 +6105,7 @@
       "title": "Promover Usuário a Administrador",
       "category": "Administração",
       "destructive": true,
-      "pattern": "$g=(Get-LocalGroup -SID 'S-1-5-32-544').Name; Add-LocalGroupMember -Group $g -Member '{{USUARIO}}' -ErrorAction Stop; Write-Host ('{{USUARIO}} agora é administrador (grupo ' + $g + ').') -ForegroundColor Green",
+      "pattern": "$g=(Get-LocalGroup -SID 'S-1-5-32-544').Name; $s=(Get-LocalUser -Name '{{USUARIO}}' -ErrorAction Stop).SID.Value; if (Get-LocalGroupMember -Group $g -ErrorAction Stop | Where-Object { $_.SID.Value -eq $s }) { Write-Host ('{{USUARIO}} já é administrador (grupo ' + $g + ').') -ForegroundColor Yellow } else { Add-LocalGroupMember -Group $g -Member '{{USUARIO}}' -ErrorAction Stop; Write-Host ('{{USUARIO}} agora é administrador (grupo ' + $g + ').') -ForegroundColor Green }",
       "params": {
         "usuario": "^[a-zA-Z0-9_. -]{1,24}$"
       },

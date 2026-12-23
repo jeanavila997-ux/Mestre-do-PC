@@ -105,6 +105,19 @@ test("aviso de permissão não manda abrir o Mestre como administrador", async (
   assert.match(s, /Não abra o Mestre como administrador/);
 });
 
+test("promover admin é idempotente: checa o grupo por SID antes de adicionar", async () => {
+  const cat = JSON.parse(await readFile(join(here, "allowed-operations.json"), "utf8"));
+  const op = [...cat.operations, ...cat.templates].find((o) => o.id === "adm_local_promover_admin");
+  assert.ok(op?.pattern, "operação ausente no catálogo");
+  const p = op.pattern;
+  const iCheck = p.indexOf("Get-LocalGroupMember");
+  const iAdd = p.indexOf("Add-LocalGroupMember");
+  assert.ok(iCheck >= 0 && iAdd >= 0 && iCheck < iAdd, "deve checar a associação antes de adicionar ao grupo");
+  assert.match(p, /Get-LocalUser -Name '\{\{USUARIO\}\}' -ErrorAction Stop\)\.SID\.Value/);
+  assert.match(p, /Where-Object \{ \$_\.[A-Za-z]+\.Value -eq \$s \}/);
+  assert.match(p, /Add-LocalGroupMember -Group \$g -Member '\{\{USUARIO\}\}' -ErrorAction Stop/);
+});
+
 test("comandos que alteram o sistema ou só leem como admin estão marcados para pedir UAC", async () => {
   const cat = JSON.parse(await readFile(join(here, "allowed-operations.json"), "utf8"));
   const porId = new Map([...cat.operations, ...cat.templates].map((o) => [o.id, o]));
