@@ -7,7 +7,7 @@
 import http from "node:http";
 import { spawn, spawnSync } from "node:child_process";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { readFile, mkdir, writeFile } from "node:fs/promises";
+import { readFile, mkdir } from "node:fs/promises";
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, extname, join, resolve, sep } from "node:path";
@@ -32,6 +32,7 @@ import { handleMcpHttpEndpoint } from "./chat-integrado/grokbot-bridge.js";
 import { isAllowedWebOrigin, isNppOrigin, isTrustedClientOrigin, parseExtraOrigins } from "./security/origin-policy.js";
 import { createSessionToken, sameToken, shouldInjectSession, injectSessionBootstrap } from "./security/session-gate.js";
 import { createApprovalStore } from "./security/approvals.js";
+import { criarModoLivre } from "./security/modo-livre.js";
 import { precisaUac, comandoComUac } from "./elevacao.js";
 import { silenciarInstalacao } from "./instalacao-silenciosa.js";
 import { criarAdminAuth, tokenDoCookie, cookieSessao, cookieSairSessao } from "./security/admin-auth.js";
@@ -58,7 +59,8 @@ const SESSION_TOKEN = createSessionToken();
 const APPROVAL_TTL_MS = Math.min(120_000, Math.max(1, Number(process.env.MESTRE_APPROVAL_TTL_MS || 120_000)));
 const approvals = createApprovalStore({ ttlMs: APPROVAL_TTL_MS });
 const PROJECT_DIR = join(__dirname, "..");
-// Login do administrador (dono): exigido para ligar o Modo Livre e aprovar comandos.
+// Login do administrador (dono): exigido para ligar o Modo Livre, aprovar comandos,
+// alterar a whitelist e usar o Desktop Commander pelo painel.
 const adminAuth = criarAdminAuth({ arquivo: process.env.MESTRE_ADMIN_FILE || join(PROJECT_DIR, "data", "admin.json") });
 const ADMIN_TTL_SEG = 8 * 60 * 60;
 /**
@@ -195,45 +197,13 @@ function resolvePwsh() {
 }
 
 // ===== Modo Livre — execução de comandos fora da whitelist =====
-// Opt-in e reversível: por padrão desligado. Quando ligado, /run-free aceita
+// Opt-in e reversível: começa desligado a cada início e só liga pelo painel, com
+// login, ou por um pedido da IA que o dono aprovou. Quando ligado, /run-free aceita
 // qualquer comando PowerShell (sem checar allowed-operations.json) e o chat
 // pula o modal de confirmação. Cada execução é logada em nível SECURITY.
-const MODO_LIVRE_CONFIG_FILE = join(__dirname, "..", "logs", "config", "modo-livre.json");
-const MODO_LIVRE_TTL_MS = Math.min(
-  Math.max(Number(process.env.MESTRE_MODO_LIVRE_TTL_MS || 5 * 60 * 1000), 1),
-  30 * 60 * 1000,
-);
-let modoLivreEnabled = process.env.MESTRE_MODO_LIVRE === "1";
-let modoLivreExpiresAt = modoLivreEnabled ? Date.now() + MODO_LIVRE_TTL_MS : 0;
-try {
-  if (existsSync(MODO_LIVRE_CONFIG_FILE)) {
-    const saved = JSON.parse(readFileSync(MODO_LIVRE_CONFIG_FILE, "utf8"));
-    if (typeof saved.enabled === "boolean") modoLivreEnabled = saved.enabled;
-    if (saved.expiresAt) modoLivreExpiresAt = Date.parse(saved.expiresAt) || 0;
-  }
-} catch { /* usa o valor da env var / padrão (desligado) */ }
-
-function isModoLivreActive() {
-  if (!modoLivreEnabled) return false;
-  if (modoLivreExpiresAt && Date.now() > modoLivreExpiresAt) {
-    modoLivreEnabled = false;
-    modoLivreExpiresAt = 0;
-    return false;
-  }
-  return true;
-}
-
-async function setModoLivre(enabled) {
-  modoLivreEnabled = !!enabled;
-  modoLivreExpiresAt = modoLivreEnabled ? Date.now() + MODO_LIVRE_TTL_MS : 0;
-  const expiresAt = modoLivreExpiresAt ? new Date(modoLivreExpiresAt).toISOString() : null;
-  try {
-    await mkdir(dirname(MODO_LIVRE_CONFIG_FILE), { recursive: true });
-    await writeFile(MODO_LIVRE_CONFIG_FILE, JSON.stringify({ enabled: modoLivreEnabled, expiresAt, ttlMs: MODO_LIVRE_TTL_MS, updatedAt: new Date().toISOString() }, null, 2), "utf8");
-  } catch (e) {
-    console.error(`[MODO-LIVRE] Falha ao persistir estado: ${e.message}`);
-  }
-  return { enabled: modoLivreEnabled, expiresAt, ttlMs: MODO_LIVRE_TTL_MS };
+const modoLivre = criarModoLivre({ ttlMs: process.env.MESTRE_MODO_LIVRE_TTL_MS });
+if (process.env.MESTRE_MODO_LIVRE === "1") {
+  console.warn("[MODO-LIVRE] MESTRE_MODO_LIVRE=1 não liga mais o Modo Livre na inicialização. Ligue pelo painel, com login de administrador.");
 }
 
 // Melhor esforço, não é fronteira de segurança. Alias (ri), concatenação,
@@ -432,7 +402,22 @@ function adminLogado(req) {
 /** Responde 401 e devolve false quando não há login de administrador. */
 function exigirAdmin(req, res, allowedOrigin) {
   if (adminLogado(req)) return true;
-  sendJson(res, 401, { success: false, state: "admin_login_required", reason: "Entre como administrador para continuar." }, allowedOrigin);
+  const reason = "Entre como administrador para continuar.";
+  sendJson(res, 401, { success: false, state: "admin_login_required", reason, error: reason }, allowedOrigin);
+  return false;
+}
+
+/**
+ * Ação só do dono: painel deste computador, com login de administrador. Token de
+ * IA, extensão, Notepad++ ou celular não basta. Chame depois de isAuthorized(),
+ * que confere o token de sessão. Responde e devolve false quando não pode.
+ */
+function exigirPainelAdmin(req, res, allowedOrigin) {
+  if (headerValue(req, "x-mestre-client") === "v10-web" && loopbackDashboard(req)) {
+    return exigirAdmin(req, res, allowedOrigin);
+  }
+  const reason = "Disponível só no painel deste computador, com login de administrador.";
+  sendJson(res, 403, { success: false, state: "forbidden", reason, error: reason }, allowedOrigin);
   return false;
 }
 
@@ -501,6 +486,56 @@ function sendHtml(res, req, html, headers) {
 function runApprovalArgs(resolved, body) {
   const params = body?.params && typeof body.params === "object" && !Array.isArray(body.params) ? body.params : {};
   return { id: resolved.id, params };
+}
+
+/**
+ * Aprovação humana de uso único. Sem approvalId, abre o pedido e devolve o estado
+ * "pending"; com ele, consome. Só { ok: true } libera a execução.
+ */
+function usarAprovacao({ action, args, approvalId, requester }) {
+  if (!approvalId) {
+    const pedido = approvals.request({ action, args, requester });
+    return { ok: false, state: "pending", approvalId: pedido.approvalId, expiresAt: pedido.expiresAt };
+  }
+  const uso = approvals.consume(approvalId, action, args);
+  return uso.ok ? { ok: true } : { ok: false, state: "confirmation_required", reason: uso.reason };
+}
+
+/** Regra das operações destrutivas pedidas fora do painel: a mesma no /run e no /mcp. */
+function aprovarDestrutiva(resolved, body, requester) {
+  return usarAprovacao({ action: "run", args: runApprovalArgs(resolved, body), approvalId: body?.approvalId, requester });
+}
+
+// Acima disto o pedido não cabe no cartão, e ninguém deve aprovar o que não consegue ler.
+const MAX_APROVACAO_CHARS = 8192;
+
+/**
+ * O Desktop Commander lê, grava e executa em todo o PC. Quem libera é o dono: no
+ * painel, com login; para a IA, com aprovação presa à ferramenta e aos argumentos.
+ * O __confirm do corpo só diz que a tela perguntou; sozinho, não libera nada.
+ * Devolve { confirmado } ou null, quando já respondeu a recusa.
+ */
+function autorizarDesktopCommander(req, res, allowedOrigin, ferramenta, corpo) {
+  const { __confirm, __approvalId: approvalId, ...argumentos } = corpo;
+  if (headerValue(req, "x-mestre-client") !== "mcp") {
+    return exigirPainelAdmin(req, res, allowedOrigin) ? { confirmado: __confirm === true } : null;
+  }
+  const args = { ferramenta, argumentos };
+  if (JSON.stringify(args).length > MAX_APROVACAO_CHARS) {
+    sendJson(res, 413, { success: false, error: "Argumentos grandes demais para uma aprovação pela tela." }, allowedOrigin);
+    return null;
+  }
+  const aprovacao = usarAprovacao({ action: "desktop_commander", args, approvalId, requester: "mcp" });
+  if (aprovacao.ok) return { confirmado: true };
+  if (aprovacao.state === "pending") {
+    sendJson(res, 409, {
+      success: false, state: "pending", approvalId: aprovacao.approvalId, expiresAt: aprovacao.expiresAt,
+      mensagem: "Aguardando aprovação no painel. Depois do Permitir, repita o pedido com __approvalId.",
+    }, allowedOrigin);
+  } else {
+    sendJson(res, 403, { success: false, state: aprovacao.state, error: aprovacao.reason }, allowedOrigin);
+  }
+  return null;
 }
 
 function sendJson(res, status, data, allowOrigin = BASE_URL) {
@@ -801,14 +836,20 @@ async function callOllamaChat(messages, allowOrigin = BASE_URL) {
   return data.message?.content || "";
 }
 
-async function runAllowedOperation(operationId, params = {}) {
+// Execução pedida de dentro do launcher (MCP em HTTP e Notepad++). Destrutiva segue
+// a regra do /run: sem aprovação, devolve o estado do pedido e não roda nada.
+async function runAllowedOperation(operationId, params = {}, { approvalId, requester = "mcp" } = {}) {
   const op = registry.getById(operationId);
   if (!op) throw new Error("Operação não encontrada: " + operationId);
   const resolved = resolveCommand({ id: operationId, params });
   if (resolved.error) throw new Error(resolved.error);
+  if (resolved.destructive) {
+    const aprovacao = aprovarDestrutiva(resolved, { params, approvalId }, requester);
+    if (!aprovacao.ok) return aprovacao;
+  }
   recordOperationRun(operationId);
-  const id = runPowerShell(resolved.cmd, { id: operationId, destructive: !!op.destructive });
-  return new Promise((resolve, reject) => {
+  const id = runPowerShell(resolved.cmd, { id: operationId, destructive: resolved.destructive });
+  const output = await new Promise((resolve, reject) => {
     const timer = setInterval(() => {
       const job = jobs.get(id);
       if (!job) return;
@@ -819,6 +860,7 @@ async function runAllowedOperation(operationId, params = {}) {
     }, 250);
     setTimeout(() => { clearInterval(timer); reject(new Error("Timeout ao aguardar operação")); }, 60000);
   });
+  return { ok: true, output };
 }
 
 async function searchWebDuckDuckGo(query, maxResults = 5) {
@@ -890,7 +932,9 @@ async function handleNppAction(action, payload) {
       return await callOllamaChat([{ role: "user", content: prompt }]);
     }
     case "quick_diag": {
-      return await runAllowedOperation("relatorio_rapido_do_pc");
+      const relatorio = await runAllowedOperation("relatorio_rapido_do_pc", {}, { requester: "notepad-plus-plus" });
+      if (!relatorio.ok) throw new Error("O relatório rápido está marcado como destrutivo e precisa de aprovação. Rode pelo painel.");
+      return relatorio.output;
     }
     case "search_web": {
       const query = (payload.query || text || "").slice(0, 256);
@@ -1044,7 +1088,7 @@ function guardLocalModelPull(body) {
 
     // ── Chat Integrado: rotas /api/* ───────────────────────────────
     if (path.startsWith("/api/")) {
-      const handled = await handleApiRoute(req, res, url, { isAuthorized, allowedOrigin });
+      const handled = await handleApiRoute(req, res, url, { isAuthorized, allowedOrigin, autorizarDesktopCommander });
       if (handled) return;
     }
 
@@ -1068,7 +1112,7 @@ function guardLocalModelPull(body) {
 
     // ── Gestão de Operações/Comandos: rotas /operations* ────────────
     if (path === "/operations" || path.startsWith("/operations/")) {
-      const handled = await handleOperationRoutes(req, res, url, { isAuthorized, allowedOrigin, reloadRegistry });
+      const handled = await handleOperationRoutes(req, res, url, { isAuthorized, exigirPainelAdmin, allowedOrigin, reloadRegistry });
       if (handled) return;
     }
 
@@ -1247,14 +1291,12 @@ function guardLocalModelPull(body) {
             return sendJson(res, 403, { success: false, output: "Operação destrutiva exige confirmação na interface.", state: "confirmation_required" }, allowedOrigin);
           }
         } else {
-          const args = runApprovalArgs(resolved, body);
-          if (!body.approvalId) {
-            const pending = approvals.request({ action: "run", args, requester: client || "mcp" });
-            return sendJson(res, 409, { success: false, state: "pending", approvalId: pending.approvalId, expiresAt: pending.expiresAt, output: "aguardando aprovação", mensagem: "aguardando aprovação" }, allowedOrigin);
+          const aprovacao = aprovarDestrutiva(resolved, body, client || "mcp");
+          if (aprovacao.state === "pending") {
+            return sendJson(res, 409, { success: false, state: "pending", approvalId: aprovacao.approvalId, expiresAt: aprovacao.expiresAt, output: "aguardando aprovação", mensagem: "aguardando aprovação" }, allowedOrigin);
           }
-          const consumed = approvals.consume(body.approvalId, "run", args);
-          if (!consumed.ok) {
-            return sendJson(res, 403, { success: false, output: consumed.reason, state: "confirmation_required" }, allowedOrigin);
+          if (!aprovacao.ok) {
+            return sendJson(res, 403, { success: false, output: aprovacao.reason, state: "confirmation_required" }, allowedOrigin);
           }
         }
       }
@@ -1316,11 +1358,14 @@ function guardLocalModelPull(body) {
     }
     if (path === "/modo-livre" && req.method === "GET") {
       if (!isAuthorized(req)) return sendJson(res, 403, { enabled: false, reason: "Cliente não autorizado." }, allowedOrigin);
-      return sendJson(res, 200, { enabled: isModoLivreActive(), expiresAt: modoLivreExpiresAt ? new Date(modoLivreExpiresAt).toISOString() : null }, allowedOrigin);
+      return sendJson(res, 200, modoLivre.estado(), allowedOrigin);
     }
     if (path === "/modo-livre" && req.method === "POST") {
       if (!isAuthorized(req)) return sendJson(res, 403, { success: false, reason: "Cliente não autorizado." }, allowedOrigin);
       const body = await readBody(req, 4096);
+      if (typeof body?.enabled !== "boolean") {
+        return sendJson(res, 400, { success: false, reason: "O campo enabled precisa ser true ou false." }, allowedOrigin);
+      }
       const client = headerValue(req, "x-mestre-client");
       // Pela interface liga só com o login de administrador. O cliente mcp só pede:
       // quem libera é a aprovação de uso único, que também exige o login (/aprovacoes/:id/permitir).
@@ -1337,7 +1382,7 @@ function guardLocalModelPull(body) {
           return sendJson(res, 403, { success: false, reason: "O Modo Livre só liga com a sua confirmação na interface." }, allowedOrigin);
         }
       }
-      const state = await setModoLivre(body.enabled);
+      const state = modoLivre.definir(body.enabled);
       await auditLog(AuditLevel.SECURITY, "modo_livre_toggle", { enabled: state.enabled, client }, client || "unknown");
       return sendJson(res, 200, { success: true, ...state }, allowedOrigin);
     }
@@ -1367,13 +1412,13 @@ function guardLocalModelPull(body) {
         if (!consumed.ok) {
           return sendJson(res, 403, { success: false, output: consumed.reason, state: "confirmation_required" }, allowedOrigin);
         }
-      } else if (!isModoLivreActive()) {
+      } else if (!modoLivre.estado().enabled) {
         return sendJson(res, 403, { success: false, output: "Modo Livre está desligado ou expirou. Ative em /modo-livre antes de executar comandos fora da whitelist.", state: "forbidden" }, allowedOrigin);
       } else if (isCriticalFreeCommand(cmd)) {
         await auditLog(AuditLevel.SECURITY, "run_free_blocked_critical", { cmd }, client || "unknown");
         return sendJson(res, 400, { success: false, output: "Comando bloqueado: operação crítica demais para o Modo Livre. Cadastre uma operação na whitelist com confirmação explícita.", state: "blocked" }, allowedOrigin);
       }
-      await auditLog(AuditLevel.SECURITY, "run_free_command", { cmd, expiresAt: modoLivreExpiresAt ? new Date(modoLivreExpiresAt).toISOString() : null }, req.headers["x-mestre-client"] || "unknown");
+      await auditLog(AuditLevel.SECURITY, "run_free_command", { cmd, expiresAt: modoLivre.estado().expiresAt }, req.headers["x-mestre-client"] || "unknown");
       const id = runPowerShell(cmd, { id: "livre", destructive: true });
       return sendJson(res, 202, {
         success: true,

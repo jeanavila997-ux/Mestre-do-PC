@@ -1,5 +1,19 @@
 # Mestre do PC V11 - Changelog
 
+## Não lançado — Login e aprovação nas ações sensíveis · 2026-12-23
+
+### 🔒 Segurança
+
+- Criar, editar, ativar ou excluir comandos (`/operations`) exige o painel local e o login de administrador. Sem conta: `node v10\admin-setup.js`.
+- Desktop Commander (`desktop__*`): no painel exige login, inclusive para ferramentas de leitura; pela IA exige aprovação de uso único (`__approvalId`). Extensão, Notepad++ e celular não usam.
+- Operação destrutiva pelo `/mcp` em HTTP segue a mesma aprovação do `/run`.
+- `/modo-livre` aceita só `true` ou `false`.
+- O Modo Livre começa desligado a cada início e sempre tem prazo. `MESTRE_MODO_LIVRE=1` não liga mais; `logs/config/modo-livre.json` deixou de ser usado.
+
+### ✅ Testes
+
+- `exigir-login-aprovacao.test.js` (10), `modo-livre.test.js` (5), `aprovacoes-ui.test.js` (1) e 3 casos novos em `desktop-commander-client.test.js`.
+
 ## Não lançado — DeepSeek Harness (dsh) nativo · 2026-11-11
 
 ### 🧠 Nova capacidade

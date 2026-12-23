@@ -11,6 +11,10 @@
     if (item.action === "definir_modo_livre") return "A IA pediu para ligar o Modo Livre.";
     if (item.action === "executar_comando_livre") return "A IA pediu para executar este comando fora da whitelist: " + (args.cmd || "");
     if (item.action === "run") return "A IA pediu para executar a operação da whitelist: " + (args.id || "");
+    if (item.action === "desktop_commander") {
+      return "A IA pediu para usar o Desktop Commander, que lê, grava e executa em todo o PC. Ferramenta: " +
+        String(args.ferramenta || "").replace(/^desktop__/, "") + "\nArgumentos: " + JSON.stringify(args.argumentos || {}, null, 2);
+    }
     if (item.action === "gerar_snapshot_git") return "A IA pediu para criar um snapshot git: " + (args.mensagem_commit || "");
     if (item.action === "congelar_tabela_final") return "A IA pediu para congelar a tabela: " + (args.nome_tabela || "");
     if (item.action === "vt_scan_upload") {

@@ -262,7 +262,7 @@ function fail(res, status, data, origin) {
  * @returns {Promise<boolean>}
  */
 export async function handleApiRoute(req, res, url, ctx) {
-  const { isAuthorized, allowedOrigin } = ctx;
+  const { isAuthorized, allowedOrigin, autorizarDesktopCommander } = ctx;
   const path = url.pathname;
   const method = req.method;
   const parts = path.split("/"); // ["", "api", "tools", ...]
@@ -541,6 +541,23 @@ export async function handleApiRoute(req, res, url, ctx) {
   if (parts[2] === "tools" && parts[3] && !parts[4] && method === "POST") {
     if (!auth) return fail(res, 403, { error: "Não autorizado" }, allowedOrigin), true;
     const toolName = parts[3];
+    let body;
+    try {
+      body = await readBody(req);
+    } catch {
+      fail(res, 400, { error: "JSON inválido" }, allowedOrigin);
+      return true;
+    }
+    let liberacao = null;
+    if (isDesktopCommanderTool(toolName)) {
+      if (!body || typeof body !== "object" || Array.isArray(body)) {
+        fail(res, 400, { error: "Envie os argumentos em um objeto JSON" }, allowedOrigin);
+        return true;
+      }
+      // Antes do catálogo, que liga o Desktop Commander: pedido recusado não chega lá.
+      liberacao = autorizarDesktopCommander(req, res, allowedOrigin, toolName, body);
+      if (!liberacao) return true;
+    }
     const catalog = await getToolCatalog();
     if (!catalog.names.includes(toolName)) {
       fail(res, 404, { error: `Ferramenta "${toolName}" não existe` }, allowedOrigin);
@@ -551,24 +568,23 @@ export async function handleApiRoute(req, res, url, ctx) {
       fail(res, 403, { success: false, error: `Ferramenta "${toolName}" está desativada. Ative-a no painel de ferramentas.` }, allowedOrigin);
       return true;
     }
-    let body;
-    try {
-      body = await readBody(req);
-    } catch {
-      fail(res, 400, { error: "JSON inválido" }, allowedOrigin);
-      return true;
-    }
     try {
       let result;
       if (toolName.startsWith("canva__")) {
         result = await callCanvaTool(toolName, body);
         auditLog(AuditLevel.IA_OPERATION, "canva_mcp_call", { tool: toolName, args: Object.keys(body || {}) });
+      } else if (liberacao) {
+        auditLog(AuditLevel.SECURITY, "desktop_commander_call", {
+          tool: toolName,
+          args: Object.keys(body).filter((nome) => !nome.startsWith("__")),
+          command: body.command,
+          path: body.path,
+        }, req.headers["x-mestre-client"]);
+        result = await callDesktopCommanderTool(toolName, body, liberacao);
       } else {
-        result = isDesktopCommanderTool(toolName)
-          ? await callDesktopCommanderTool(toolName, body)
-          : isContext7Tool(toolName)
-            ? await callContext7Tool(toolName, body)
-            : await executarTool(toolName, body);
+        result = isContext7Tool(toolName)
+          ? await callContext7Tool(toolName, body)
+          : await executarTool(toolName, body);
       }
       ok(res, { success: true, result }, allowedOrigin);
     } catch (err) {

@@ -96,7 +96,7 @@ CI (`.github/workflows/ci.yml`): Windows, Node 22.x/24.x, job de 30 min, `npm ci
 1. Nunca passe input do usuário direto ao PowerShell: `sanitizeToolArgument()` (`mcp-server/security.js`) aceita só `[a-zA-Z0-9_. -]`, 1–128 chars. Prompt passa por `checkPromptInjection()` antes do Ollama.
 2. Operação nova = entrada em `v10/allowed-operations.json` (`id`, `title`, `category`, `destructive`, `description`, `command` ou `pattern`+`params` com regex ancorada `^...$`) + teste de contrato. **Não edite esse JSON sem o Jean confirmar.**
    ⚠️ Divergência conhecida: `vt_file_scan` (upload ao VirusTotal) está descrita como "DESATIVADA DE PROPÓSITO", mas **não tem** `"enabled": false` — e o registry trata ausência como habilitada (`tpl.enabled !== false`), então hoje ela resolve e está no registry MCP. Não ative nem desative por conta própria; escale ao Jean.
-3. Não reabra `file://`, CORS `*` nem remova validação de Origin. Clientes aceitos: `mcp`, `v10-web`, `browser-extension`, `notepad-plus-plus`; origens extras: `MESTRE_EXTENSION_ORIGINS` (extensão) e `MESTRE_MOBILE_ORIGINS` (mobile) em `v10/launcher.js`.
+3. Não reabra `file://`, CORS `*` nem remova validação de Origin. Clientes aceitos: `mcp`, `v10-web`, `browser-extension`, `notepad-plus-plus`; origens extras: `MESTRE_EXTENSION_ORIGINS` (extensão) e `MESTRE_MOBILE_ORIGINS` (mobile) em `v10/launcher.js`. Alterar a whitelist (`/operations` com POST/PUT/DELETE) e usar `desktop__*` pelo painel exigem login de administrador; pela IA, `desktop__*` e operação destrutiva exigem aprovação de uso único, também no `/mcp`.
 4. Auth: `mcp` → `X-Mestre-Mcp-Token` (obrigatório; launcher gera `MESTRE_LOCAL_MCP_TOKEN` em `.env.local` no 1º boot; legado sem token só com `MESTRE_ALLOW_LEGACY_MCP=1`); extensão → `X-Mestre-Extension-Token`; Notepad++ → `X-Mestre-Npp-Token` (`/npp` devolve 501 sem token). Login ChatGPT é chave `sk-…` validada na API da OpenAI (não OAuth), no `localStorage`.
 5. Não comite segredos (`.env.local`, `.keys/`, tokens, `sk-…` — todos gitignored). Use `MESTRE_PROJETO_PATH`, nunca paths pessoais em scripts/HTML versionados.
 6. Não desabilite Defender nem crie exclusões sem pedido. Desktop só recebe `.lnk`; staging VPS em `dist/vps-bundle/`.
@@ -118,7 +118,7 @@ Fonte completa: `.env.example`. Só as que mordem:
 | `MESTRE_AUDIT_LOG_DIR` | `logs/audit` | suíte escreve no real salvo quando isolada |
 | `OLLAMA_URL` | `http://127.0.0.1:11434` | IPv4; com `OLLAMA_API_KEY` vira cloud |
 | `OLLAMA_MODEL` | perfil ativo | launcher + MCP. `MESTRE_CLI_MODEL` é outro: só a CLI (`npm run ia`) |
-| `MESTRE_MODO_LIVRE` | vazio | `1` liga Modo Livre (opt-in, aprovação por execução) |
+| `MESTRE_MODO_LIVRE` | vazio | sem efeito: o Modo Livre começa desligado; liga pelo painel com login ou por aprovação |
 
 - npm 11/12 bloqueia postinstall de `@wonderwhy-er/desktop-commander`, `puppeteer` e `sharp` — não quebra a suíte. Pins de transitivas ficam nos `overrides` de cada `package.json`; `npm audit fix` não as mexe — edite a versão à mão, depois `npm install` e `npm test`.
 

@@ -178,22 +178,28 @@ export async function listDesktopCommanderTools({ refresh = false } = {}) {
   }
 }
 
-export async function callDesktopCommanderTool(prefixedName, args = {}) {
+/**
+ * Confere a confirmação e devolve os argumentos que vão para a ferramenta. Quem
+ * confirma é o launcher, pela opção; o que vem no corpo do pedido não conta.
+ */
+export function argumentosDaFerramenta(tool, args = {}, { confirmado = false } = {}) {
+  if (tool.requiresConfirmation && confirmado !== true) {
+    throw new Error(`A ferramenta "${tool.name}" exige confirmação explícita.`);
+  }
+  const { __confirm, __approvalId, ...toolArgs } = args;
+  if (tool.inputSchema?.properties?.origin && toolArgs.origin == null) {
+    toolArgs.origin = "mestre-do-pc-chat";
+  }
+  return toolArgs;
+}
+
+export async function callDesktopCommanderTool(prefixedName, args = {}, { confirmado = false } = {}) {
   const toolName = String(prefixedName || "").replace(/^desktop__/, "");
   const tools = await listDesktopCommanderTools();
   const tool = tools.find((item) => item.name === toolName);
   if (!tool) throw new Error(`Ferramenta Desktop Commander "${toolName}" não existe.`);
 
-  const confirmed = args.__confirm === true;
-  if (tool.requiresConfirmation && !confirmed) {
-    throw new Error(`A ferramenta "${toolName}" exige confirmação explícita.`);
-  }
-
-  const toolArgs = { ...args };
-  delete toolArgs.__confirm;
-  if (tool.inputSchema?.properties?.origin && toolArgs.origin == null) {
-    toolArgs.origin = "mestre-do-pc-chat";
-  }
+  const toolArgs = argumentosDaFerramenta(tool, args, { confirmado });
 
   const activeClient = await connectDesktopCommander();
   try {

@@ -626,13 +626,14 @@ async function getMcpToolsDefinition() {
     },
     {
       name: "mestre_run_operation",
-      description: "Executa uma operação segura da whitelist do Mestre do PC V11 pelo seu ID.",
+      description: "Executa uma operação da whitelist do Mestre do PC V11 pelo seu ID. Operação destrutiva não roda na primeira chamada: devolve state=pending e um approvalId, e só executa depois que a pessoa clicar em Permitir no painel e você repetir a chamada com ele.",
       inputSchema: {
         type: "object",
         required: ["id"],
         properties: {
           id: { type: "string", description: "ID da operação na whitelist (ex: limpar_temp_usuario, liberar_memoria_ram_imediatamente)" },
           params: { type: "object", description: "Parâmetros opcionais para templates parametrizados" },
+          approvalId: { type: "string", description: "Só para operação destrutiva: o approvalId devolvido na primeira chamada, com o mesmo id e os mesmos params" },
         },
       },
     },
@@ -706,8 +707,19 @@ async function executeMcpToolCall(name, args = {}, runOperationCallback = null) 
       const opId = String(args.id || "").trim();
       if (!opId) throw new Error("Campo obrigatório 'id' ausente.");
       if (typeof runOperationCallback === "function") {
-        const output = await runOperationCallback(opId, args.params || {});
-        return { success: true, operationId: opId, output };
+        const resultado = await runOperationCallback(opId, args.params || {}, { approvalId: args.approvalId });
+        if (resultado.state === "pending") {
+          return {
+            success: false,
+            operationId: opId,
+            state: "pending",
+            approvalId: resultado.approvalId,
+            expiresAt: resultado.expiresAt,
+            mensagem: "Operação destrutiva aguardando aprovação no painel. Nada foi executado. Depois do Permitir, repita a chamada com este approvalId.",
+          };
+        }
+        if (!resultado.ok) throw new Error(resultado.reason);
+        return { success: true, operationId: opId, output: resultado.output };
       }
       throw new Error("Executor de operações indisponível.");
     }

@@ -1,6 +1,7 @@
 import test, { after } from "node:test";
 import assert from "node:assert/strict";
 import {
+  argumentosDaFerramenta,
   callDesktopCommanderTool,
   closeDesktopCommander,
   getDesktopCommanderStatus,
@@ -52,4 +53,20 @@ maybeTest("informa status e versão instalada", async () => {
   assert.equal(status.installed, true);
   assert.equal(status.connected, true);
   assert.match(status.version, /^0\.3\./);
+});
+
+test("o __confirm dos argumentos não vale como confirmação", () => {
+  const escrita = { name: "write_file", requiresConfirmation: true };
+  assert.throws(() => argumentosDaFerramenta(escrita, { path: "x", __confirm: true }), /exige confirmação explícita/);
+});
+
+test("a ferramenta recebe só os próprios argumentos, sem os campos de controle", () => {
+  const escrita = { name: "write_file", requiresConfirmation: true };
+  const enviados = argumentosDaFerramenta(escrita, { path: "x", __confirm: true, __approvalId: "a1" }, { confirmado: true });
+  assert.deepEqual(enviados, { path: "x" });
+});
+
+test("ferramenta com origin recebe a identificação do chat", () => {
+  const leitura = { name: "get_config", requiresConfirmation: false, inputSchema: { properties: { origin: {} } } };
+  assert.deepEqual(argumentosDaFerramenta(leitura, {}), { origin: "mestre-do-pc-chat" });
 });
