@@ -77,14 +77,13 @@ if ((Resolve-Path $Destino).Path -eq (Resolve-Path $fonte).Path) {
   exit 0
 }
 
-# Arquivos de producao (mesma lista do build.js, sem testes/build).
-$arquivos = @(
-  'manifest.json', 'popup.html', 'popup.js', 'background.js', 'tab-actions.js',
-  'settings.js', 'tools.html', 'tools.js', 'tools-core.js', 'tools-actions.js',
-  'page-scripts.js', 'mestre-api.js', 'llm-providers.js', 'options.html', 'options.js',
-  'chat.html', 'chat.js', 'chat-core.js'
-)
-$pastas = @('icons')
+# Arquivos de producao: derivados da lista filesToInclude do build.js (fonte unica,
+# evita o desalinhamento que deixava activity.js fora da copia carregada).
+$buildjs = Get-Content (Join-Path $fonte 'build.js') -Raw
+$corpo = [regex]::Match($buildjs, 'const filesToInclude\s*=\s*\[([\s\S]*?)\];').Groups[1].Value
+$arquivos = [regex]::Matches($corpo, '"([^"]+)"') | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique
+if (-not $arquivos) { throw "filesToInclude nao encontrado em build.js" }
+$pastas = $arquivos | Split-Path -Parent | Where-Object { $_ -and $_ -ne '.' } | Select-Object -Unique
 
 $copiados = 0
 foreach ($rel in $arquivos) {

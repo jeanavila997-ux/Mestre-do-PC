@@ -59,6 +59,7 @@ const filesToInclude = [
   "page-scripts.js",
   "hn-search.js",
   "mestre-api.js",
+  "activity.js",
   "capabilities.json",
   "capabilities.js",
   "bridge-crypto.js",
