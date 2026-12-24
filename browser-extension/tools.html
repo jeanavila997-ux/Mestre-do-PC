@@ -63,10 +63,13 @@
     <button role="tab" data-view="extrair">📋 Extrair</button>
     <button role="tab" data-view="markdown">📝 Markdown</button>
     <button role="tab" data-view="json">🧾 JSON</button>
+    <button role="tab" data-view="favoritos">⭐ Favoritos</button>
     <button role="tab" data-view="habilidades">🧙 Habilidades</button>
     <button role="tab" data-view="agente">🎛️ Agente</button>
     <button role="tab" data-view="memoria">🧠 Memória</button>
     <button role="tab" data-view="design">🎨 Design</button>
+    <button role="tab" data-view="template">🧱 Template</button>
+    <button role="tab" data-view="tradutor">🌐 Tradutor</button>
     <button role="tab" data-view="dev">🧪 Modo dev</button>
     <button role="tab" data-view="apps">🗒️ Nota</button>
     <button role="tab" data-view="seguranca">🛡️ Segurança</button>
@@ -125,6 +128,12 @@
         <button id="btnCsv" disabled>Baixar CSV</button>
         <button id="btnJsonDl" disabled>Baixar JSON</button>
       </div>
+      <div class="row">
+        <button id="btnTextoFull" class="primary">📄 Extrair texto completo</button>
+        <button id="btnTextoCopy" disabled>Copiar texto</button>
+        <button id="btnTextoSave" disabled>Baixar .txt (pasta memorizada)</button>
+      </div>
+      <p id="textoInfo" class="hint"></p>
       <div id="extractCount" class="hint"></div>
       <div class="table-wrap"><table id="extractTable"></table></div>
     </section>
@@ -144,6 +153,21 @@
         <button id="btnJsonAI" disabled>🧠 Enviar resumo para a IA do Mestre</button>
       </div>
       <pre id="jsonOut" tabindex="0"></pre>
+    </section>
+
+    <section id="view-favoritos" role="tabpanel" hidden>
+      <h2>⭐ Favoritos</h2>
+      <p class="hint">Lista local deste navegador (mesma lista do menu “favoritar” no botão direito da página). Nada vai para a internet.</p>
+      <div class="row">
+        <label>Categoria <input id="favCategoria" type="text" placeholder="ex.: trabalho (opcional)" style="width:180px" /></label>
+        <button id="btnFavAdd" class="primary">⭐ Favoritar página atual</button>
+      </div>
+      <div class="row">
+        <input id="favBusca" type="search" placeholder="Filtrar por categoria, título ou URL" style="flex:1" />
+        <button id="btnFavExport">⬇ Exportar JSON</button>
+      </div>
+      <p id="favInfo" class="hint"></p>
+      <div id="favLista"></div>
     </section>
 
     <section id="view-habilidades" role="tabpanel" hidden>
@@ -228,6 +252,13 @@
           <option value="800">Média (800 px)</option><option value="1000">Larga (1000 px)</option><option value="1280">Muito larga (1280 px)</option>
         </select></label></div>
       <div class="row"><label><input id="designAds" type="checkbox" /> Esconder anúncios e banners</label></div>
+      <div class="row"><label><input id="designCores" type="checkbox" /> Usar cores personalizadas</label></div>
+      <div class="row" id="designCoresBox" hidden>
+        <label>Fundo <input id="designBg" type="color" value="#ffffff" /></label>
+        <label>Texto <input id="designText" type="color" value="#111111" /></label>
+        <label>Links <input id="designLink" type="color" value="#0059b3" /></label>
+      </div>
+      <p class="hint">As cores entram por cima do tema e o preview aplica na hora; “Aplicar e salvar” guarda para este site.</p>
       <div class="row">
         <button id="btnDesignApply" class="primary">Aplicar e salvar</button>
         <button id="btnDesignReset">Restaurar original</button>
@@ -236,6 +267,35 @@
         <label><input id="designAuto" type="checkbox" /> Reaplicar sozinho ao abrir o site</label>
         <p class="hint">Pede permissão <b>só para este site</b> (para injetar o CSS salvo). Sem ela, o design salvo volta quando você abre o popup da extensão no site.</p>
       </div>
+    </section>
+
+    <section id="view-template" role="tabpanel" hidden>
+      <h2>🧱 Template da página</h2>
+      <p class="hint">Extrai a estrutura da página num arquivo HTML autônomo: body simplificado, CSS das folhas de estilo, imagens com URL absoluta e formulários resumidos. Scripts e rastreadores são removidos.</p>
+      <div class="row">
+        <button id="btnTemplate" class="primary">🧱 Montar template</button>
+        <button id="btnTemplateCopy" disabled>Copiar</button>
+        <button id="btnTemplateSave" disabled>Baixar .html</button>
+      </div>
+      <p id="templateInfo" class="hint"></p>
+      <pre id="templateOut" tabindex="0"></pre>
+    </section>
+
+    <section id="view-tradutor" role="tabpanel" hidden>
+      <h2>🌐 Tradutor de página</h2>
+      <p class="hint">Traduz o texto visível da página com a IA local (pelo Mestre), em lotes. O original fica guardado e volta com “Restaurar original”.</p>
+      <div class="row">
+        <label>Traduzir para <input id="tradIdioma" type="text" list="listaIdiomas" value="pt-br" style="width:110px" /></label>
+        <datalist id="listaIdiomas">
+          <option value="pt-br"></option>
+          <option value="en"></option>
+          <option value="es"></option>
+        </datalist>
+        <button id="btnTraduzir" class="primary">🌐 Traduzir</button>
+        <button id="btnTradParar" disabled>⏹ Interromper</button>
+        <button id="btnTradRestaurar" disabled>↩ Restaurar original</button>
+      </div>
+      <p id="tradStatus" class="hint"></p>
     </section>
 
     <section id="view-dev" role="tabpanel" hidden>

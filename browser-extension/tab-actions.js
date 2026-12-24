@@ -128,6 +128,38 @@ export async function listAllUrls() {
   return tabs.map((tab) => ({ title: tab.title || "(sem título)", url: tab.url || "" }));
 }
 
+/* ---------- Favoritos do menu (mesma massa do painel Ferramentas → ⭐ Favoritos) ---------- */
+
+export const FAVORITOS_CHAVE = "mestreFavoritos";
+const LIMITE_FAVORITOS = 300;
+
+/** Normaliza a lista gravada (forma { id, url, titulo, categoria, criadoEm }). */
+export function normalizarFavoritos(lista) {
+  return (Array.isArray(lista) ? lista : []).filter(
+    (f) => f && typeof f === "object" && /^https?:/i.test(String(f.url || "")),
+  ).slice(0, LIMITE_FAVORITOS);
+}
+
+/**
+ * Insere (ou atualiza) um favorito: novos primeiro, dedupe por URL, teto fixo.
+ * O service worker grava o resultado na chave "mestreFavoritos"; o painel
+ * Ferramentas usa a mesma forma de item.
+ */
+export function inserirFavorito(lista, { url, titulo = "", categoria = "" } = {}) {
+  const entrada = String(url || "").trim();
+  if (!/^https?:/i.test(entrada)) throw new Error("Favorito precisa de URL http(s).");
+  const item = {
+    id: `fav-${Date.now().toString(36)}-${Math.floor(Math.random() * 1e4).toString(36)}`,
+    url: entrada,
+    titulo: (String(titulo || "").trim() || entrada).slice(0, 200),
+    categoria: String(categoria || "").trim().slice(0, 60),
+    criadoEm: new Date().toISOString(),
+  };
+  const restantes = normalizarFavoritos(lista).filter((f) => f.url !== entrada);
+  const lista2 = [item, ...restantes];
+  return { lista: lista2, adicionado: true, item };
+}
+
 export async function openSpeedtest() {
   // Uma aba só: fast.com. O Mestre já tem medições próprias no launcher
   // (browser_speedtest_mini, teste_download_cloudflare) para medir sem abrir site.

@@ -245,6 +245,12 @@ export function normalizarMemorias(lista) {
       origem: String(m.origem || "").slice(0, 300),
       criadoEm: String(m.criadoEm || ""),
       vetor,
+      // Campos de sincronização com o desktop (cache local): só entram se existirem.
+      ...(m.titulo ? { titulo: String(m.titulo).slice(0, 200) } : {}),
+      ...(m.source ? { source: String(m.source).slice(0, 100) } : {}),
+      ...(m.externalId ? { externalId: String(m.externalId).slice(0, 120) } : {}),
+      ...(m.updatedAt ? { updatedAt: String(m.updatedAt) } : {}),
+      ...(Number.isFinite(Number(m.version)) ? { version: Math.max(1, Math.trunc(Number(m.version))) } : {}),
     });
   }
   return out.slice(-LIMITE_MEMORIAS);
@@ -539,6 +545,27 @@ export function deltaDoStream(linha, formato = "ndjson") {
     if (typeof j?.delta === "string") return j.delta;
     return "";
   } catch { return ""; }
+}
+
+/**
+ * Texto incremental de uma linha SSE do Gemini (streamGenerateContent?alt=sse).
+ * Aceita "data: {json}" e concatena candidates[0].content.parts[*].text.
+ * Devolve null em "data: [DONE]", linha vazia/evento de controle e JSON inválido
+ * (o chamador usa null para pular a linha; "" é evento válido sem texto).
+ */
+export function deltaDoGemini(linha) {
+  const l = String(linha || "").trim();
+  if (!l.startsWith("data:")) return null;
+  const dado = l.slice(5).trim();
+  if (!dado || /^\[DONE\]$/i.test(dado)) return null;
+  try {
+    const j = JSON.parse(dado);
+    const partes = j?.candidates?.[0]?.content?.parts;
+    if (!Array.isArray(partes)) return "";
+    return partes.map((p) => p?.text || "").join("");
+  } catch {
+    return null;
+  }
 }
 
 /* ---------- acervo: importar / exportar ---------- */

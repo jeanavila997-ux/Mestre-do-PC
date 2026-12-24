@@ -88,8 +88,9 @@
   </div>
   <hr style="border-color:#30363d; margin:28px 0" />
   <h2 style="font-size:16px; margin:0 0 4px">🤖 APIs de IA (LLMs)</h2>
-  <p style="margin-top:0">Adicione APIs compatíveis com OpenAI (OpenAI, Groq, OpenRouter, LM Studio, llama.cpp…).
-    A API selecionada é usada em “Enviar para IA” e “Analisar com IA” da extensão. Para gerenciar as chaves
+  <p style="margin-top:0">Adicione APIs compatíveis com OpenAI (OpenAI, Groq, OpenRouter, LM Studio, llama.cpp…)
+    ou o Gemini nativo do Google (chave do Google AI Studio). A API selecionada é usada em
+    “Enviar para IA”, “Analisar com IA” e no chat lateral da extensão. Para gerenciar as chaves
     do chat do PC, abra <a id="linkChavesApi" href="#" style="color:#00d4ff">🔑 Configurar API do Mestre</a>.</p>
   <div class="form-group">
     <label for="providerAtivo">API usada pela extensão</label>
@@ -105,6 +106,7 @@
     <label for="provTipo" style="margin-top:10px">Tipo</label>
     <select id="provTipo" style="max-width:420px; padding:10px 12px; border:1px solid #30363d; border-radius:6px; background:#161b22; color:#e6edf3">
       <option value="openai">OpenAI compatível (chat/completions)</option>
+      <option value="gemini">Gemini (Google AI Studio)</option>
       <option value="ollama">Ollama do launcher local</option>
     </select>
     <label for="provBaseUrl" style="margin-top:10px">Base URL</label>
@@ -122,6 +124,12 @@
       <button type="button" id="btnCancelarProvider" hidden>✕ Cancelar</button>
     </div>
     <div id="provStatus" class="hint" style="min-height:18px"></div>
+  </div>
+
+  <div class="form-group">
+    <label for="downloadFolder">Pasta de downloads (.md, .txt, .csv, JSON)</label>
+    <input type="text" id="downloadFolder" placeholder="ex.: mestre-do-pc (vazio = pasta padrão)" />
+    <div class="hint">Subpasta de <b>Downloads</b> onde os downloads da extensão (markdown, texto, CSV, JSON, conversas, templates) são gravados. É memorizada nas configurações: preencha uma vez e todos os downloads vão para lá.</div>
   </div>
 
   <div class="form-group">

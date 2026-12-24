@@ -2,9 +2,11 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
+  MODELOS_SUGERIDOS,
   ProviderStore,
   chatCompletion,
   normalizeProvider,
+  paraContentsGemini,
   permissionOrigin,
 } from "./llm-providers.js";
 
@@ -103,6 +105,100 @@ test("chatCompletion: POST correto, Bearer e extração da resposta", async () =
   assert.equal(chamadas[1].init.headers.Authorization, undefined);
 });
 
+test("normalizeProvider: tipo gemini usa URL padrão, exige HTTPS e API key", () => {
+  const p = normalizeProvider({ nome: "Gemini", tipo: "gemini", apiKey: " AIza_abc " });
+  assert.equal(p.tipo, "gemini");
+  assert.equal(p.baseUrl, "https://generativelanguage.googleapis.com/v1beta");
+  assert.equal(p.apiKey, "AIza_abc");
+
+  // Base URL própria é preservada; modelo é a dica padrão (não imposto).
+  const custom = normalizeProvider({ nome: "Vertex prox", tipo: "gemini", baseUrl: "https://proxy.test/v1/gemini/", model: "gemini-2.0-flash", apiKey: "k" });
+  assert.equal(custom.baseUrl, "https://proxy.test/v1/gemini");
+  assert.equal(custom.model, "gemini-2.0-flash");
+  assert.equal(MODELOS_SUGERIDOS.gemini, "gemini-2.0-flash");
+
+  // HTTPS obrigatório (sem exceção de localhost neste tipo).
+  assert.throws(
+    () => normalizeProvider({ nome: "Gemini", tipo: "gemini", baseUrl: "http://127.0.0.1:8080", apiKey: "k" }),
+    /HTTPS/i,
+  );
+  // API key obrigatória.
+  assert.throws(
+    () => normalizeProvider({ nome: "Gemini", tipo: "gemini", baseUrl: "https://generativelanguage.googleapis.com/v1beta" }),
+    /API key/i,
+  );
+});
+
+test("paraContentsGemini traduz messages para contents e systemInstruction", () => {
+  assert.deepEqual(
+    paraContentsGemini([
+      { role: "system", content: "Você é útil." },
+      { role: "user", content: "oi" },
+      { role: "assistant", content: "olá" },
+      { role: "user", content: "tchau" },
+    ]),
+    {
+      contents: [
+        { role: "user", parts: [{ text: "oi" }] },
+        { role: "model", parts: [{ text: "olá" }] },
+        { role: "user", parts: [{ text: "tchau" }] },
+      ],
+      systemInstruction: { parts: [{ text: "Você é útil." }] },
+    },
+  );
+  // Sem system: só contents. Vazio: só lista vazia.
+  const semSistema = paraContentsGemini([{ role: "user", content: "oi" }]);
+  assert.deepEqual(semSistema.contents, [{ role: "user", parts: [{ text: "oi" }] }]);
+  assert.equal(semSistema.systemInstruction, undefined);
+  assert.deepEqual(paraContentsGemini(null), { contents: [] });
+});
+
+test("chatCompletion com gemini: POST generateContent, header x-goog-api-key e resposta", async () => {
+  const chamadas = [];
+  const fetchFalso = async (url, init) => {
+    chamadas.push({ url, init });
+    return {
+      ok: true,
+      json: async () => ({
+        candidates: [{ content: { parts: [{ text: "parte 1" }, { text: " parte 2" }] } }],
+      }),
+    };
+  };
+  const provedor = normalizeProvider({ nome: "Gemini", tipo: "gemini", model: "gemini-2.0-flash", apiKey: "AIza_secret" });
+  const texto = await chatCompletion(
+    provedor,
+    {
+      messages: [
+        { role: "system", content: "Seja breve." },
+        { role: "user", content: "oi" },
+      ],
+      temperature: 0.2,
+      maxTokens: 100,
+    },
+    fetchFalso,
+  );
+  assert.equal(texto, "parte 1 parte 2");
+  const { url, init } = chamadas[0];
+  assert.equal(url, "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent");
+  assert.equal(init.headers["x-goog-api-key"], "AIza_secret");
+  assert.equal(init.headers.Authorization, undefined);
+  const corpo = JSON.parse(init.body);
+  assert.deepEqual(corpo.contents, [{ role: "user", parts: [{ text: "oi" }] }]);
+  assert.deepEqual(corpo.systemInstruction, { parts: [{ text: "Seja breve." }] });
+  assert.equal(corpo.generationConfig.temperature, 0.2);
+  assert.equal(corpo.generationConfig.maxOutputTokens, 100);
+
+  // Sem modelo no provedor nem na chamada: cai no sugerido; sem opções: sem generationConfig.
+  const r = await chatCompletion(
+    normalizeProvider({ nome: "Gemini", tipo: "gemini", apiKey: "k" }),
+    { messages: [{ role: "user", content: "x" }] },
+    fetchFalso,
+  );
+  assert.ok(chamadas[1].url.endsWith("/models/gemini-2.0-flash:generateContent"));
+  assert.equal(JSON.parse(chamadas[1].init.body).generationConfig, undefined);
+  assert.equal(r, "parte 1 parte 2");
+});
+
 test("chatCompletion: erro da API vira mensagem útil, sem expor a chave", async () => {
   const fetchFalso = async () => ({
     ok: false,
@@ -120,5 +216,34 @@ test("chatCompletion: erro da API vira mensagem útil, sem expor a chave", async
       assert.equal(err.message.includes("gsk_secreta"), false);
       return true;
     },
+  );
+});
+
+test("chatCompletion com gemini: erro HTTP não vaza a API key", async () => {
+  // A API do Google ecoa o cabeçalho na mensagem de erro; a chave não pode vazar.
+  const eco = { error: { code: 400, message: "API key AIza_secret_leaked is not valid." } };
+  const fetchFalso = async () => ({ ok: false, status: 400, json: async () => eco });
+  await assert.rejects(
+    () => chatCompletion(
+      normalizeProvider({ nome: "Gemini", tipo: "gemini", apiKey: "AIza_secret_leaked" }),
+      { messages: [{ role: "user", content: "oi" }] },
+      fetchFalso,
+    ),
+    (err) => {
+      assert.match(err.message, /is not valid/);
+      assert.equal(err.message.includes("AIza_secret_leaked"), false);
+      return true;
+    },
+  );
+
+  // Erro sem corpo interpretável: usa o status, sem chave.
+  const vazio = async () => ({ ok: false, status: 429, json: async () => { throw new Error("sem json"); } });
+  await assert.rejects(
+    () => chatCompletion(
+      normalizeProvider({ nome: "Gemini", tipo: "gemini", apiKey: "AIza_k2" }),
+      { messages: [{ role: "user", content: "oi" }] },
+      vazio,
+    ),
+    /Gemini: HTTP 429/,
   );
 });

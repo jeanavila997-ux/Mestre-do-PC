@@ -9,6 +9,9 @@ export const DEFAULTS = {
   memoriaAutoConsolidar: true,
   analysisModel: "qwen2.5-coder:3b-instruct",
   virustotalApiKey: "",
+  // Subpasta de Downloads onde os downloads da extensão (.md, .txt, .csv…)
+  // são gravados (ex.: "mestre-do-pc"). Vazio = pasta padrão do navegador.
+  downloadFolder: "",
 };
 
 /**
@@ -89,5 +92,7 @@ export async function fetchLocal(value, options = {}, timeoutMs = 8000) {
   // A origem vem das configurações (validada em localBaseUrl); os caminhos e a
   // query (ex.: /run-status?id=, /api/web-search?q=) são construídos pelo app.
   const url = localUrl(value, { allowSearch: true });
-  return fetch(url.href, { ...options, redirect: "error", signal: AbortSignal.timeout(timeoutMs) });
+  // Sinal externo (AbortSignal.any de quem chamou) tem prioridade; sem ele,
+  // vale o timeout local.
+  return fetch(url.href, { ...options, redirect: "error", signal: options.signal ?? AbortSignal.timeout(timeoutMs) });
 }

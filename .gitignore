@@ -153,3 +153,9 @@ o.id
 # Saidas geradas por IA no site de landing (resultados experimentais)
 Mestre-do-PC-Landing/AI Master results/
 
+# Pacotes de distribuição da extensão (zips e staging do build)
+browser-extension/dist/*
+!browser-extension/dist/.gitkeep
+browser-extension/.staging-*
+browser-extension/node_modules/
+

@@ -24,6 +24,7 @@ async function load() {
   document.getElementById("embeddingModel").value = settings.embeddingModel || DEFAULTS.embeddingModel;
   document.getElementById("memoriaAutoConsolidar").checked = settings.memoriaAutoConsolidar !== false;
   document.getElementById("virustotalApiKey").value = settings.virustotalApiKey || "";
+  document.getElementById("downloadFolder").value = settings.downloadFolder || "";
 }
 
 async function save() {
@@ -38,6 +39,7 @@ async function save() {
     embeddingModel: document.getElementById("embeddingModel").value.trim() || DEFAULTS.embeddingModel,
     memoriaAutoConsolidar: document.getElementById("memoriaAutoConsolidar").checked,
     virustotalApiKey: document.getElementById("virustotalApiKey").value.trim(),
+    downloadFolder: document.getElementById("downloadFolder").value.trim(),
   };
   const origins = [settings.launcherUrl + "/*"];
   if (!await chrome.permissions.request({ origins })) {
@@ -120,7 +122,7 @@ async function renderProviders() {
     div.style.cssText = "display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid #30363d;border-radius:8px;margin-bottom:8px;background:#161b22";
     const rotulo = document.createElement("span");
     rotulo.style.flex = "1";
-    rotulo.textContent = `${p.id === activeId ? "⭐ " : ""}${p.nome} · ${p.model || "(sem modelo)"} · ${p.tipo === "openai" ? "API direta" : "Ollama"}`;
+    rotulo.textContent = `${p.id === activeId ? "⭐ " : ""}${p.nome} · ${p.model || "(sem modelo)"} · ${p.tipo === "openai" ? "API direta" : p.tipo === "gemini" ? "Gemini (API do Google)" : "Ollama"}`;
     const btnEditar = document.createElement("button");
     btnEditar.type = "button";
     btnEditar.textContent = "✏️ Editar";
@@ -176,7 +178,7 @@ async function initProviders() {
       });
       store().then(async (s) => {
         await s.save(p, { ativar: true });
-        if (p.tipo === "openai") await requestHostPermission(p.baseUrl);
+        if (p.tipo !== "ollama") await requestHostPermission(p.baseUrl);
         await renderProviders();
         limparForm();
         provStatus(`✅ API “${p.nome}” adicionada e ativada.`);
@@ -197,7 +199,7 @@ async function initProviders() {
         // Sem chave digitada, o store preserva a já salva automaticamente.
         const p = normalizeProvider({ ...raw, id: editingProviderId });
         await s.save(p);
-        if (p.tipo === "openai") await requestHostPermission(p.baseUrl);
+        if (p.tipo !== "ollama") await requestHostPermission(p.baseUrl);
         await renderProviders();
         limparForm();
         provStatus(`✅ API “${p.nome}” salva.`);
@@ -222,14 +224,14 @@ async function initProviders() {
 }
 
 async function testarProvider(p) {
-  if (p.tipo === "openai" && !await requestHostPermission(p.baseUrl)) {
+  if (p.tipo !== "ollama" && !await requestHostPermission(p.baseUrl)) {
     provStatus("Permissão do site da API não concedida.", true);
     return;
   }
   const t0 = Date.now();
-  const resposta = p.tipo === "openai"
-    ? await chatCompletion(p, { messages: [{ role: "user", content: "Responda apenas: ok" }], maxTokens: 10 })
-    : await testarOllamaLauncher(p);
+  const resposta = p.tipo === "ollama"
+    ? await testarOllamaLauncher(p)
+    : await chatCompletion(p, { messages: [{ role: "user", content: "Responda apenas: ok" }], maxTokens: 10 });
   provStatus(`✅ OK em ${Date.now() - t0} ms — resposta: ${resposta.slice(0, 80)}`);
 }
 

@@ -4,7 +4,7 @@ import {
   limparTexto, criarMensagem, normalizarHistorico, historicoParaModelo,
   tituloDaConversa, blocosDeTexto, extrairJson, validarHabilidades,
   montarPromptHabilidades, mesclarHabilidades, normalizarSalvas, perguntaDaHabilidade,
-  separarLinhas, deltaDoStream, lerArquivoHabilidades, conversaParaMarkdown,
+  separarLinhas, deltaDoStream, deltaDoGemini, lerArquivoHabilidades, conversaParaMarkdown,
   LIMITE_TEXTO, LIMITE_SALVO, LIMITE_HABILIDADES_SALVAS,
 } from "./chat-core.js";
 
@@ -174,6 +174,30 @@ test("deltaDoStream lê NDJSON do Ollama e SSE do /chat/completions", () => {
   assert.equal(deltaDoStream("data: [DONE]", "sse"), "");
   assert.equal(deltaDoStream(": keep-alive", "sse"), "");
   assert.equal(deltaDoStream("event: ping", "sse"), "");
+});
+
+test("deltaDoGemini lê SSE do Gemini e responde null em lixo/DONE", () => {
+  // Evento válido de uma parte.
+  assert.equal(
+    deltaDoGemini('data: {"candidates":[{"content":{"parts":[{"text":"Olá"}]}}]}'),
+    "Olá",
+  );
+  // Multi-part no mesmo evento é concatenado.
+  assert.equal(
+    deltaDoGemini('data: {"candidates":[{"content":{"parts":[{"text":"a"},{"text":"b"},{"outra":"x"}]}}]}'),
+    "ab",
+  );
+  // Evento válido sem texto.
+  assert.equal(deltaDoGemini('data: {"candidates":[]}'), "");
+  assert.equal(deltaDoGemini('data: {}'), "");
+
+  // Controle e lixo -> null (o chamador pula a linha).
+  assert.equal(deltaDoGemini("data: [DONE]"), null);
+  assert.equal(deltaDoGemini(""), null);
+  assert.equal(deltaDoGemini(": keep-alive"), null);
+  assert.equal(deltaDoGemini("event: ping"), null);
+  assert.equal(deltaDoGemini("data: {json quebrado"), null);
+  assert.equal(deltaDoGemini("data:"), null);
 });
 
 test("lerArquivoHabilidades aceita export do acervo e recusa lixo", () => {

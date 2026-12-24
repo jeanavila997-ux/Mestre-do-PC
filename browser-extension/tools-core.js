@@ -271,19 +271,43 @@ export const AD_SELECTORS = [
   "[class*='sticky-ad']", "[data-ad]", "[data-ad-slot]",
 ];
 
-export const DEFAULT_DESIGN = { theme: "nenhum", fontScale: 100, maxWidth: 0, hideAds: false };
+export const DEFAULT_DESIGN = { theme: "nenhum", fontScale: 100, maxWidth: 0, hideAds: false, corFundo: "", corTexto: "", corLink: "" };
+
+const COR_RE = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
+
+/** Aceita só hex (#abc ou #aabbcc). Qualquer outra coisa volta vazio. */
+function sanitizarCor(valor) {
+  const cor = String(valor || "").trim();
+  if (!COR_RE.test(cor)) return "";
+  return cor.length === 4 ? "#" + [...cor.slice(1)].map((c) => c + c).join("").toLowerCase() : cor.toLowerCase();
+}
 
 export function normalizeDesign(prefs = {}) {
   const theme = Object.hasOwn(THEMES, prefs.theme) ? prefs.theme : "nenhum";
   const fontScale = Math.min(200, Math.max(70, Math.round(Number(prefs.fontScale) || 100)));
   const mw = Math.round(Number(prefs.maxWidth) || 0);
   const maxWidth = mw <= 0 ? 0 : Math.min(2000, Math.max(480, mw));
-  return { theme, fontScale, maxWidth, hideAds: prefs.hideAds === true };
+  return {
+    theme, fontScale, maxWidth, hideAds: prefs.hideAds === true,
+    corFundo: sanitizarCor(prefs.corFundo), corTexto: sanitizarCor(prefs.corTexto), corLink: sanitizarCor(prefs.corLink),
+  };
 }
 
 export function isDefaultDesign(prefs) {
   const p = normalizeDesign(prefs);
-  return p.theme === "nenhum" && p.fontScale === 100 && p.maxWidth === 0 && !p.hideAds;
+  return p.theme === "nenhum" && p.fontScale === 100 && p.maxWidth === 0 && !p.hideAds && !p.corFundo && !p.corTexto && !p.corLink;
+}
+
+/** CSS das cores personalizadas do editor de design (fundo, texto e links; vem por cima do tema). */
+export function coresDesignCss(prefs = {}) {
+  const p = normalizeDesign(prefs);
+  if (!p.corFundo && !p.corTexto && !p.corLink) return "";
+  const partes = [];
+  if (p.corFundo) partes.push(`html{background:${p.corFundo}!important}`);
+  if (p.corTexto) partes.push(`body,body *{color:${p.corTexto}!important}`);
+  if (p.corFundo && p.corTexto) partes.push("body *{background-color:transparent!important}");
+  if (p.corLink) partes.push(`a,a *{color:${p.corLink}!important}`);
+  return partes.join("\n");
 }
 
 /** Gera o CSS (só CSS, nada de script) para o design escolhido. */
@@ -294,6 +318,8 @@ export function buildThemeCss(prefs) {
   if (p.fontScale !== 100) parts.push(`body{zoom:${p.fontScale / 100}!important}`);
   if (p.maxWidth) parts.push(`body{max-width:${p.maxWidth}px!important;margin-left:auto!important;margin-right:auto!important}`);
   if (p.hideAds) parts.push(`${AD_SELECTORS.join(",")}{display:none!important}`);
+  const cores = coresDesignCss(p);
+  if (cores) parts.push(cores);
   return parts.join("\n");
 }
 
@@ -360,7 +386,107 @@ export function safeFileName(base, ext) {
   return `${clean}.${ext}`;
 }
 
-export const TOOL_VIEWS = ["pesquisa", "extrair", "markdown", "json", "habilidades", "agente", "memoria", "design", "dev", "apps", "seguranca", "admin"];
+export const TOOL_VIEWS = ["pesquisa", "extrair", "markdown", "json", "favoritos", "habilidades", "agente", "memoria", "design", "template", "tradutor", "dev", "apps", "seguranca", "admin"];
+
+/* ---------- Favoritos (chave chrome.storage.local "mestreFavoritos") ---------- */
+
+export const CHAVE_FAVORITOS = "mestreFavoritos";
+
+/**
+ * Normaliza itens da chave mestreFavoritos (mesma forma usada pelo menu de
+ * contexto no background): { id: "fav-<ts36>", url, titulo, categoria, criadoEm }.
+ * Descarta entradas sem url http(s) e gera id/criadoEm faltantes. Pura.
+ */
+export function normalizarFavoritos(lista = []) {
+  if (!Array.isArray(lista)) return [];
+  const saida = [];
+  for (const item of lista) {
+    if (!item || typeof item !== "object") continue;
+    const url = String(item.url || "").trim();
+    if (!/^https?:\/\//i.test(url)) continue;
+    let titulo = String(item.titulo || "").trim();
+    if (!titulo) { try { titulo = new URL(url).hostname; } catch { titulo = "Página"; } }
+    const bruto = String(item.criadoEm || "");
+    const criadoEm = !Number.isNaN(Date.parse(bruto)) && /^\d{4}-\d{2}-\d{2}T/.test(bruto) ? bruto : new Date().toISOString();
+    const id = /^fav-[0-9a-z]+$/.test(String(item.id || "")) ? item.id : `fav-${Date.now().toString(36)}`;
+    saida.push({ id, url, titulo, categoria: String(item.categoria || "").trim(), criadoEm });
+  }
+  return saida;
+}
+
+/** Favoritos mais recentes primeiro; empate resolvido pelo id. Pura. */
+export function ordenarFavoritos(lista = []) {
+  return [...lista].sort((a, b) =>
+    (a.criadoEm < b.criadoEm ? 1 : a.criadoEm > b.criadoEm ? -1 : String(a.id).localeCompare(String(b.id))));
+}
+
+/** Filtro por texto (casa com categoria, título e URL). Pura. */
+export function filtrarFavoritos(lista = [], termo = "") {
+  const t = String(termo || "").trim().toLowerCase();
+  if (!t) return lista;
+  return lista.filter((f) => `${f.categoria || ""} ${f.titulo} ${f.url}`.toLowerCase().includes(t));
+}
+
+/* ---------- Template clonador ---------- */
+
+function escapeHtml(texto = "") {
+  return String(texto).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+/** Rede de segurança do builder: remove scripts, handlers on*, javascript: e CSS/link/base que já vieram limpos. */
+function limparTemplateHtml(html = "") {
+  let h = String(html || "");
+  h = h.replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, "");
+  h = h.replace(/<script\b[^>]*\/?>/gi, "");
+  h = h.replace(/\son\w+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "");
+  h = h.replace(/(href|src|action)\s*=\s*(["'])\s*javascript:[^"']*\2/gi, '$1="#"');
+  h = h.replace(/<link\b[^>]*>/gi, "");
+  h = h.replace(/<base\b[^>]*>/gi, "");
+  h = h.replace(/<style\b[^>]*>[\s\S]*?<\/style\s*>/gi, "");
+  return h.trim();
+}
+
+/**
+ * Monta um template HTML autônomo a partir da coleta de extractPageTemplate
+ * (page-scripts.js): body simplificado, CSS das folhas (link com URL absoluta
+ * ou <style> inline), formulários resumidos em comentário e <base> com a URL
+ * da página. O collector já entrega links/imagens com caminhos absolutos.
+ * Pura e testável.
+ */
+export function construirTemplate(dados = {}) {
+  const titulo = escapeHtml(String(dados.title || "Página sem título").trim());
+  const paginaUrl = escapeHtml(String(dados.url || "").trim());
+  const estilos = [];
+  for (const e of Array.isArray(dados.styles) ? dados.styles : []) {
+    if (!e) continue;
+    const url = String(e.url || "").trim();
+    const css = String(e.css || "").slice(0, 60000);
+    if (/^https?:\/\//i.test(url)) estilos.push(`<link rel="stylesheet" href="${escapeHtml(url)}" />`);
+    else if (css) estilos.push(`<style>\n${css}\n</style>`);
+  }
+  const formularios = (Array.isArray(dados.forms) ? dados.forms : []).filter(Boolean);
+  const resumoForms = formularios.map((f, i) => {
+    const campos = (f.campos || []).map((c) => `${c.name || "(sem nome)"} (${c.tipo || "text"})`).join(", ");
+    return `<!-- Formulário ${i + 1}: ${String(f.metodo || "GET").toUpperCase()} ${escapeHtml(String(f.acao || "(sem action)"))} Campos: ${campos || "nenhum"} -->`;
+  });
+  const corpo = limparTemplateHtml(String(dados.body || "").slice(0, 400000)) || "<!-- corpo vazio -->";
+  return [
+    "<!doctype html>",
+    '<html lang="pt-BR">',
+    "<head>",
+    '<meta charset="utf-8" />',
+    `<meta name="generator" content="Mestre do PC — template clonador" />`,
+    `<title>${titulo}</title>`,
+    paginaUrl ? `<base href="${paginaUrl}" />` : "",
+    ...(estilos.length ? estilos : ["<!-- Sem CSS detectado -->"]),
+    "</head>",
+    "<body>",
+    corpo,
+    ...(resumoForms.length ? ["", ...resumoForms] : []),
+    "</body>",
+    "</html>",
+  ].join("\n");
+}
 
 /* ---------- Administração (operações do launcher) ---------- */
 
@@ -485,13 +611,6 @@ export function searchEngineUrl(engine, query) {
 
 /* ---------- Markdown completo da página ---------- */
 
-const MD_FENCE = "```";
-
-/** Escapa caracteres que quebrariam o Markdown fora de blocos de código. */
-export function escapeMarkdown(text = "") {
-  return String(text).replace(/([\\`*_{}\[\]()#+\-.!|>])/g, "\\$1");
-}
-
 /**
  * Monta o documento Markdown final: front-matter simples + corpo.
  * O corpo já vem convertido da página (page-scripts.js).
@@ -520,7 +639,6 @@ export function markdownFileName(title = "", url = "") {
   return `${slug || "pagina"}.md`;
 }
 
-export { MD_FENCE };
 
 /* ---------- VirusTotal: veredito e detecções ---------- */
 

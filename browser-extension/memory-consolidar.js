@@ -40,7 +40,7 @@ export async function talvezConsolidar({ gatilho = GATILHO_AUTO } = {}) {
     /* sem localStorage: consolida sempre que cair aqui */
   }
   try {
-    return await consolidarMemoria({ baixarRelatorio: false });
+    return await consolidarMemoria();
   } catch {
     return null; // nunca bloquear o chat por causa da consolidação
   }

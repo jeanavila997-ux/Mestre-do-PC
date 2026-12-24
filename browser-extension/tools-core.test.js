@@ -4,8 +4,9 @@ import {
   ADMIN_OPS, EXTRACT_TYPES, INFO_OPS, SEARCH_ENGINES, THEMES, TOOL_VIEWS, adminConfirmationOk,
   adminNeedsConfirmation, buildMarkdownDocument, isAnalyzableUrl, markdownFileName, searchEngineUrl,
   vtDetections, vtGuiUrl, vtUrlId, vtVerdict,
+  CHAVE_FAVORITOS, construirTemplate, coresDesignCss, filtrarFavoritos, normalizarFavoritos,
   buildPageSummary, buildThemeCss, canScriptUrl, extensionsPageUrl, findEmails, findPhones, findPrices,
-  formatNoteText, isDefaultDesign, normalizeDesign, rowsForType, rowsToObjects, safeFileName, searchLines,
+  formatNoteText, isDefaultDesign, normalizeDesign, ordenarFavoritos, rowsForType, rowsToObjects, safeFileName, searchLines,
   auditarArmazenamento, auditarSegurancaPagina, siteKey, summarizeCookies, summarizeStorageEntries, summaryPrompt, toCsv, tryParseJson,
 } from "./tools-core.js";
 
@@ -67,7 +68,8 @@ test("JSON: parse, busca por linha e resumo da página", () => {
 
 test("design: temas, normalização e CSS só com regras", () => {
   for (const id of ["nenhum", "escuro", "jarvis", "leitura", "contraste"]) assert.ok(THEMES[id], id);
-  assert.deepEqual(normalizeDesign({ theme: "hack", fontScale: 999, maxWidth: 10, hideAds: "sim" }), { theme: "nenhum", fontScale: 200, maxWidth: 480, hideAds: false });
+  assert.deepEqual(normalizeDesign({ theme: "hack", fontScale: 999, maxWidth: 10, hideAds: "sim" }),
+    { theme: "nenhum", fontScale: 200, maxWidth: 480, hideAds: false, corFundo: "", corTexto: "", corLink: "" });
   assert.equal(isDefaultDesign({}), true);
   assert.equal(buildThemeCss({}), "");
   const css = buildThemeCss({ theme: "jarvis", fontScale: 120, maxWidth: 800, hideAds: true });
@@ -165,8 +167,105 @@ test("temas: claro, escuro, preto, branco e sistema existem e geram CSS", () => 
 });
 
 test("views do painel incluem pesquisa, markdown e seguranca", () => {
-  for (const v of ["pesquisa", "markdown", "seguranca"]) assert.ok(TOOL_VIEWS.includes(v), v);
+  for (const v of ["pesquisa", "markdown", "seguranca", "favoritos", "template", "tradutor"]) assert.ok(TOOL_VIEWS.includes(v), v);
   assert.equal(new Set(TOOL_VIEWS).size, TOOL_VIEWS.length, "sem view duplicada");
+});
+
+test("design: cores personalizadas do editor por site", () => {
+  const cores = coresDesignCss({ corFundo: "#1A2B3C", corTexto: "#ABC", corLink: "#00d4ff" });
+  assert.match(cores, /#1a2b3c/); // hex normalizado em minúsculas
+  assert.match(cores, /#aabbcc/); // 3 dígitos expandido para 6
+  assert.match(cores, /#00d4ff/);
+  assert.match(cores, /background:#1a2b3c!important/);
+  assert.match(cores, /color:#aabbcc!important/);
+  assert.match(cores, /background-color:transparent/); // só com fundo + texto definidos
+  assert.equal(coresDesignCss({}), "");
+  assert.equal(coresDesignCss({ corFundo: "vermelho" }), "");
+  assert.equal(coresDesignCss({ corFundo: "javascript:alert(1)" }), "");
+  // cores viram CSS só quando marcadas; o resto do design segue
+  const css = buildThemeCss({ theme: "escuro", corFundo: "#05080d", corTexto: "#cfefff" });
+  assert.match(css, /invert\(/); // CSS do tema vem antes
+  assert.match(css.slice(css.length - 400), /#cfefff/, "cores entram por cima do tema");
+  assert.ok(coresDesignCss({ corLink: "#123456" }).split("\n").length === 1); // sem fundo+texto, sem regra transparente
+  // cores personalizadas tiram o design da condição de padrão
+  assert.equal(isDefaultDesign({ corFundo: "#123456" }), false);
+  assert.equal(isDefaultDesign({ corLink: "#123456" }), false);
+  assert.equal(isDefaultDesign({ corFundo: "lixo" }), true); // cor inválida não conta
+  assert.deepEqual(normalizeDesign({ corFundo: " #ABCDEF ", corTexto: "#abc", corLink: "ruim" }),
+    { theme: "nenhum", fontScale: 100, maxWidth: 0, hideAds: false, corFundo: "#abcdef", corTexto: "#aabbcc", corLink: "" });
+});
+
+test("favoritos: normalização com a forma do contrato (fav-<ts36>)", () => {
+  assert.equal(CHAVE_FAVORITOS, "mestreFavoritos");
+  const lista = normalizarFavoritos([
+    { id: "fav-abcd123", url: "https://loja.example.com/x ", titulo: " Loja ", categoria: " trabalho ", criadoEm: "2026-12-23T10:00:00.000Z" },
+    { url: "https://a.com", titulo: "", criadoEm: "lixo", id: "ruim" },
+    { url: "chrome://settings", titulo: "Interna" },
+    { url: "javascript:alert(1)" },
+    null, "texto", { titulo: "sem url" },
+    { url: "https://b.com", criadoEm: "2026-12-23T09:00:00.000Z" },
+  ]);
+  assert.equal(lista.length, 3);
+  assert.deepEqual(lista[0], { id: "fav-abcd123", url: "https://loja.example.com/x", titulo: "Loja", categoria: "trabalho", criadoEm: "2026-12-23T10:00:00.000Z" });
+  assert.match(lista[1].id, /^fav-[0-9a-z]+$/); // id gerado
+  assert.equal(lista[1].criadoEm.startsWith("2026-") || lista[1].criadoEm.includes("T"), true, "criadoEm cai para agora");
+  assert.equal(lista[1].titulo, "a.com", "título cai para o hostname");
+  assert.equal(lista[2].titulo, "b.com");
+  assert.equal(lista[2].categoria, "");
+  assert.deepEqual(normalizarFavoritos("lixo"), []);
+  assert.deepEqual(normalizarFavoritos([]), []);
+});
+
+test("favoritos: ordenação (recentes primeiro) e filtro por categoria/texto", () => {
+  const lista = normalizarFavoritos([
+    { id: "fav-a", url: "https://a.com", titulo: "A", categoria: "trabalho", criadoEm: "2026-12-01T00:00:00.000Z" },
+    { id: "fav-c", url: "https://c.com", titulo: "C", categoria: "", criadoEm: "2026-12-23T00:00:00.000Z" },
+    { id: "fav-b", url: "https://b.com", titulo: "B", categoria: "casa", criadoEm: "2026-12-10T00:00:00.000Z" },
+  ]);
+  assert.deepEqual(ordenarFavoritos(lista).map((f) => f.id), ["fav-c", "fav-b", "fav-a"]);
+  assert.equal(ordenarFavoritos([]).length, 0);
+  // ordenar não mexe na lista original
+  assert.equal(lista[0].id, "fav-a");
+  assert.deepEqual(filtrarFavoritos(lista, "trabalho").map((f) => f.id), ["fav-a"]);
+  assert.deepEqual(filtrarFavoritos(lista, "casa").map((f) => f.id), ["fav-b"]);
+  assert.deepEqual(filtrarFavoritos(lista, "c.com").map((f) => f.id), ["fav-c"]);
+  assert.equal(filtrarFavoritos(lista, ".").length, 3, "termo curto casa com tudo que contém");
+  assert.equal(filtrarFavoritos(lista, "").length, lista.length);
+  assert.equal(filtrarFavoritos(lista, "nada-disso").length, 0);
+});
+
+test("template: builder monta HTML autônomo, limpa scripts e resume formulários", () => {
+  const doc = construirTemplate({
+    title: "Loja <Ávila>",
+    url: "https://loja.example.com/produtos",
+    body: [
+      '<header><a href="https://loja.example.com/">Início</a></header>',
+      "<script>alert(1)</script>",
+      '<img src="https://loja.example.com/img/racao.png" alt="Ração">',
+      '<p onclick="roubar()" class="texto">Ração de qualidade</p>',
+      "<form action=\"https://loja.example.com/busca\" method=\"get\"><input name=\"q\" type=\"search\"></form>",
+      "<style>.fugido{}</style>",
+      "<link href=\"/css/fugido.css\" rel=\"stylesheet\">",
+      "<b onmouseover='x()' title='ok'>destaque</b>",
+    ].join("\n"),
+    styles: [{ url: "https://cdn.example.com/t.css" }, { css: ".b{color:#123}" }, { url: "javascript:ruim()" }],
+    forms: [{ acao: "https://loja.example.com/busca", metodo: "get", campos: [{ name: "q", tipo: "search" }] }],
+  });
+  assert.match(doc, /^<!doctype html>/i);
+  assert.match(doc, /<base href="https:\/\/loja\.example\.com\/produtos" \/>/);
+  assert.match(doc, /<title>Loja &lt;Ávila&gt;<\/title>/);
+  assert.match(doc, /<link rel="stylesheet" href="https:\/\/cdn\.example\.com\/t\.css" \/>/);
+  assert.match(doc, /<style>\n\.b\{color:#123\}\n<\/style>/);
+  assert.match(doc, /Início/);
+  assert.match(doc, /alt="Ração"/);
+  assert.match(doc, /Formulário 1: GET https:\/\/loja\.example\.com\/busca Campos: q \(search\)/);
+  // limpeza: nada de script, handler, javascript: ou CSS/link que já veio no body
+  assert.doesNotMatch(doc, /<script|alert\(1\)|onerror|onclick|onmouseover|javascript:|\.fugido\{\}|fugido\.css/i);
+  // corpo vazio / entrada mínima não quebra
+  const vazio = construirTemplate({});
+  assert.match(vazio, /<!-- corpo vazio -->/);
+  assert.match(vazio, /<!-- Sem CSS detectado -->/);
+  assert.doesNotMatch(vazio, /<base /);
 });
 
 test("markdown: documento, nome de arquivo e escape", () => {

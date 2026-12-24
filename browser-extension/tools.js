@@ -5,8 +5,9 @@
 import {
   ADMIN_CLASS_LABEL, ADMIN_OPS, DEFAULT_DESIGN, EXTRACT_TYPES, SEARCH_ENGINES, THEMES,
   adminConfirmationOk, adminNeedsConfirmation, buildMarkdownDocument, buildPageSummary, canScriptUrl,
-  findAdminOp, formatJson, formatNoteText, isAnalyzableUrl, markdownFileName, normalizeDesign,
-  rowsForType, rowsToObjects, safeFileName, searchEngineUrl, searchLines,
+  CHAVE_FAVORITOS, construirTemplate, extensionsPageUrl, filtrarFavoritos, findAdminOp,
+  formatJson, formatNoteText, isAnalyzableUrl, markdownFileName, normalizarFavoritos, normalizeDesign,
+  ordenarFavoritos, rowsForType, rowsToObjects, safeFileName, searchEngineUrl, searchLines,
   auditarSegurancaPagina, summarizeCookies, summarizeStorageEntries, summaryPrompt, toCsv, tryParseJson, TOOL_VIEWS,
   escolherContextoHabilidade, habilidadeMarkdown,
 } from "./tools-core.js";
@@ -14,8 +15,8 @@ import { buscarCapability, capacidades } from "./capabilities.js";
 import { ed25519Disponivel, iniciarChaves } from "./bridge-crypto.js";
 import { executarCapability } from "./agente-gateway.js";
 import {
-  clearFindHighlights, clearSiteData, collectDevInfo, collectSecurityInfo, extractPageRaw, findInPage, installDevHook,
-  pageToMarkdown, readNoteContext,
+  clearFindHighlights, clearSiteData, collectDevInfo, collectSecurityInfo, extractPageRaw, extractPageTemplate,
+  findInPage, installDevHook, pageToMarkdown, readNoteContext,
 } from "./page-scripts.js";
 import {
   autoDesignOriginsFor, applyDesignToTab, getDesignFor, hasAutoDesignPermission, saveDesignFor,
@@ -34,13 +35,15 @@ import {
   validarHabilidades,
 } from "./chat-core.js";
 import { apagarMemoria, buscarMemorias, limparMemorias, listarMemorias, salvarMemoria } from "./memory-db.js";
+import { contagemProgresso } from "./traducao-core.js";
 import { consolidarMemoria } from "./memory-consolidar.js";
 import { getSettings } from "./settings.js";
 import { requestHostPermission } from "./llm-providers.js";
+import { baixarComPasta } from "./downloads.js";
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
-const state = { tab: null, raw: null, extracted: null, jsonText: "", jsonSummary: null, adminOp: null, markdown: "", markdownDoc: null };
+const state = { tab: null, raw: null, extracted: null, jsonText: "", jsonSummary: null, adminOp: null, markdown: "", markdownDoc: null, texto: "", template: "" };
 const habilidadesState = { contexto: null, sugestoes: [], acervo: [], salvando: false };
 
 function show(msg, type = "success") {
@@ -181,6 +184,10 @@ function readDesignForm() {
     fontScale: $("designFont").value,
     maxWidth: $("designWidth").value,
     hideAds: $("designAds").checked,
+    // cores personalizadas só contam com a caixa marcada (sem marcar = tema padrão)
+    ...( $("designCores").checked
+      ? { corFundo: $("designBg").value, corTexto: $("designText").value, corLink: $("designLink").value }
+      : {}),
   });
 }
 
@@ -191,6 +198,18 @@ function fillDesignForm(prefs) {
   $("designFontVal").textContent = p.fontScale + "%";
   $("designWidth").value = String(p.maxWidth);
   $("designAds").checked = p.hideAds;
+  const temCores = Boolean(p.corFundo || p.corTexto || p.corLink);
+  $("designCores").checked = temCores;
+  $("designCoresBox").hidden = !temCores;
+  $("designBg").value = p.corFundo || "#ffffff";
+  $("designText").value = p.corTexto || "#111111";
+  $("designLink").value = p.corLink || "#0059b3";
+}
+
+/** Preview imediato: aplica na aba o que está no formulário, sem salvar. */
+async function preverDesign() {
+  if (!state.tab?.id || !canScriptUrl(state.tab?.url || "")) return;
+  await applyDesignToTab(state.tab.id, readDesignForm());
 }
 
 async function loadDesign() {
@@ -362,6 +381,14 @@ function wire() {
   });
 
   $("designFont").addEventListener("input", () => { $("designFontVal").textContent = $("designFont").value + "%"; });
+  $("designCores").addEventListener("change", (e) => {
+    $("designCoresBox").hidden = !e.target.checked;
+    preverDesign().catch(() => {});
+  });
+  // Preview imediato do editor de cores e da fonte (só na aba, sem salvar).
+  for (const id of ["designBg", "designText", "designLink"]) {
+    $(id).addEventListener("input", () => { preverDesign().catch(() => {}); });
+  }
   on("btnDesignApply", async () => {
     const prefs = readDesignForm();
     if (!canScriptUrl(state.tab?.url || "")) throw new Error("Esta página não aceita design.");
@@ -392,6 +419,10 @@ function wire() {
   });
 
   on("btnDevRefresh", refreshDev);
+  on("btnExtPage", async () => {
+    await chrome.tabs.create({ url: extensionsPageUrl(navigator.userAgent) });
+    show("Página de extensões aberta.");
+  });
   on("btnAuditSeg", auditarSeguranca);
   on("btnHardReload", async () => { await chrome.tabs.reload(state.tab.id, { bypassCache: true }); show("Página recarregada sem cache. Clique em Atualizar painel depois que carregar."); });
   $("clearConfirm").addEventListener("change", (e) => { $("btnClearSite").disabled = !e.target.checked; });
@@ -425,6 +456,203 @@ function wire() {
   wireHabilidades();
   wireMemoria();
   wireAgente();
+  wireFavoritos();
+  wireTexto();
+  wireTemplate();
+  wireTradutor();
+}
+
+/* ---------- Extrair texto completo ---------- */
+
+function wireTexto() {
+  on("btnTextoFull", async () => {
+    const raw = await getRaw(true);
+    state.texto = raw.text || "";
+    $("textoInfo").textContent = state.texto
+      ? `${state.texto.length} caractere(s) do texto da página${state.texto.length >= 400000 ? " (truncado em 400 mil)" : ""}.`
+      : "Nenhum texto nesta página.";
+    $("btnTextoCopy").disabled = !state.texto;
+    $("btnTextoSave").disabled = !state.texto;
+  });
+  on("btnTextoCopy", async () => {
+    if (!state.texto) throw new Error("Extraia o texto primeiro.");
+    await copy(state.texto);
+    show("Texto copiado.");
+  });
+  on("btnTextoSave", async () => {
+    if (!state.texto) throw new Error("Extraia o texto primeiro.");
+    // usa a pasta de download memorizada pelo Mestre (downloads.js)
+    await baixarComPasta(safeFileName(`${state.raw?.title || "pagina"}-texto`, "txt"), state.texto);
+    show("Arquivo .txt salvo na pasta memorizada.");
+  });
+}
+
+/* ---------- Favoritos ---------- */
+
+const estadoFavoritos = { lista: [] };
+
+async function lerFavoritos() {
+  const dado = (await chrome.storage.local.get(CHAVE_FAVORITOS))[CHAVE_FAVORITOS];
+  return normalizarFavoritos(dado);
+}
+
+function renderFavoritos() {
+  const termo = $("favBusca").value;
+  const lista = ordenarFavoritos(filtrarFavoritos(estadoFavoritos.lista, termo));
+  $("favInfo").textContent = estadoFavoritos.lista.length
+    ? `${estadoFavoritos.lista.length} favorito(s)${termo.trim() ? ` — ${lista.length} no filtro` : ""}.`
+    : "Nenhum favorito ainda. Use o botão acima ou o menu “⭐ Favoritar” (botão direito) na página.";
+  const box = $("favLista");
+  box.replaceChildren();
+  for (const f of lista) {
+    const card = el("div", { class: "card" });
+    const abrir = el("button", { text: "↗ Abrir", title: "Abrir em nova aba" });
+    abrir.addEventListener("click", () => chrome.tabs.create({ url: f.url }).catch(() => {}));
+    const excluir = el("button", { text: "🗑️", title: "Excluir favorito" });
+    excluir.addEventListener("click", async () => {
+      estadoFavoritos.lista = estadoFavoritos.lista.filter((x) => x.id !== f.id);
+      await chrome.storage.local.set({ [CHAVE_FAVORITOS]: estadoFavoritos.lista });
+      renderFavoritos();
+      show("Favorito excluído.");
+    });
+    card.append(el("div", {}, [abrir, el("span", { text: " " }), excluir, el("span", { text: " " }), el("b", { text: f.titulo })]));
+    const meta = [f.categoria ? `🏷️ ${f.categoria}` : "", f.criadoEm ? new Date(f.criadoEm).toLocaleString("pt-BR") : "", String(f.url).slice(0, 110)]
+      .filter(Boolean).join(" · ");
+    card.append(el("p", { class: "hint", text: meta, style: "margin:4px 0 0" }));
+    box.append(card);
+  }
+}
+
+async function recarregarFavoritos() {
+  estadoFavoritos.lista = await lerFavoritos();
+  renderFavoritos();
+}
+
+function wireFavoritos() {
+  recarregarFavoritos().catch(() => {});
+  on("btnFavAdd", async () => {
+    const url = state.tab?.url || "";
+    if (!/^https?:\/\//i.test(url)) throw new Error("Nenhuma página web (http/https) nesta aba para favoritar.");
+    const lista = await lerFavoritos();
+    if (lista.some((f) => f.url === url)) { show("Este link já está nos favoritos.", "error"); return; }
+    const [novo] = normalizarFavoritos([{
+      url,
+      titulo: state.tab.title || "",
+      categoria: $("favCategoria").value,
+      criadoEm: new Date().toISOString(),
+    }]);
+    lista.push(novo);
+    await chrome.storage.local.set({ [CHAVE_FAVORITOS]: lista });
+    estadoFavoritos.lista = lista;
+    $("favCategoria").value = "";
+    renderFavoritos();
+    show("Página favoritada (vai direto para a lista, mesmo acervo do menu de contexto).");
+  });
+  on("btnFavExport", () => {
+    if (!estadoFavoritos.lista.length) throw new Error("Nenhum favorito para exportar.");
+    download(safeFileName("favoritos-mestre", "json"), formatJson(estadoFavoritos.lista), "application/json");
+  });
+  $("favBusca").addEventListener("input", renderFavoritos);
+  // O background também grava nesta chave (menu de contexto): acompanha as mudanças.
+  chrome.storage.onChanged?.addListener((mudancas, area) => {
+    if (area === "local" && mudancas[CHAVE_FAVORITOS]) recarregarFavoritos().catch(() => {});
+  });
+}
+
+/* ---------- Template clonador ---------- */
+
+function wireTemplate() {
+  on("btnTemplate", async () => {
+    const coleta = await inject(extractPageTemplate);
+    if (!coleta?.body?.trim() && !(coleta?.styles || []).length) throw new Error("Não consegui extrair a estrutura desta página.");
+    state.template = construirTemplate(coleta);
+    $("templateOut").textContent = state.template;
+    $("templateInfo").textContent =
+      `Template: ${coleta.body.length} car. do body, ${(coleta.styles || []).length} estilo(s), ${(coleta.images || []).length} imagem(ns), ${(coleta.forms || []).length} formulário(s).`;
+    $("btnTemplateCopy").disabled = !state.template;
+    $("btnTemplateSave").disabled = !state.template;
+  });
+  on("btnTemplateCopy", async () => {
+    if (!state.template) throw new Error("Monte o template primeiro.");
+    await copy(state.template);
+    show("Template copiado.");
+  });
+  on("btnTemplateSave", async () => {
+    if (!state.template) throw new Error("Monte o template primeiro.");
+    await baixarComPasta(safeFileName(`${state.tab?.title || "pagina"}-template`, "html"), state.template, "text/html;charset=utf-8");
+    show("Template .html salvo na pasta memorizada.");
+  });
+}
+
+/* ---------- Tradutor de página ---------- */
+
+let tradIntervalo = null;
+
+function limparMonitorTraducao() {
+  clearInterval(tradIntervalo);
+  tradIntervalo = null;
+}
+
+/** Acompanha o progresso lendo o estado do script injetado na aba. */
+function monitorarTraducao() {
+  limparMonitorTraducao();
+  tradIntervalo = setInterval(async () => {
+    try {
+      const st = await inject(() => (window.__mestreTradutor ? window.__mestreTradutor.obterEstado() : null));
+      if (!st) throw new Error("Tradutor indisponível (a página foi recarregada).");
+      $("tradStatus").textContent = st.ativo
+        ? `Traduzindo… ${contagemProgresso(st.feitos, st.lotes).texto}${st.erro ? " — " + st.erro : ""}`
+        : `Tradução parada: ${contagemProgresso(st.feitos, st.lotes).texto}.`;
+      $("btnTradRestaurar").disabled = !st.temTraducao;
+      if (!st.ativo) {
+        limparMonitorTraducao();
+        $("btnTraduzir").disabled = false;
+        $("btnTradParar").disabled = true;
+        show(st.cancelado ? "Tradução interrompida. O que já foi traduzido continua na tela até “Restaurar original”."
+          : st.erro ? "Tradução falhou: " + st.erro
+          : `Tradução concluída: ${st.coletados} trecho(s) traduzido(s).`);
+      }
+    } catch (e) {
+      limparMonitorTraducao();
+      $("btnTraduzir").disabled = false;
+      $("btnTradParar").disabled = true;
+      $("btnTradRestaurar").disabled = true;
+      $("tradStatus").textContent = e.message;
+    }
+  }, 1500);
+}
+
+function wireTradutor() {
+  on("btnTraduzir", async () => {
+    const idioma = $("tradIdioma").value.trim() || "pt-br";
+    if (!state.tab?.id || !canScriptUrl(state.tab?.url || "")) throw new Error("Esta página não aceita tradução.");
+    $("btnTraduzir").disabled = true;
+    $("btnTradParar").disabled = false;
+    $("tradStatus").textContent = "Injetando o tradutor na página…";
+    try {
+      await chrome.scripting.executeScript({ target: { tabId: state.tab.id }, files: ["traducao-pagina.js"] });
+      const r = await inject((idioma) => window.__mestreTradutor.iniciar(idioma), { args: [idioma] });
+      if (r?.erro) throw new Error(r.erro);
+      monitorarTraducao();
+    } catch (e) {
+      $("btnTraduzir").disabled = false;
+      $("btnTradParar").disabled = true;
+      throw e;
+    }
+  });
+  on("btnTradParar", async () => {
+    await inject(() => window.__mestreTradutor?.parar());
+    show("Interrompendo no fim do lote atual…");
+  });
+  on("btnTradRestaurar", async () => {
+    const n = await inject(() => (window.__mestreTradutor ? window.__mestreTradutor.restaurar() : 0));
+    limparMonitorTraducao();
+    $("btnTraduzir").disabled = false;
+    $("btnTradParar").disabled = true;
+    $("btnTradRestaurar").disabled = true;
+    $("tradStatus").textContent = "";
+    show(`${n} trecho(s) restaurado(s) para o original.`);
+  });
 }
 
 /* ---------- 🎛️ Agente — capabilities (browser-agent.local) ---------- */

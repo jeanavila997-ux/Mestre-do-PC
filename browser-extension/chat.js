@@ -89,16 +89,22 @@ function inserirNoCampo(extra) {
   UI.entrada.focus();
 }
 
-function baixarArquivo(nome, texto, tipo = "application/json") {
-  const blob = new Blob([texto], { type: tipo });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = nome;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 2000);
+/** Baixa na pasta memorizada (configuração "pasta de download"); cai para o download padrão se indisponível. */
+async function baixarArquivo(nome, texto, tipo = "application/json") {
+  try {
+    const { baixarComPasta } = await import("./downloads.js");
+    return await baixarComPasta(nome, texto, tipo);
+  } catch {
+    const blob = new Blob([texto], { type: tipo });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = nome;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+  }
 }
 
 function baixarJson(nome, valor) {

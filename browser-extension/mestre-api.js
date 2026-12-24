@@ -3,8 +3,9 @@
  * Só operações cadastradas na allowlist (POST /run com id), nunca comando livre.
  */
 import { getSettings, fetchLocal } from "./settings.js";
-import { ProviderStore, chatCompletion, requestHostPermission } from "./llm-providers.js";
-import { separarLinhas, deltaDoStream } from "./chat-core.js";
+import { ProviderStore, chatCompletion, requestHostPermission, paraContentsGemini, MODELOS_SUGERIDOS } from "./llm-providers.js";
+import { separarLinhas, deltaDoStream, deltaDoGemini } from "./chat-core.js";
+import { criarEntradaAtividade, enfileirarAtividade, esvaziarFilaAtividade } from "./activity.js";
 function headers(settings) {
   return {
     "Content-Type": "application/json",
@@ -95,7 +96,8 @@ async function consumirStream(res, formato, onDelta, rotulo = "IA") {
   let texto = "";
   const processar = (linhas) => {
     for (const linha of linhas) {
-      const delta = deltaDoStream(linha, formato);
+      // "gemini" = SSE próprio (data: {candidates}); openai/ollama como antes.
+      const delta = formato === "gemini" ? deltaDoGemini(linha) : deltaDoStream(linha, formato);
       if (!delta) continue;
       texto += delta;
       onDelta?.(delta);
@@ -118,7 +120,8 @@ export async function chatWithAI(mensagens, { model, providerId, options, localO
   if (!lista.length) throw new Error("Nada para enviar à IA.");
   const settings = await getSettings();
   const ativo = localOnly ? null : await resolverProvedor(providerId);
-  if (ativo && ativo.tipo === "openai") {
+  // chatCompletion despacha por tipo: openai-compatível e Gemini (Google).
+  if (ativo && (ativo.tipo === "openai" || ativo.tipo === "gemini")) {
     if (!await requestHostPermission(ativo.baseUrl)) {
       throw new Error(`Permissão para falar com ${ativo.nome} não foi concedida.`);
     }
@@ -156,6 +159,25 @@ export async function chatWithAIStream(mensagens, { model, providerId, onDelta, 
   const settings = await getSettings();
   const ativo = await resolverProvedor(providerId);
 
+  if (ativo && ativo.tipo === "gemini") {
+    if (!await requestHostPermission(ativo.baseUrl)) {
+      throw new Error(`Permissão para falar com ${ativo.nome} não foi concedida.`);
+    }
+    const base = String(ativo.baseUrl).replace(/\/+$/, "");
+    const modelo = ativo.model || model || MODELOS_SUGERIDOS.gemini;
+    const { contents, systemInstruction } = paraContentsGemini(lista);
+    const res = await fetch(`${base}/models/${encodeURIComponent(modelo)}:streamGenerateContent?alt=sse`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": ativo.apiKey },
+      body: JSON.stringify({ contents, ...(systemInstruction ? { systemInstruction } : {}) }),
+      signal: sinalComTimeout(signal, 180000),
+      redirect: "error",
+    }).catch((err) => { throw new Error(`Falha ao falar com ${ativo.nome}: ${err.message}`); });
+    const texto = await consumirStream(res, "gemini", onDelta, ativo.nome);
+    if (texto === null) return chatWithAI(lista, { model, providerId });
+    return texto || "Resposta recebida, sem texto.";
+  }
+
   if (ativo && ativo.tipo === "openai") {
     if (!await requestHostPermission(ativo.baseUrl)) {
       throw new Error(`Permissão para falar com ${ativo.nome} não foi concedida.`);
@@ -177,13 +199,13 @@ export async function chatWithAIStream(mensagens, { model, providerId, onDelta, 
 
   if (!settings.extensionToken) throw new Error("Configure o token de extensão nas opções.");
   const modelo = (ativo && ativo.model) || model || settings.analysisModel || "qwen2.5-coder:3b-instruct";
-  const res = await fetch(settings.launcherUrl + "/ollama/chat", {
+  // fetchLocal valida a origem (só http://127.0.0.1) igual ao resto da API.
+  const res = await fetchLocal(settings.launcherUrl + "/ollama/chat", {
     method: "POST",
     headers: headers(settings),
     body: JSON.stringify({ model: modelo, messages: lista, stream: true, keep_alive: "5m" }),
     signal: sinalComTimeout(signal, 240000),
-    redirect: "error",
-  }).catch((err) => {
+  }, 240000).catch((err) => {
     if (err?.name === "AbortError") throw err;
     throw new Error("Launcher indisponível: " + err.message);
   });
@@ -213,6 +235,172 @@ export async function searchWeb(query, maxResults = 5) {
   try { data = await res.json(); } catch { /* corpo vazio */ }
   if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
   return data.results || [];
+}
+
+/* ---------- Extensão: estado, log, instalação, agentes/apps, nuvem ---------- */
+
+async function chamarLauncher(path, { method = "GET", body, timeoutMs = 15000 } = {}) {
+  const settings = await getSettings();
+  if (!settings.extensionToken) throw new Error("Configure o token de extensão nas opções.");
+  const options = { method, headers: headers(settings) };
+  if (body !== undefined) options.body = JSON.stringify(body);
+  const res = await fetchLocal(settings.launcherUrl + path, options, timeoutMs);
+  let data = {};
+  try { data = await res.json(); } catch { /* corpo vazio */ }
+  if (!res.ok || data.success === false) {
+    throw new Error(res.status === 401 ? ERRO_401 : (data.error || data.output || data.message || `HTTP ${res.status}`));
+  }
+  return data;
+}
+
+/** Estado agregado do launcher, modelos, agentes, provedores e memória. */
+export async function getExtensionState({ refresh = false } = {}) {
+  return chamarLauncher("/extension/state" + (refresh ? "?refresh=1" : ""), { timeoutMs: 45000 });
+}
+
+async function postarAtividade(entrada) {
+  const settings = await getSettings();
+  if (!settings.extensionToken) return false;
+  const res = await fetchLocal(settings.launcherUrl + "/activity", {
+    method: "POST",
+    headers: headers(settings),
+    body: JSON.stringify(entrada),
+  }, 8000);
+  return res.ok;
+}
+
+/** Registra atividade; se o launcher falhar, guarda na fila offline. */
+export async function logActivity(entrada = {}) {
+  const item = criarEntradaAtividade(entrada);
+  let enviada = false;
+  try { enviada = await postarAtividade(item); } catch { enviada = false; }
+  if (!enviada) await enfileirarAtividade(item);
+  return { entrada: item, enviada };
+}
+
+/** Reenvia a fila offline de atividade (chame ao abrir o painel/setup). */
+export async function flushActivityQueue() {
+  return esvaziarFilaAtividade(async (entrada) => {
+    try { return await postarAtividade(entrada); } catch { return false; }
+  });
+}
+
+/** Consulta o log unificado no desktop. */
+export async function getActivity({ since = "", limit = 100, source = "", action = "" } = {}) {
+  const qs = new URLSearchParams();
+  if (since) qs.set("since", since);
+  if (limit) qs.set("limit", String(limit));
+  if (source) qs.set("source", source);
+  if (action) qs.set("action", action);
+  const sufixo = qs.toString() ? "?" + qs.toString() : "";
+  return chamarLauncher("/activity" + sufixo, { timeoutMs: 12000 });
+}
+
+/** Instala/repara o app desktop ou cria atalhos (sempre via janela UAC). */
+export async function installApp(mode = "install") {
+  const data = await chamarLauncher("/app/install", { method: "POST", body: { mode }, timeoutMs: 15000 });
+  logActivity({ action: "app_install", target: mode, status: "uac_requested", jobId: data.jobId });
+  return data;
+}
+
+/** Abre terminal de administrador (pwsh ou agente CLI do catálogo), via UAC. */
+export async function openAdminTerminal(agent = "pwsh") {
+  const data = await chamarLauncher("/terminal/admin", { method: "POST", body: { agent }, timeoutMs: 15000 });
+  logActivity({ action: "terminal_admin", target: agent, status: "uac_requested", jobId: data.jobId });
+  return data;
+}
+
+/** Abre um agente CLI no terminal (rota existente /open-terminal). */
+export async function openCliAgent(agent = "pwsh") {
+  const data = await chamarLauncher("/open-terminal", { method: "POST", body: { agent }, timeoutMs: 20000 });
+  logActivity({ action: "agent_open", target: agent, status: "ok" });
+  return data;
+}
+
+/** Abre o instalador oficial de um agente CLI (catálogo scripts/cli-agents.ps1). */
+export async function installCliAgent(id) {
+  const data = await chamarLauncher("/cli-agents/install", { method: "POST", body: { id }, timeoutMs: 30000 });
+  logActivity({ action: "agent_install", target: id, status: "ok" });
+  return data;
+}
+
+export async function listDesktopApps() {
+  return chamarLauncher("/desktop-apps");
+}
+
+export async function openDesktopApp(id) {
+  const data = await chamarLauncher("/desktop-apps/open", { method: "POST", body: { id } });
+  logActivity({ action: "desktop_app_open", target: id, status: "ok" });
+  return data;
+}
+
+export async function installDesktopApp(id) {
+  const data = await chamarLauncher("/desktop-apps/install", { method: "POST", body: { id }, timeoutMs: 15000 });
+  logActivity({ action: "desktop_app_install", target: id, status: "uac_requested", jobId: data.jobId });
+  return data;
+}
+
+/** Baixa um modelo local do catálogo permitido (POST /ollama/pull). */
+export async function pullLocalModel(model, { onProgress } = {}) {
+  const settings = await getSettings();
+  if (!settings.extensionToken) throw new Error("Configure o token de extensão nas opções.");
+  const inicio = Date.now();
+  const res = await fetchLocal(settings.launcherUrl + "/ollama/pull", {
+    method: "POST",
+    headers: headers(settings),
+    body: JSON.stringify({ model }),
+  }, 1800000);
+  if (!res.ok) {
+    let data = {};
+    try { data = await res.json(); } catch { /* sem corpo */ }
+    throw new Error(res.status === 401 ? ERRO_401 : (data.error || `HTTP ${res.status}`));
+  }
+  const texto = await res.text();
+  let ultimo = null;
+  for (const linha of texto.split(/\r?\n/)) {
+    if (!linha.trim()) continue;
+    try {
+      const evento = JSON.parse(linha);
+      if (evento.error) throw new Error(String(evento.error));
+      ultimo = evento;
+      onProgress?.(evento);
+    } catch (erro) {
+      if (erro instanceof Error && !/JSON|Unexpected|in JSON/i.test(erro.message)) throw erro;
+    }
+  }
+  logActivity({ action: "model_pull", target: model, status: "ok", durationMs: Date.now() - inicio });
+  return { ok: true, model, ultimo };
+}
+
+/** Chat por um provedor configurado no desktop (chaves nunca saem de lá). */
+export async function providerChat(messages, { provider, model, memory } = {}) {
+  const data = await chamarLauncher("/providers/chat", {
+    method: "POST",
+    body: {
+      messages,
+      ...(provider ? { provider } : {}),
+      ...(model ? { model } : {}),
+      ...(memory === false ? { memory: false } : {}),
+    },
+    timeoutMs: 180000,
+  });
+  return data;
+}
+
+/* ---------- Sincronização de memória (desktop = fonte da verdade) ---------- */
+
+export async function getMemoriesSync({ since = "", limit = 200 } = {}) {
+  const qs = new URLSearchParams({ scope: "shared", limit: String(limit) });
+  if (since) qs.set("since", since);
+  return chamarLauncher("/memories/sync?" + qs.toString(), { timeoutMs: 20000 });
+}
+
+export async function syncMemories({ since = "", memories = [], limit = 200 } = {}) {
+  return chamarLauncher("/memories/sync", {
+    method: "POST",
+    body: { scope: "shared", since, limit, memories, source: "browser-extension" },
+    timeoutMs: 30000,
+  });
 }
 
 /* ---------- Habilidades no Mestre (acervo do agente local) ---------- */

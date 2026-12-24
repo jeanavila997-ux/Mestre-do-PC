@@ -400,3 +400,69 @@ export async function collectSecurityInfo() {
     localStorage: lerStorage(localStorage), sessionStorage: lerStorage(sessionStorage),
   };
 }
+
+/* ---------- Template clonador (roda na aba, mundo ISOLATED) ---------- */
+
+/** Atributos que sobrevivem na simplificação do body; o resto (class, id, style, data-*, on*) sai. */
+const ATRIBUTOS_TEMPLATE = new Set([
+  "href", "src", "srcset", "alt", "title", "colspan", "rowspan", "type", "name", "value",
+  "placeholder", "target", "rel", "action", "method", "label", "content", "for",
+  "checked", "selected", "disabled", "role", "datetime", "caption",
+]);
+
+/**
+ * Coleta a estrutura da página para o template clonador: body simplificado
+ * (sem script/noscript/iframe, atributos reduzidos a uma lista branca, links,
+ * imagens e actions com URL absoluta), folhas de estilo (link absoluto ou CSS
+ * inline) e formulários resumidos. O builder puro (tools-core.js) monta o HTML.
+ */
+export function extractPageTemplate() {
+  const simplificar = (no) => {
+    const copia = no.cloneNode(true);
+    copia.querySelectorAll("script, noscript, template, svg, canvas, iframe, link, style, base").forEach((e) => e.remove());
+    copia.querySelectorAll("*").forEach((e) => {
+      const tag = e.tagName;
+      for (const atributo of [...e.attributes]) {
+        const nome = atributo.name.toLowerCase();
+        if (!ATRIBUTOS_TEMPLATE.has(nome) || nome.startsWith("on") || nome.startsWith("data-")) e.removeAttribute(atributo.name);
+      }
+      // URLs absolutas para o template funcionar independentemente do caminho
+      try {
+        if (tag === "A" && e.href) e.setAttribute("href", e.href);
+        if (tag === "IMG" && (e.currentSrc || e.src)) e.setAttribute("src", e.currentSrc || e.src);
+        if (tag === "FORM" && e.action) e.setAttribute("action", e.action);
+      } catch { /* elemento quebrado: segue */ }
+      for (const nome of ["href", "src", "action"]) {
+        if ((e.getAttribute(nome) || "").trim().toLowerCase().startsWith("javascript:")) e.setAttribute(nome, "#");
+      }
+    });
+    return copia;
+  };
+  const estilos = [];
+  for (const l of [...document.querySelectorAll('link[rel~="stylesheet"][href]')].slice(0, 30)) {
+    if (/^https?:/i.test(l.href)) estilos.push({ url: l.href });
+  }
+  for (const s of [...document.querySelectorAll("style")].slice(0, 20)) {
+    const css = String(s.textContent || "").trim();
+    if (css) estilos.push({ css: css.slice(0, 60000) });
+  }
+  const imagens = [...document.images].slice(0, 300)
+    .map((i) => ({ src: i.currentSrc || i.src || "", alt: String(i.alt || "").slice(0, 120) }))
+    .filter((i) => /^https?:/i.test(i.src));
+  const forms = [...document.forms].slice(0, 30).map((f) => ({
+    acao: f.action || "",
+    metodo: String(f.method || "get"),
+    campos: [...f.elements].slice(0, 50)
+      .map((e) => ({ name: e.name || "", tipo: e.type || "text" }))
+      .filter((c) => c.name || c.tipo),
+  }));
+  return {
+    title: document.title,
+    url: location.href,
+    body: (document.body ? simplificar(document.body).outerHTML : "").slice(0, 400000),
+    styles: estilos,
+    images: imagens,
+    forms,
+    generatedAt: new Date().toISOString(),
+  };
+}

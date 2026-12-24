@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import { THEMES } from "./tools-core.js";
-import { puppeteer } from "../mcp-server/node_modules/chrome-devtools-mcp/out/Default/gen/src/third_party/index.js";
+import { puppeteer } from "../mcp-server/node_modules/chrome-devtools-mcp/out/Default/gen/src/third_party/browser.js";
 
 test("Chrome: migracao, consentimento, opcoes e comando simulado", { timeout: 45000 }, async () => {
   const browser = await puppeteer.launch({

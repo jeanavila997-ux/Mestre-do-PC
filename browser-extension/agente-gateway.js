@@ -10,7 +10,6 @@
 import {
   buscarCapability, canonicalArgs, exigeAprovacao, hashDeArgs, validaEntrada,
 } from "./capabilities.js";
-import { assinarReceibo, iniciarChaves } from "./bridge-crypto.js";
 import { getSettings, fetchLocal } from "./settings.js";
 import { runOperation, waitForJob } from "./mestre-api.js";
 import { salvarMemoria, contarMemorias } from "./memory-db.js";
@@ -39,7 +38,7 @@ async function launcherPOST(caminho, corpo, timeoutMs = 15000) {
 /** 1. Chaves → 2. assina → 3. Mestre valida (e registra a chave pública na 1ª vez). */
 export async function aprovarComReceibo(acao, args, { confirmado = false } = {}) {
   if (!confirmado) throw new Error(`"${acao}" exige aprovação humana: confirme o receibo antes de executar.`);
-  const { iniciarChaves, assinarReceibo, _ } = await import("./bridge-crypto.js");
+  const { iniciarChaves } = await import("./bridge-crypto.js");
   const chaves = await iniciarChaves();
   const argsHash = await hashDeArgs(args);
   const receibo = await assinarReceibo(acao, argsHash);
@@ -73,7 +72,6 @@ async function h_read_semantic(args) {
     texto: String(document.body?.innerText || "").slice(0, 20000),
   }));
   if (!cru) throw new Error("Não consegui ler o conteúdo principal.");
-  const { pageToMarkdown } = await import("./page-scripts.js");
   return { titulo: cru.titulo, url: cru.url, modo, conteudo: cru.texto, nota: "use browser.read_semantic via painel Ferramentas → Markdown para a conversão completa" };
 }
 
@@ -173,12 +171,6 @@ async function h_agent_session_omp(args = {}) {
   throw new Error(`acao inválida: ${acao}`);
 }
 
-const APPS = {
-  notepad: { exe: "notepad.exe", exigeArquivo: true },
-  explorer: { exe: "explorer.exe", exigeArquivo: false },
-  vscode: { exe: "code.cmd", exigeArquivo: false },
-};
-
 async function h_open_local_app(args) {
   return launcherPOST("/bridge/abrir", { app: args.app_name, alvo: args.target }, 20000);
 }
@@ -227,7 +219,8 @@ export async function executarCapability(id, args = {}, { aprovado = false } = {
   const handler = HANDLERS[id];
   if (!handler) throw new Error(`Capability sem handler local: ${id}`);
   const resultado = await handler(args);
-  return { capability: id, riskLevel: capability.riskLevel, receibo: receibo?.id || null, resultado };
+  // O objeto do receibo não tem id; reporte só se foi emitido e validado.
+  return { capability: id, riskLevel: capability.riskLevel, receibo: Boolean(receibo), resultado };
 }
 
 export { VALIDADE_RECEIBO_MS };

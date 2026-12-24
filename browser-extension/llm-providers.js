@@ -5,6 +5,7 @@
  *  - tipo "openai": API compatível com OpenAI (OpenAI, Groq, OpenRouter, LM Studio,
  *    llama.cpp server…) — chamada direta do navegador com a chave do usuário.
  *  - tipo "ollama": usa o Ollama do launcher local (127.0.0.1) via token de extensão.
+ *  - tipo "gemini": API do Google (generativelanguage.googleapis.com) com a API key do usuário.
  *
  * Chaves ficam somente em chrome.storage.local (neste perfil, sem sincronização).
  */
@@ -12,6 +13,15 @@
 export const TIPOS = {
   openai: "OpenAI compatível (chat/completions)",
   ollama: "Ollama do launcher local",
+  gemini: "Gemini (Google)",
+};
+
+/** Base URL padrão do provedor Gemini (caso o formulário venha sem uma). */
+export const URL_BASE_GEMINI = "https://generativelanguage.googleapis.com/v1beta";
+
+/** Sugestão de modelo por tipo (dica exibida na UI de provedores). */
+export const MODELOS_SUGERIDOS = {
+  gemini: "gemini-2.0-flash",
 };
 
 /**
@@ -21,8 +31,9 @@ export const TIPOS = {
 export function normalizeProvider(raw) {
   const id = String(raw?.id || "").trim();
   const nome = String(raw?.nome || "").trim();
-  const tipo = raw?.tipo === "ollama" ? "ollama" : "openai";
+  const tipo = raw?.tipo === "ollama" ? "ollama" : raw?.tipo === "gemini" ? "gemini" : "openai";
   let baseUrl = String(raw?.baseUrl || "").trim().replace(/\/+$/, "");
+  if (tipo === "gemini" && !baseUrl) baseUrl = URL_BASE_GEMINI;
   if (!nome) throw new Error("Dê um nome para a API (ex.: \"Groq\", \"OpenRouter\").");
   if (!baseUrl) throw new Error("Informe a Base URL da API.");
   if (!/^https?:\/\//i.test(baseUrl)) baseUrl = `https://${baseUrl}`;
@@ -39,13 +50,20 @@ export function normalizeProvider(raw) {
   if (tipo === "openai" && url.protocol !== "https:" && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(url.hostname)) {
     throw new Error("APIs remotas precisam de HTTPS. Use http apenas em API local do PC.");
   }
+  if (tipo === "gemini" && url.protocol !== "https:") {
+    throw new Error("A API do Gemini (Google) precisa de HTTPS.");
+  }
+  const apiKey = String(raw?.apiKey || "").trim();
+  if (tipo === "gemini" && !apiKey) {
+    throw new Error("Informe a API key do Gemini (Google AI Studio).");
+  }
   return {
     ...(id ? { id } : {}),
     nome,
     tipo,
     baseUrl: `${url.protocol}//${url.host}${url.pathname !== "/" ? url.pathname : ""}`,
     model: String(raw?.model || "").trim(),
-    apiKey: String(raw?.apiKey || "").trim(),
+    apiKey,
   };
 }
 
@@ -117,19 +135,51 @@ export class ProviderStore {
 }
 
 /**
- * Chat completion em API OpenAI-compatível. fetchFn injetável para testes.
- * Devolve o texto da resposta (choices[0].message.content).
+ * Traduz messages [{role, content}] do chat para o formato do Gemini:
+ * user/assistant -> contents (role "user"/"model", parts [{text}]);
+ * mensagens "system" viram systemInstruction.parts (uma part por mensagem).
+ * Usada pelo chatCompletion e pelo streaming em mestre-api.js.
  */
-export async function chatCompletion(provider, { messages, model, maxTokens } = {}, fetchFn = fetch) {
-  const url = `${String(provider.baseUrl).replace(/\/+$/, "")}/chat/completions`;
-  const headers = { "Content-Type": "application/json" };
-  if (provider.apiKey) headers.Authorization = `Bearer ${provider.apiKey}`;
-  const body = {
-    model: provider.model || model || "",
-    messages,
-    stream: false,
+export function paraContentsGemini(messages) {
+  const contents = [];
+  const sistema = [];
+  for (const m of Array.isArray(messages) ? messages : []) {
+    const texto = String(m?.content ?? "");
+    if (!texto) continue;
+    if (String(m?.role || "") === "system") {
+      sistema.push(texto);
+      continue;
+    }
+    contents.push({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: texto }] });
+  }
+  return {
+    contents,
+    ...(sistema.length ? { systemInstruction: { parts: sistema.map((text) => ({ text })) } } : {}),
   };
-  if (maxTokens) body.max_tokens = maxTokens;
+}
+
+/** Mensagem de erro HTTP sem expor a API key (a API pode ecoar o header no texto). */
+function mensagemDeErro(provider, res, data) {
+  const msg = data?.error?.message || data?.error || `HTTP ${res.status}`;
+  const cru = typeof msg === "string" ? msg : JSON.stringify(msg);
+  const chave = String(provider?.apiKey || "");
+  return chave && chave.length > 4 && cru.includes(chave) ? cru.split(chave).join("***") : cru;
+}
+
+/** Chat completion na API do Gemini (generateContent). */
+async function chatGemini(provider, { messages, model, maxTokens, temperature }, fetchFn) {
+  const modelo = provider.model || model || MODELOS_SUGERIDOS.gemini;
+  const url = `${String(provider.baseUrl).replace(/\/+$/, "")}/models/${encodeURIComponent(modelo)}:generateContent`;
+  const headers = { "Content-Type": "application/json", "x-goog-api-key": provider.apiKey };
+  const { contents, systemInstruction } = paraContentsGemini(messages);
+  const generationConfig = {};
+  if (temperature != null) generationConfig.temperature = temperature;
+  if (maxTokens) generationConfig.maxOutputTokens = maxTokens;
+  const body = {
+    contents,
+    ...(systemInstruction ? { systemInstruction } : {}),
+    ...(Object.keys(generationConfig).length ? { generationConfig } : {}),
+  };
   let res;
   try {
     res = await fetchFn(url, {
@@ -143,10 +193,42 @@ export async function chatCompletion(provider, { messages, model, maxTokens } = 
   }
   let data = {};
   try { data = await res.json(); } catch { /* corpo não-JSON */ }
-  if (!res.ok) {
-    const msg = data?.error?.message || data?.error || `HTTP ${res.status}`;
-    throw new Error(`${provider.nome}: ${typeof msg === "string" ? msg : JSON.stringify(msg)}`);
+  if (!res.ok) throw new Error(`${provider.nome}: ${mensagemDeErro(provider, res, data)}`);
+  const partes = data?.candidates?.[0]?.content?.parts;
+  const texto = Array.isArray(partes) ? partes.map((p) => p?.text || "").join("") : "";
+  return texto || "Resposta recebida, sem texto.";
+}
+
+/**
+ * Chat completion (OpenAI compatível ou Gemini). fetchFn injetável para testes.
+ * Devolve o texto da resposta.
+ */
+export async function chatCompletion(provider, { messages, model, maxTokens, temperature } = {}, fetchFn = fetch) {
+  if (provider?.tipo === "gemini") return chatGemini(provider, { messages, model, maxTokens, temperature }, fetchFn);
+  const url = `${String(provider.baseUrl).replace(/\/+$/, "")}/chat/completions`;
+  const headers = { "Content-Type": "application/json" };
+  if (provider.apiKey) headers.Authorization = `Bearer ${provider.apiKey}`;
+  const body = {
+    model: provider.model || model || "",
+    messages,
+    stream: false,
+  };
+  if (maxTokens) body.max_tokens = maxTokens;
+  if (temperature != null) body.temperature = temperature;
+  let res;
+  try {
+    res = await fetchFn(url, {
+      method: "POST",
+      headers,
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(90000),
+    });
+  } catch (err) {
+    throw new Error(`Falha ao falar com ${provider.nome}: ${err.message}`);
   }
+  let data = {};
+  try { data = await res.json(); } catch { /* corpo não-JSON */ }
+  if (!res.ok) throw new Error(`${provider.nome}: ${mensagemDeErro(provider, res, data)}`);
   return data?.choices?.[0]?.message?.content || "Resposta recebida, sem texto.";
 }
 
