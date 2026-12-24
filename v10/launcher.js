@@ -504,6 +504,13 @@ function runApprovalArgs(resolved, body) {
 }
 
 function sendJson(res, status, data, allowOrigin = BASE_URL) {
+  // Guarda de estabilidade: rota que já respondeu e depois lançou erro chega ao
+  // catch geral, que tentava escrever headers de novo (ERR_HTTP_HEADERS_SENT
+  // derrubava o launcher inteiro). Se os headers já saíram, encerra e segue.
+  if (res.headersSent) {
+    try { res.end(); } catch { /* conexão já encerrada */ }
+    return;
+  }
   const body = JSON.stringify(data);
   res.writeHead(status, {
     "Content-Type": "application/json; charset=utf-8",
