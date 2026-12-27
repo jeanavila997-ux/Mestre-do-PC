@@ -11,9 +11,10 @@ import {
   buscarCapability, canonicalArgs, exigeAprovacao, hashDeArgs, validaEntrada,
 } from "./capabilities.js";
 import { getSettings, fetchLocal } from "./settings.js";
-import { runOperation, waitForJob } from "./mestre-api.js";
+import { runOperation, waitForJob, askMestreAI } from "./mestre-api.js";
 import { salvarMemoria, contarMemorias } from "./memory-db.js";
 import { talvezConsolidar } from "./memory-consolidar.js";
+import { baixarComPasta } from "./downloads.js";
 
 const VALIDADE_RECEIBO_MS = 10 * 60 * 1000;
 
@@ -187,6 +188,154 @@ async function h_store_web_fact(args) {
   return { memorizado: r.adicionada, motivo: r.adicionada ? "novo fato" : r.motivo, contador };
 }
 
+/* ---------- Produtividade (27/12) — relatório, links, resumo, preço, mudanças ---------- */
+
+async function h_gerar_relatorio(args = {}) {
+  const aba = await lerAba();
+  const dados = await injetarNaAba(aba, () => {
+    const pega = (sel, attr = "content") => document.querySelector(sel)?.getAttribute(attr) || "";
+    const links = [...document.querySelectorAll("a[href]")];
+    const hostAqui = location.hostname.replace(/^www\./, "");
+    let internos = 0; const externos = [];
+    const dominio = (u) => { try { return new URL(u, location.href).hostname.replace(/^www\./, ""); } catch { return ""; } };
+    for (const a of links) { const h = dominio(a.href); if (h === hostAqui) internos++; else externos.push({ url: a.href, texto: (a.innerText || "").trim().slice(0, 80), host: h }); }
+    return {
+      titulo: document.title, url: location.href, descricao: pega('meta[name="description"]'),
+      headings: [...document.querySelectorAll("h1,h2,h3")].slice(0, 30).map((h) => `${h.tagName.toLowerCase()}: ${(h.innerText || "").trim()}`),
+      totais: { links: links.length, internos, externos: externos.length, imagens: document.images.length, tabelas: document.querySelectorAll("table").length },
+      externos: externos.slice(0, 25),
+      texto: String(document.body?.innerText || "").slice(0, 6000),
+      geradoEm: new Date().toISOString(),
+    };
+  });
+  if (!dados) throw new Error("Não consegui extrair dados da página.");
+  const md = [
+    `# Relatório — ${dados.titulo}`, `URL: ${dados.url}`, `Gerado: ${dados.geradoEm} pelo Mestre do PC (extensão)`, "",
+    dados.descricao ? `> ${dados.descricao}` : null, "",
+    `## Panorama`,
+    `- Links: ${dados.totais.links} (${dados.totais.internos} internos, ${dados.totais.externos} externos)`,
+    `- Imagens: ${dados.totais.imagens} · Tabelas: ${dados.totais.tabelas} · Headings: ${dados.headings.length}`, "",
+    `## Estrutura de títulos`, ...dados.headings.map((h) => `- ${h}`), "",
+    `## Texto principal (amostra)`, "", dados.texto, "",
+    `## Links externos (amostra)`, ...dados.externos.map((l) => `- ${l.texto || l.url} — ${l.url}`),
+  ].filter((x) => x !== null).join("\n");
+  let resumoIA = "";
+  if (args.comResumoIA !== false) {
+    resumoIA = await askMestreAI(`Resuma em até 10 bullets (pt-BR) os pontos centrais desta página:\n\nTítulo: ${dados.titulo}\nURL: ${dados.url}\n\n${dados.texto.slice(0, 4000)}`)
+      .catch((e) => `(resumo IA indisponível: ${e.message})`);
+  }
+  const nome = `relatorio-${(String(aba.title || "pagina").replace(/[^\w\- ]+/g, "")).slice(0, 60) || "pagina"}-${Date.now()}.md`;
+  const caminho = await baixarComPasta(nome, md, "text/markdown;charset=utf-8");
+  return { arquivo: caminho, caracteres: md.length, resumoIA, totais: dados.totais, url: dados.url };
+}
+
+async function h_organizar_links(args = {}) {
+  const aba = await lerAba();
+  const dados = await injetarNaAba(aba, () => {
+    const grupos = new Map();
+    for (const a of document.querySelectorAll("a[href]")) {
+      let u; try { u = new URL(a.href, location.href); } catch { continue; }
+      if (!/^https?:$/.test(u.protocol)) continue;
+      const host = u.hostname.replace(/^www\./, "");
+      const chave = `${host}${u.pathname.replace(/\/$/, "").split("/").slice(0, 2).join("/")}`;
+      if (!grupos.has(chave)) grupos.set(chave, { host, qtd: 0, amostra: (a.innerText || u.pathname).trim().slice(0, 70) || u.pathname });
+      grupos.get(chave).qtd += 1;
+    }
+    return { url: location.href, titulo: document.title, total: document.querySelectorAll("a[href]").length, grupos: [...grupos.values()].sort((x, y) => y.qtd - x.qtd) };
+  });
+  if (!dados) throw new Error("Não consegui organizar os links.");
+  const md = [`# Links organizados — ${dados.titulo}`, `${dados.grupos.length} grupos · ${dados.total} links`, ""].concat(dados.grupos.map((g) => `- **${g.host}** (${g.qtd}) — ex.: ${g.amostra}`)).join("\n");
+  let salvoEm = null;
+  if (args.salvar) salvoEm = await baixarComPasta(`links-${(String(aba.title || "pagina")).slice(0, 50) || "pagina"}-${Date.now()}.md`, md, "text/markdown;charset=utf-8");
+  return { gruposCount: dados.grupos.length, totalLinks: dados.total, grupos: dados.grupos.slice(0, 40), url: dados.url, titulo: dados.titulo, ...(salvoEm ? { salvoEm } : {}) };
+}
+
+async function h_monitor_precos(args = {}) {
+  const acao = String(args.acao || "verificar");
+  const aba = await lerAba();
+  const captura = await injetarNaAba(aba, () => {
+    const normaliza = (t) => {
+      t = t.trim();
+      let m = /^\s*(?:R\$|BRL)\s?([\d.]+)(?:,(\d{1,2}))?$/.exec(t);
+      if (m) return { valor: Number(m[1].replace(/\./g, "") + "." + (m[2] || "00")), moeda: "BRL" };
+      m = /^\s*(?:US\$|\$|USD)\s?([\d,]+)(?:\.(\d{2}))?$/.exec(t);
+      if (m) return { valor: Number(m[1].replace(/,/g, "") + "." + (m[2] || "00")), moeda: "USD" };
+      m = /^\s*(?:€|EUR)\s?([\d.]+)(?:,(\d{2}))?$/.exec(t);
+      if (m) return { valor: Number(m[1].replace(/\./g, "") + "." + (m[2] || "00")), moeda: "EUR" };
+      return null;
+    };
+    const achados = [];
+    for (const el of document.body.querySelectorAll("*")) {
+      if (!el.childElementCount && el.offsetParent) {
+        const txt = (el.innerText || "").trim();
+        if (txt && txt.length <= 30) { const p = normaliza(txt); if (p && p.valor > 0.5) achados.push({ preco: p.valor, moeda: p.moeda, texto: txt }); }
+      }
+    }
+    return { url: location.href, titulo: document.title, precos: achados.slice(0, 50), capturado: new Date().toISOString() };
+  });
+  if (!captura) throw new Error("Não consegui capturar preços.");
+  if (!captura.precos.length) throw new Error("Nenhum preço reconhecido na página (padrões R$/US$/€).");
+  const chave = `monitorPrecos:${aba.url.split("#")[0]}`;
+  const antigo = (await chrome.storage.local.get(chave))[chave] || null;
+  await chrome.storage.local.set({ [chave]: captura });
+  let variacaoPct = null;
+  if (antigo && antigo.precos?.length) {
+    const media = (lista) => lista.reduce((s, x) => s + x.preco, 0) / lista.length;
+    const antes = media(antigo.precos), agora = media(captura.precos);
+    variacaoPct = Math.round(((agora - antes) / antes) * 10000) / 100;
+  }
+  if (variacaoPct !== null && Math.abs(variacaoPct) >= (args.limitePct ?? 1)) {
+    try {
+      await chrome.notifications.create({
+        type: "basic", iconUrl: chrome.runtime.getURL("icons/icon128.png"),
+        title: "Mestre do PC — preço mudou",
+        message: `${aba.title}: ${variacaoPct > 0 ? "+" : ""}${variacaoPct}% na média dos preços monitorados.`,
+      });
+    } catch { /* sem notificação segue */ }
+  }
+  return { acao, url: aba.url, primeiraCaptura: !antigo, precos: captura.precos.length, variacaoPct, anterior: antigo?.capturado || null, moeda: captura.precos[0]?.moeda };
+}
+
+async function h_watch_changes(args = {}) {
+  const acao = String(args.acao || "status");
+  const aba = await lerAba();
+  const resultado = await injetarNaAba(aba, (acao) => {
+    const st = window.__mestreWatch;
+    if (acao === "status") return st ? { ativo: !!st.obs, mutacoes: st.contagem, desde: st.desde, ultimo: st.ultimo || null } : { ativo: false, mutacoes: 0 };
+    if (acao === "parar") {
+      if (st?.obs) st.obs.disconnect();
+      const res = st ? { mutacoes: st.contagem, desde: st.desde, ate: new Date().toISOString() } : null;
+      window.__mestreWatch = null;
+      return { parado: true, ...res };
+    }
+    if (st?.obs) return { jaAtivo: true, mutacoes: st.contagem, desde: st.desde };
+    const estado = { contagem: 0, desde: new Date().toISOString(), ultimo: null };
+    const obs = new MutationObserver((lista) => { estado.contagem += lista.length; estado.ultimo = new Date().toISOString(); });
+    obs.observe(document.body, { childList: true, subtree: true, attributes: true, characterData: false });
+    window.__mestreWatch = { obs, contagem: estado.contagem, desde: estado.desde, ultimo: null, limiar: 200 };
+    return { iniciado: true, mutacoes: 0 };
+  }, acao);
+  if (!resultado) throw new Error("Não consegui operar o observador de mudanças.");
+  if (acao !== "iniciar" && resultado.mutacoes > 0 && args.notificar) {
+    try {
+      await chrome.notifications.create({
+        type: "basic", iconUrl: chrome.runtime.getURL("icons/icon128.png"),
+        title: "Mestre do PC — mudanças na página",
+        message: `${resultado.mutacoes} mudanças detectadas em ${aba.title}.`,
+      });
+    } catch { /* segue */ }
+  }
+  return { ...resultado, acao, url: aba.url };
+}
+
+async function h_resumo_pagina(args = {}) {
+  const aba = await lerAba();
+  const texto = await injetarNaAba(aba, () => String(document.body?.innerText || "").slice(0, 9000));
+  if (!texto || texto.length < 20) throw new Error("Página sem texto suficiente para resumir.");
+  const resumo = await askMestreAI(`Resuma esta página em pt-BR, em até 12 bullets, com os pontos centrais:\n\nTítulo: ${aba.title}\nURL: ${aba.url}\n\n${texto}`);
+  return { resumo, url: aba.url, titulo: aba.title };
+}
+
 const HANDLERS = {
   "browser.read_semantic": h_read_semantic,
   "browser.get_selection": h_get_selection,
@@ -198,6 +347,11 @@ const HANDLERS = {
   "bridge.open_local_app": h_open_local_app,
   "memory.store_web_fact": h_store_web_fact,
   "agent.session.omp": h_agent_session_omp,
+  "browser.gerar_relatorio": h_gerar_relatorio,
+  "browser.organizar_links": h_organizar_links,
+  "browser.resumo_pagina": h_resumo_pagina,
+  "browser.monitor_precos": h_monitor_precos,
+  "browser.watch_changes": h_watch_changes,
 };
 
 /* ---------- entrada única do gateway ---------- */

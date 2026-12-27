@@ -1,6 +1,6 @@
 {
   "providerId": "browser-agent.local",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Extensão de Navegador Integrada ao Mestre do PC",
   "aprovacao": {
     "algoritmo": "Ed25519",
@@ -265,6 +265,104 @@
           },
           "riskLevel": "low",
           "requiredApproval": false
+        }
+      ]
+    },
+    {
+      "category": "Produtividade — página atual",
+      "tools": [
+        {
+          "id": "browser.resumo_pagina",
+          "name": "Resumo da Página",
+          "description": "Resumo em pt-BR dos pontos centrais da aba ativa, gerado pelo Ollama local (modelo padrão).",
+          "inputSchema": {
+            "type": "object",
+            "properties": {},
+            "required": []
+          },
+          "riskLevel": "low"
+        },
+        {
+          "id": "browser.organizar_links",
+          "name": "Organizador de Links",
+          "description": "Coleta os links da aba ativa e os agrupa por domínio/caminho; opcionalmente salva em Markdown na pasta de downloads.",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "salvar": {
+                "type": "boolean",
+                "description": "Se true, salva a lista em Downloads (.md)"
+              }
+            },
+            "required": []
+          },
+          "riskLevel": "low"
+        },
+        {
+          "id": "browser.gerar_relatorio",
+          "name": "Gerador de Relatórios",
+          "description": "Relatório estruturado da página (titulos, totais, links externos, texto) salvo em Markdown; resumo IA opcional.",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "comResumoIA": {
+                "type": "boolean",
+                "description": "Incluir resumo do Ollama local (default: true)"
+              }
+            },
+            "required": []
+          },
+          "riskLevel": "low"
+        },
+        {
+          "id": "browser.monitor_precos",
+          "name": "Monitoramento de Preços",
+          "description": "Captura preços (R$/US$/€) visíveis da aba ativa, guarda a linha de base por URL e compara em revisitas; notifica se passar do limite.",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "acao": {
+                "type": "string",
+                "enum": [
+                  "salvar",
+                  "verificar"
+                ],
+                "description": "salvar=grava a linha de base; verificar=grava e compara com a anterior"
+              },
+              "limitePct": {
+                "type": "number",
+                "description": "Varição percentual mínima para notificar (default 1%)"
+              }
+            },
+            "required": []
+          },
+          "riskLevel": "medium"
+        },
+        {
+          "id": "browser.watch_changes",
+          "name": "Acompanhamento de Mudanças",
+          "description": "Observa a página com MutationObserver (iniciar/parar/status) e pode notificar quando houver alterações.",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "acao": {
+                "type": "string",
+                "enum": [
+                  "iniciar",
+                  "parar",
+                  "status"
+                ]
+              },
+              "notificar": {
+                "type": "boolean",
+                "description": "Notificar o total acumulado ao consultar/parar"
+              }
+            },
+            "required": [
+              "acao"
+            ]
+          },
+          "riskLevel": "medium"
         }
       ]
     }

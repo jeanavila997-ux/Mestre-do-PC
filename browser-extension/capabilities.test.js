@@ -16,9 +16,9 @@ const storage = (() => {
 
 test("manifesto: provider, versão, unique ids e política medium/high => aprovação", () => {
   assert.equal(PROVIDER_ID, "browser-agent.local");
-  assert.equal(VERSAO_MANIFESTO, "1.0.0");
+  assert.equal(VERSAO_MANIFESTO, "1.1.0"); // 1.1.0: +5 capacidades de produtividade (27/12)
   const lista = capacidades();
-  assert.equal(lista.length, 10);
+  assert.equal(lista.length, 15);
   const ids = new Set(lista.map((c) => c.id));
   for (const esperado of ["browser.read_semantic", "bridge.save_local_file", "memory.store_web_fact", "agent.session.omp"]) {
     assert.ok(ids.has(esperado), `falta ${esperado}`);

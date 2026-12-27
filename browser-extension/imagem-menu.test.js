@@ -39,10 +39,11 @@ test("background.js registra o menu de imagem e abre imagem.html via storage.ses
   assert.match(bg, /imagem\.html\?id=/);
 });
 
-test("versão 1.11.0 consistente nos três arquivos e README cita o menu", () => {
+test("versão consistente nos três arquivos e README cita o menu", () => {
   const v = (f) => JSON.parse(ler(f)).version;
-  assert.equal(v("manifest.json"), "1.11.0");
-  assert.equal(v("manifest-firefox.json"), "1.11.0");
-  assert.equal(v("package.json"), "1.11.0");
+  const versao = v("package.json");
+  assert.match(versao, /^1\.\d+\.\d+$/, "versão semver");
+  assert.equal(v("manifest.json"), versao);
+  assert.equal(v("manifest-firefox.json"), versao);
   assert.match(ler("README.md"), /Extrair texto/);
 });
