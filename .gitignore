@@ -159,3 +159,11 @@ browser-extension/dist/*
 browser-extension/.staging-*
 browser-extension/node_modules/
 
+
+# --- ajustes locais 27/12 (sincronizacao hermes) ---
+_backup-source/
+Mestre-do-PC-main.zip
+v10/data/extension-token.json
+v10/data/extension-origins.json
+v10/data/chrome-settings-backup.json
+sugestoes/atuais-2026-12-27/sugestoes-backlog.spec.json

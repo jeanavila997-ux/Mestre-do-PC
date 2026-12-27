@@ -1,0 +1,22 @@
+$ErrorActionPreference = 'Stop'
+$base = 'C:\Users\Jeanc\Mestre-do-PC'
+$zip = Join-Path $base 'Mestre-do-PC-main.zip'
+$tmp = Join-Path $base '_extraido'
+if (Test-Path (Join-Path $base 'package.json')) { throw 'JA EXTRAIDO: package.json ja existe na raiz. Pare e avise o Muse.' }
+if (-not (Test-Path $zip)) { throw 'ZIP nao encontrado.' }
+Get-FileHash $zip -Algorithm SHA256 | Format-List
+if (Test-Path $tmp) { throw 'Pasta _extraido ja existe. Pare e avise o Muse.' }
+Expand-Archive -LiteralPath $zip -DestinationPath $tmp
+$src = Join-Path $tmp 'Mestre-do-PC-main'
+if (-not (Test-Path (Join-Path $src 'package.json'))) { throw 'Estrutura inesperada dentro do ZIP. Pare e avise o Muse.' }
+Get-ChildItem -LiteralPath $src -Force | Move-Item -Destination $base
+Remove-Item -LiteralPath $tmp -Recurse -Force
+$req = @('package.json','INSTALAR.bat','install.ps1','v10\launcher.js','scripts\Register-MestreTask.ps1','mcp-server\package.json','requirements.txt','browser-extension\manifest.json')
+foreach ($r in $req) { if (-not (Test-Path (Join-Path $base $r))) { throw "Faltando: $r" } }
+Write-Host 'Arquivos extraidos:' (Get-ChildItem -LiteralPath $base -Recurse -File -Force | Measure-Object).Count
+node --version
+npm --version
+python --version
+py -0p
+ollama --version
+Write-Host 'PRONTO-PARA-INSTALAR'
