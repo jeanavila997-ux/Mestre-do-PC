@@ -59,6 +59,19 @@ test("chat.html tem layout para painel estreito e alvo da página", () => {
   assert.match(js, /storage\.session\.get\("pendingPrompt"\)/);
 });
 
+test("chat mantém entrada acessível e configurações recolhíveis sem perder controles", () => {
+  const html = ler("chat.html");
+  assert.match(html, /<details class="configuracao">/);
+  assert.match(html, /\[hidden\]\s*\{\s*display:\s*none\s*!important/);
+  assert.match(html, /<textarea[^>]+aria-label="Mensagem para a IA"/);
+  assert.match(html, /aria-describedby="dicaEnvio contador"/);
+  for (const id of ["btnOptions", "btnExportarConversa", "btnLimpar", "btnFecharPainel"]) {
+    assert.match(html, new RegExp(`<button[^>]+id="${id}"[^>]+aria-label="[^"]+"`));
+  }
+  assert.match(html, /id="btnPainel"[^>]+aria-expanded="false"[^>]+aria-controls="painel"/);
+  assert.match(html, /id="lista"[^>]+role="log"/);
+});
+
 test("popup prefere o painel lateral e mantém fallback em aba", () => {
   const popup = ler("popup.js");
   assert.match(popup, /chrome\.sidePanel\?\.open/);

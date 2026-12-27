@@ -128,8 +128,13 @@ Firefox via `sidebar_action`) quando o botão **💬 Chat com IA** é usado no p
   como `🎯 host` e atualizada quando você troca de aba (`tabs.onActivated`/`onUpdated`).
 - Texto vindo do menu de contexto chega por `chrome.storage.session` (`pendingPrompt`),
   já que o caminho do painel não aceita query string.
-- Layout responsivo abaixo de 520 px: barra compacta, botão Enviar em largura total,
-  rodapé/aviso ocultos.
+- Layout responsivo abaixo de 520 px: ferramentas em duas colunas, entrada em
+  largura total e compositor sempre visível; só o histórico rola. Modelo/provedor
+  ficam em uma seção recolhível, com a escolha atual visível no resumo.
+- Verificação do layout: `npm --prefix browser-extension run test:chat-layout`
+  (requer dependências de `mcp-server/` e Chrome ou Edge instalado;
+  `CHROME_PATH` permite outro executável). Usa armazenamento e IA simulados, sem
+  acessar o perfil ou o launcher real. `CHAT_SCREENSHOT_DIR` salva capturas opcionais.
 
 A página alvo é a que estava ativa quando o chat abriu (`chat.html?tabId=…`);
 se ela fechar, o chat usa a página `http(s)` acessada mais recentemente.

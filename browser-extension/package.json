@@ -7,6 +7,7 @@
   "scripts": {
     "test": "node --test build.test.js settings.test.js tools-core.test.js llm-providers.test.js chat-core.test.js chat-page.test.js skills.test.js memoria.test.js consolidar.test.js capabilities.test.js imagem-core.test.js ocr.test.js imagem-loader.test.js imagem-page.test.js imagem-menu.test.js",
     "test:e2e": "node --test e2e.test.js",
+    "test:chat-layout": "node --test chat-layout.test.js",
     "build:chrome": "node build.js chrome",
     "build:firefox": "node build.js firefox"
   }

@@ -5,155 +5,206 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Chat - Mestre do PC</title>
   <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0e1118;
+      --surface: #151a24;
+      --border: #2a3242;
+      --text: #edf1fa;
+      --muted: #a4afc3;
+      --accent: #b6a4ff;
+    }
     * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
     body {
       margin: 0;
-      min-height: 100vh;
+      height: 100vh;
+      height: 100dvh;
       display: flex;
       flex-direction: column;
-      background: #0d1117;
-      color: #e6edf3;
-      font-family: "Segoe UI", system-ui, sans-serif;
-      font-size: 14px;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font: 14px/1.5 "Segoe UI", system-ui, sans-serif;
     }
     header {
       display: flex;
       align-items: center;
+      flex-shrink: 0;
       gap: 10px;
-      padding: 10px 16px;
-      background: linear-gradient(135deg, #a200ff, #00d4ff);
-      color: #fff;
+      padding: 14px 20px;
+      border-bottom: 1px solid var(--border);
+      background: #131722;
     }
-    header h1 { margin: 0; font-size: 15px; font-weight: 600; flex: 1; }
-    header img { width: 24px; height: 24px; }
-    .toolbar {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      align-items: center;
-      padding: 10px 16px;
-      border-bottom: 1px solid #21262d;
-      background: #10151c;
-    }
-    .toolbar label { font-size: 12px; color: #8b949e; }
-    select, input[type="text"], textarea {
-      background: #161b22;
-      color: #e6edf3;
-      border: 1px solid #30363d;
-      border-radius: 8px;
-      padding: 7px 9px;
-      font: inherit;
-    }
-    select { max-width: 300px; }
-    #modeloWrap { display: flex; gap: 6px; align-items: center; }
-    #modelo { width: 210px; }
+    header img { width: 32px; height: 32px; padding: 3px; border: 1px solid #454064; border-radius: 10px; background: #242039; }
+    .marca { flex: 1; min-width: 0; }
+    header h1 { margin: 0; font-size: 14px; font-weight: 650; letter-spacing: -.02em; }
+    .subtitulo { margin: 1px 0 0; color: var(--muted); font-size: 11px; }
+    .header-acoes { display: flex; gap: 4px; }
     button {
-      background: #21262d;
-      color: #e6edf3;
-      border: 1px solid #30363d;
-      border-radius: 8px;
-      padding: 7px 11px;
+      min-height: 34px;
+      background: #1b2230;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 6px 10px;
       font: inherit;
+      font-size: 12px;
       cursor: pointer;
     }
-    button:hover:not(:disabled) { background: #30363d; }
+    button:hover:not(:disabled) { background: #283247; border-color: #52617b; }
     button:disabled { opacity: .5; cursor: not-allowed; }
-    button.primary { background: linear-gradient(135deg, #a200ff, #00d4ff); border: none; color: #fff; }
-    main { flex: 1; overflow-y: auto; padding: 16px; }
-    .conversa { max-width: 820px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
-    .msg { border: 1px solid #21262d; border-radius: 10px; padding: 10px 12px; background: #10151c; }
-    .msg.user { border-color: #1f6feb55; background: #0f1a2a; }
-    .msg.assistant { border-color: #30363d; }
-    .msg .rotulo { font-size: 11px; letter-spacing: .04em; text-transform: uppercase; color: #8b949e; margin-bottom: 6px; }
-    .msg .corpo { white-space: pre-wrap; word-break: break-word; line-height: 1.5; }
-    .msg .corpo p { margin: 0 0 8px; }
-    .msg .corpo p:last-child { margin-bottom: 0; }
-    .msg pre {
-      margin: 8px 0 0;
-      padding: 10px;
-      background: #0b0f14;
-      border: 1px solid #21262d;
+    button:focus-visible, summary:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 3px;
+    }
+    .icone { width: 34px; padding: 6px; background: transparent; border-color: transparent; font-size: 16px; }
+    .icone.perigo:hover { color: #ffb1b1; background: #3a202a; border-color: #633240; }
+    .toolbar { flex-shrink: 0; padding: 10px 20px 12px; border-bottom: 1px solid var(--border); }
+    .toolbar-inner { max-width: 820px; margin: 0 auto; }
+    .configuracao { border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+    .configuracao summary { padding: 8px 11px; cursor: pointer; color: var(--muted); font-size: 12px; list-style-position: inside; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .configuracao summary::marker { color: var(--accent); }
+    .configuracao[open] summary { border-bottom: 1px solid var(--border); }
+    .campos-modelo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; padding: 10px; }
+    .campo { display: flex; flex-direction: column; min-width: 0; gap: 5px; }
+    .campo label { font-size: 11px; color: var(--muted); }
+    select, input[type="text"], textarea {
+      width: 100%;
+      min-width: 0;
+      background: #10151e;
+      color: var(--text);
+      border: 1px solid var(--border);
       border-radius: 8px;
-      overflow-x: auto;
+      padding: 8px 10px;
+      font: inherit;
+      font-size: 13px;
     }
-    .msg pre code { font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; white-space: pre; }
-    .msg.pendente .corpo { color: #8b949e; }
-    .vazio { text-align: center; color: #8b949e; padding: 40px 12px; }
-    .alvo { margin-left: auto; font-size: 11px; color: #8b949e; max-width: 42%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border: 1px solid #21262d; border-radius: 999px; padding: 3px 9px; }
-    /* Painel lateral estreito (Chrome sidePanel / Firefox sidebar). */
-    @media (max-width: 520px) {
-      body { font-size: 13px; }
-      header { padding: 8px 10px; gap: 6px; }
-      header h1 { font-size: 13px; }
-      header img { width: 20px; height: 20px; }
-      .toolbar { padding: 8px 10px; gap: 6px; }
-      .toolbar label { display: none; }
-      #provedor { flex: 1; max-width: none; }
-      #modeloWrap { width: 100%; }
-      #modelo { width: 100%; flex: 1; }
-      .alvo { max-width: 100%; }
-      main { padding: 10px; }
-      .msg { padding: 8px 10px; }
-      footer { padding: 8px 10px 10px; }
-      .entrada-linha { flex-direction: column; align-items: stretch; }
-      #btnEnviar { width: 100%; padding: 9px 11px; }
-      .rodape, .aviso { display: none; }
-      .painel { max-height: 38vh; padding: 8px 10px 10px; }
-    }
-    .painel { border-top: 1px solid #21262d; background: #0f141b; max-height: 46vh; overflow-y: auto; padding: 10px 16px 14px; }
-    .painel[hidden] { display: none; }
+    .contexto-pagina { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 9px 0; font-size: 11px; color: var(--muted); }
+    .alvo { min-width: 0; max-width: 70%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #c6d5ef; }
+    .ferramentas { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+    .ferramentas button { font-size: 11px; padding: 6px; }
+    #btnHabilidades { background: #242039; border-color: #41365f; color: #dfd5ff; }
+    main { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 22px 20px; scrollbar-gutter: stable; }
+    .conversa { max-width: 820px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+    .msg { min-width: 0; border: 1px solid var(--border); border-radius: 14px; padding: 14px; background: var(--surface); }
+    .msg.user { align-self: flex-end; max-width: 92%; background: #23243c; border-color: #3b3b62; border-bottom-right-radius: 4px; }
+    .msg.assistant { border-top-left-radius: 4px; }
+    .msg .rotulo { font-size: 10px; font-weight: 650; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); margin-bottom: 8px; }
+    .msg.user .rotulo { color: #c2c9e6; }
+    .msg .corpo { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.7; }
+    .msg .corpo p { margin: 0 0 10px; }
+    .msg .corpo p:last-child { margin-bottom: 0; }
+    .msg pre { margin: 10px 0 0; padding: 12px; background: #0b0f16; border: 1px solid var(--border); border-radius: 9px; overflow-x: auto; }
+    .msg pre code { font-family: ui-monospace, Consolas, monospace; font-size: 12px; white-space: pre; overflow-wrap: normal; }
+    .msg.pendente .corpo { color: var(--muted); }
+    .vazio { text-align: center; color: var(--muted); padding: 44px 16px; }
+    .vazio strong { display: block; margin-bottom: 8px; color: var(--text); font-size: 20px; font-weight: 600; letter-spacing: -.03em; }
+    .vazio p { margin: 0; font-size: 13px; }
+    .painel { flex-shrink: 0; min-height: 0; border-top: 1px solid var(--border); background: #111722; max-height: 38vh; overflow-y: auto; padding: 12px 20px; }
     .painel-topo { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
     .painel-topo strong { font-size: 13px; }
-    .painel-info { flex: 1; font-size: 11px; color: #8b949e; }
+    .painel-info { flex: 1; font-size: 11px; color: var(--muted); }
     .painel-lista { max-width: 820px; margin: 0 auto; display: flex; flex-direction: column; gap: 8px; }
-    .hab { border: 1px solid #21262d; border-radius: 10px; padding: 9px 11px; background: #10151c; }
+    .hab { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; background: var(--surface); }
     .hab-cab { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .hab-nome { font-weight: 600; font-size: 13px; }
-    .hab-origem { font-size: 11px; color: #8b949e; }
+    .hab-origem { font-size: 11px; color: var(--muted); overflow-wrap: anywhere; }
     .hab-desc { font-size: 12.5px; color: #c9d1d9; margin-top: 4px; }
-    .hab-acoes { display: flex; gap: 6px; margin-top: 7px; }
+    .hab-acoes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
     .hab-acoes button { padding: 4px 9px; font-size: 12px; }
-    .hab-vazio { font-size: 12px; color: #8b949e; text-align: center; padding: 12px; }
+    .hab-vazio { font-size: 12px; color: var(--muted); text-align: center; padding: 12px; }
     .msg-acoes { display: flex; gap: 6px; margin-top: 8px; }
-    .msg-acoes button { padding: 3px 8px; font-size: 11px; }
-    footer { border-top: 1px solid #21262d; background: #10151c; padding: 10px 16px 14px; }
-    .entrada-linha { max-width: 820px; margin: 0 auto; display: flex; gap: 8px; align-items: flex-end; }
-    textarea { flex: 1; resize: vertical; min-height: 52px; max-height: 200px; }
-    .rodape { max-width: 820px; margin: 8px auto 0; display: flex; justify-content: space-between; gap: 12px; font-size: 11px; color: #8b949e; }
-    .status { max-width: 820px; margin: 0 auto 8px; font-size: 12px; min-height: 16px; }
-    .status.erro { color: #f85149; }
-    .status.ok { color: #00ff88; }
-    .aviso { max-width: 820px; margin: 8px auto 0; font-size: 11px; color: #8b949e; }
+    .msg-acoes button { min-height: 28px; padding: 3px 8px; font-size: 11px; color: var(--muted); background: transparent; border-color: transparent; }
+    footer { flex-shrink: 0; border-top: 1px solid var(--border); background: #11151e; padding: 12px 20px; }
+    .entrada-linha { max-width: 820px; margin: 0 auto; border: 1px solid #414a62; border-radius: 14px; background: var(--surface); overflow: hidden; }
+    .entrada-linha:focus-within { border-color: var(--accent); box-shadow: 0 0 0 2px #b6a4ff18; }
+    textarea { display: block; width: 100%; resize: vertical; min-height: 82px; max-height: min(200px, 26dvh); border: 0; border-radius: 0; background: transparent; padding: 12px; line-height: 1.6; }
+    textarea::placeholder { color: var(--muted); }
+    textarea:focus-visible { outline-offset: -3px; border-radius: 10px; }
+    .entrada-acoes { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 10px 10px; }
+    .rodape { display: flex; flex: 1; flex-wrap: wrap; gap: 2px 10px; min-width: 0; font-size: 10px; color: var(--muted); }
+    #contador { white-space: nowrap; font-variant-numeric: tabular-nums; }
+    button.primary { min-width: 76px; background: #c0afff; border-color: #c0afff; color: #18132a; font-weight: 650; }
+    button.primary:hover:not(:disabled) { background: #d3c7ff; border-color: #d3c7ff; }
+    .status { max-width: 820px; margin: 0 auto 8px; font-size: 12px; overflow-wrap: anywhere; }
+    .status:empty { display: none; }
+    .status.erro { color: #ffaaa5; }
+    .status.ok { color: #79deb0; }
+    .aviso { max-width: 820px; margin: 7px auto 0; font-size: 10px; color: var(--muted); text-align: center; }
+    /* Depois dos estilos-base para não perder a cascata no painel lateral. */
+    @media (max-width: 520px) {
+      body { font-size: 13px; }
+      header { padding: 12px; gap: 8px; }
+      .toolbar { padding: 10px 12px; }
+      .campos-modelo { grid-template-columns: minmax(0, 1fr); }
+      .ferramentas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      main { padding: 18px 12px; }
+      .msg { padding: 12px; }
+      footer { padding: 10px 12px; }
+      .painel { padding: 10px 12px; }
+    }
+    @media (max-width: 340px) {
+      .atalho { display: none; }
+      header h1 { font-size: 13px; }
+    }
+    @media (max-height: 540px) {
+      header { padding-top: 6px; padding-bottom: 6px; }
+      .toolbar { padding-top: 6px; padding-bottom: 6px; }
+      .contexto-pagina { margin: 4px 0; }
+      .ferramentas button { min-height: 28px; padding: 3px; }
+      textarea { min-height: 56px; }
+      .aviso { display: none; }
+    }
   </style>
 </head>
 <body>
   <header>
     <img src="icons/icon32.png" alt="" />
-    <h1>💬 Chat — Mestre do PC</h1>
-    <button id="btnOptions" title="Configurações da extensão">⚙️</button>
-    <button id="btnExportarConversa" title="Baixar a conversa em Markdown">⬇️ Conversa</button>
-    <button id="btnLimpar" title="Limpar conversa">🗑️</button>
+    <div class="marca">
+      <h1>Mestre do PC</h1>
+      <p class="subtitulo">Seu assistente de navegação</p>
+    </div>
+    <nav class="header-acoes" aria-label="Ações da conversa">
+      <button id="btnExportarConversa" class="icone" title="Baixar a conversa em Markdown" aria-label="Baixar conversa">⤓</button>
+      <button id="btnOptions" class="icone" title="Configurações da extensão" aria-label="Configurações da extensão">⚙</button>
+      <button id="btnLimpar" class="icone perigo" title="Limpar conversa" aria-label="Limpar conversa">⌫</button>
+    </nav>
   </header>
 
   <div class="toolbar">
-    <label for="provedor">Provedor</label>
-    <select id="provedor"></select>
-    <span id="modeloWrap">
-      <label for="modelo">Modelo</label>
-      <input type="text" id="modelo" placeholder="ex.: qwen2.5-coder:3b-instruct" />
-    </span>
-    <button id="btnSelecao" title="Inserir o texto selecionado na página em uso">📋 Usar seleção</button>
-    <button id="btnHabilidades" title="Lê o JSON da página em uso e pede sugestões de habilidades">✨ Sugerir habilidades</button>
-    <button id="btnJson" title="Inserir no chat o JSON extraído da página">📥 JSON da página</button>
-    <span id="alvoPagina" class="alvo" title="Página alvo do chat">🎯 …</span>
-    <button id="btnPainel" title="Habilidades salvas">🗂️ Habilidades (<span id="contHabilidades">0</span>)</button>
+    <div class="toolbar-inner">
+      <details class="configuracao">
+        <summary title="Alterar modelo e provedor de IA">IA · <span id="resumoModelo">Modelo e provedor</span></summary>
+        <div class="campos-modelo">
+          <div class="campo">
+            <label for="provedor">Provedor</label>
+            <select id="provedor"></select>
+          </div>
+          <div id="modeloWrap" class="campo">
+            <label for="modelo">Modelo do Ollama</label>
+            <input type="text" id="modelo" placeholder="ex.: qwen2.5-coder:3b-instruct" />
+          </div>
+        </div>
+      </details>
+      <div class="contexto-pagina">
+        <span>Contexto da página</span>
+        <span id="alvoPagina" class="alvo" title="Página alvo do chat">🎯 …</span>
+      </div>
+      <div class="ferramentas" role="group" aria-label="Ferramentas da página e habilidades">
+        <button id="btnSelecao" title="Inserir o texto selecionado na página em uso">📋 Usar seleção</button>
+        <button id="btnJson" title="Inserir no chat o JSON extraído da página">📥 JSON da página</button>
+        <button id="btnHabilidades" title="Lê o JSON da página em uso e pede sugestões de habilidades">✨ Sugerir habilidades</button>
+        <button id="btnPainel" title="Habilidades salvas" aria-expanded="false" aria-controls="painel">🗂️ Habilidades (<span id="contHabilidades">0</span>)</button>
+      </div>
+    </div>
   </div>
 
-  <main>
-    <div id="lista" class="conversa"></div>
+  <main aria-label="Conversa">
+    <div id="lista" class="conversa" role="log" aria-label="Mensagens"></div>
   </main>
 
-  <aside id="painel" class="painel" hidden>
+  <aside id="painel" class="painel" aria-label="Habilidades salvas" hidden>
     <div class="painel-topo">
       <strong>🗂️ Habilidades salvas</strong>
       <span id="painelInfo" class="painel-info"></span>
@@ -161,7 +212,7 @@
       <button id="btnImportar" title="Importar habilidades de um JSON">⬆️ Importar</button>
       <input type="file" id="arquivoImport" accept="application/json,.json" hidden />
       <button id="btnLimparHabilidades" title="Remover todas as habilidades salvas">🧹 Limpar</button>
-      <button id="btnFecharPainel" title="Fechar">✖</button>
+      <button id="btnFecharPainel" title="Fechar" aria-label="Fechar habilidades salvas">✖</button>
     </div>
     <div id="listaHabilidades" class="painel-lista"></div>
   </aside>
@@ -169,14 +220,16 @@
   <footer>
     <div id="status" class="status" role="status" aria-live="polite"></div>
     <div class="entrada-linha">
-      <textarea id="entrada" rows="2" placeholder="Escreva sua mensagem… (Enter envia, Shift+Enter quebra linha)" maxlength="8000"></textarea>
-      <button id="btnEnviar" class="primary">Enviar</button>
+      <textarea id="entrada" rows="3" placeholder="Pergunte algo ou explore esta página…" aria-label="Mensagem para a IA" aria-describedby="dicaEnvio contador" maxlength="8000"></textarea>
+      <div class="entrada-acoes">
+        <div class="rodape">
+          <span id="dicaEnvio" class="atalho">Enter envia · Shift+Enter nova linha</span>
+          <span id="contador">0/8000</span>
+        </div>
+        <button id="btnEnviar" class="primary">Enviar</button>
+      </div>
     </div>
-    <div class="rodape">
-      <span>Enter envia · Shift+Enter quebra linha · clique em Parar durante a resposta</span>
-      <span id="contador">0/8000</span>
-    </div>
-    <div class="aviso">A mensagem vai para o provedor de IA escolhido. Sem provedor selecionado, quem responde é o Ollama do seu PC (via launcher). Não envie senhas ou dados sigilosos.</div>
+    <div class="aviso">Enviado ao provedor selecionado. Não compartilhe senhas ou dados sigilosos.</div>
   </footer>
 
   <script type="module" src="chat.js"></script>

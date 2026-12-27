@@ -1,7 +1,7 @@
 /**
  * Página de chat da extensão. Conversa com a API de IA escolhida
  * (OpenAI-compatível, direto do navegador) ou com o Ollama do launcher.
- * Sem streaming e sem ferramentas: mensagens, histórico local e acervo de
+ * Streaming, histórico local e acervo de
  * habilidades sugeridas a partir do JSON da página em uso.
  */
 
@@ -41,6 +41,7 @@ const UI = {
   provedor: document.getElementById("provedor"),
   modeloWrap: document.getElementById("modeloWrap"),
   modelo: document.getElementById("modelo"),
+  resumoModelo: document.getElementById("resumoModelo"),
   status: document.getElementById("status"),
   alvoPagina: document.getElementById("alvoPagina"),
   contador: document.getElementById("contador"),
@@ -73,6 +74,20 @@ function atualizarContador() {
 
 function atualizarModeloVisivel() {
   UI.modeloWrap.hidden = UI.provedor.value !== "";
+  atualizarResumoModelo();
+}
+
+function atualizarResumoModelo() {
+  const nome = UI.provedor.value
+    ? UI.provedor.selectedOptions[0]?.textContent || "Provedor selecionado"
+    : `Ollama · ${UI.modelo.value.trim() || "modelo padrão"}`;
+  UI.resumoModelo.textContent = nome;
+  UI.resumoModelo.title = nome;
+}
+
+function mostrarPainel(aberto) {
+  UI.painel.hidden = !aberto;
+  UI.btnPainel.setAttribute("aria-expanded", String(aberto));
 }
 
 function opcoesDeEnvio() {
@@ -179,7 +194,11 @@ function desenhar() {
   if (!mensagens.length) {
     const vazio = document.createElement("div");
     vazio.className = "vazio";
-    vazio.textContent = "Nenhuma mensagem ainda. Pergunte algo, ou use ✨ Sugerir habilidades estando numa página.";
+    const titulo = document.createElement("strong");
+    titulo.textContent = "O que vamos explorar?";
+    const dica = document.createElement("p");
+    dica.textContent = "Faça uma pergunta, traga uma seleção da página ou descubra novas habilidades.";
+    vazio.append(titulo, dica);
     UI.lista.append(vazio);
     return;
   }
@@ -273,6 +292,7 @@ async function carregar() {
   await carregarProvedores(String(salvo[CHAVES.provedor] || ""));
   const settings = await getSettings();
   UI.modelo.value = String(salvo[CHAVES.modelo] || settings.analysisModel || "");
+  atualizarResumoModelo();
   const preenchido = new URLSearchParams(location.search).get("texto");
   if (preenchido) inserirNoCampo(String(preenchido).slice(0, 4000));
   // Painel lateral não aceita query string: o texto vem por storage.session.
@@ -504,7 +524,7 @@ async function sugerirHabilidades() {
     desenhar();
     if (sugeridas.length) {
       status(`${sugeridas.length} habilidade(s) sugerida(s); ${acervo.adicionadas} nova(s) no acervo.`, "ok");
-      UI.painel.hidden = false;
+      mostrarPainel(true);
     } else {
       status("Resposta sem JSON: veja a mensagem.", "erro");
     }
@@ -564,7 +584,7 @@ async function importarHabilidades(arquivo) {
     habilidades = acervo.habilidades;
     await salvarHabilidades();
     desenharHabilidades();
-    UI.painel.hidden = false;
+    mostrarPainel(true);
     status(`${leitura.habilidades.length} lida(s); ${acervo.adicionadas} nova(s), ${acervo.total} no acervo.`, "ok");
   } catch (e) {
     status("Falha ao importar: " + e.message, "erro");
@@ -598,8 +618,11 @@ function ligarEventos() {
   UI.btnHabilidades.addEventListener("click", sugerirHabilidades);
   UI.btnJson.addEventListener("click", inserirJsonDaPagina);
   UI.btnOptions.addEventListener("click", () => chrome.runtime.openOptionsPage());
-  UI.btnPainel.addEventListener("click", () => { UI.painel.hidden = !UI.painel.hidden; });
-  UI.btnFecharPainel.addEventListener("click", () => { UI.painel.hidden = true; });
+  UI.btnPainel.addEventListener("click", () => { mostrarPainel(UI.painel.hidden); });
+  UI.btnFecharPainel.addEventListener("click", () => {
+    mostrarPainel(false);
+    UI.btnPainel.focus();
+  });
   UI.btnExportar.addEventListener("click", exportarHabilidades);
   UI.btnImportar.addEventListener("click", () => UI.arquivoImport.click());
   UI.arquivoImport.addEventListener("change", () => importarHabilidades(UI.arquivoImport.files?.[0]));
@@ -617,6 +640,7 @@ function ligarEventos() {
     await chrome.storage.local.set({ [CHAVES.provedor]: UI.provedor.value });
   });
   UI.modelo.addEventListener("change", () => {
+    atualizarResumoModelo();
     chrome.storage.local.set({ [CHAVES.modelo]: UI.modelo.value.trim() });
   });
   // Painel lateral: acompanha a troca de aba para manter o alvo correto.
