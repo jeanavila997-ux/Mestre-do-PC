@@ -38,6 +38,9 @@ Destinos padrão:
 | Codex CLI | `~\.codex\skills\` |
 | Grok Build | `~\.grok\skills\` |
 | Agentes genéricos | `~\.agents\skills\` |
+| OpenCode | `~\.config\opencode\skills\` |
+
+O OpenCode também descobre o projeto direto: `.opencode/opencode.json` aponta `skills` para `./skills-globais`, e o projeto ainda traz a skill `mestre-do-pc` em `.opencode/skills/`. Para registrar MCP + skills no OpenCode global de uma vez: `node scripts/mestre-cli.js opencode sync`.
 
 Flags úteis:
 

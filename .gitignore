@@ -117,10 +117,11 @@ backups/*.tar.gz
 # excede o limite de tamanho de arquivo do GitHub.
 v10/notepad-plus-plus/chat-agent/profiles/chrome-win/
 
-# Diretório aninhado de trabalho
-Mestre-do-PC-V10/
+# Diretório aninhado de trabalho (ancorado na raiz: o padrão sem "/" também
+# ignorava .opencode/skills/mestre-do-pc/ e qualquer pasta com esse nome)
+/Mestre-do-PC-V10/
 # Clone aninhado acidental (idêntico a origin/main; nunca versionar)
-Mestre-do-PC/
+/Mestre-do-PC/
 
 # Credenciais e estado local do gateway Android
 mobile/gateway/data/
@@ -139,6 +140,12 @@ docs/mcp-clientes/*.local.json
 
 # sessao local do visual companion
 .superpowers/
+
+# OpenCode: estado local (o projeto versiona .opencode/opencode.json, skills, comandos e agentes)
+.opencode/node_modules/
+.opencode/cache/
+.opencode/skills-local/
+
 
 # Build local da extensao (zips e unpacked gerados por build.js)
 browser-extension/dist/

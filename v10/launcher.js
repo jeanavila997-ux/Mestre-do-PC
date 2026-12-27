@@ -27,6 +27,7 @@ import { handleComputerUseRoutes } from "./computer-use-routes.js";
 import { handleProviderRoutes } from "./providers-routes.js";
 import { handleReaRoutes } from "./rea-routes.js";
 import { handleDshRoutes } from "./dsh-routes.js";
+import { handleOpenCodeRoutes } from "./opencode-routes.js";
 import { context as buildMemoryContext } from "./memory-manager.js";
 import { handleMcpHttpEndpoint } from "./chat-integrado/grokbot-bridge.js";
 import { isAllowedWebOrigin, isNppOrigin, isTrustedClientOrigin, parseExtraOrigins } from "./security/origin-policy.js";
@@ -1102,6 +1103,12 @@ function guardLocalModelPull(body) {
     // Tarefa headless em cascata de provedores; a chave vai só pelo env do filho.
     if (path === "/dsh" || path.startsWith("/dsh/")) {
       const handled = await handleDshRoutes(req, res, url, { isAuthorized, allowedOrigin });
+      if (handled) return;
+    }
+
+    // ── Integração OpenCode: status somente leitura ─────────────────
+    if (path === "/opencode" || path.startsWith("/opencode/")) {
+      const handled = await handleOpenCodeRoutes(req, res, url, { isAuthorized, allowedOrigin });
       if (handled) return;
     }
 

@@ -210,6 +210,10 @@ Copie as variáveis para `.env.local` (nunca commite a chave):
 
 No chat, abra o seletor de modelo e escolha **OpenCode Go**. A página **Configurar API** (`/chaves-api.html`) mostra o mesmo estado. O Go exige o header `x-opencode-session`; o launcher envia um id estável por conversa.
 
+## OpenCode como cliente (MCP, skills, comandos e CLI)
+
+O projeto traz integração completa com o OpenCode V2: `.opencode/opencode.json` (instruções + `skills-globais`), skill `mestre-do-pc`, comandos `/mestre-status`, `/mestre-diagnostico`, `/mestre-memoria`, subagente `mestre-pc`, CLI `node scripts/mestre-cli.js opencode status|sync` e a rota `GET /opencode/status`. Guia completo em [`docs/OPENCODE.md`](docs/OPENCODE.md).
+
 ## JARVIS no chat integrado
 
 O JARVIS aparece no mesmo seletor de provedores do chat. No PC, use `JARVIS_URL=http://127.0.0.1:3200`; não é necessário login. Para a VPS, use uma URL HTTPS e mantenha `JARVIS_USER` e `JARVIS_PASS` apenas no `.env.local` do launcher. A interface nunca recebe a senha.

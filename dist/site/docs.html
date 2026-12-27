@@ -256,6 +256,7 @@
             <ul class="space-y-1 mb-8">
                 <li><a href="#ollama" class="sidebar-link" data-spy="ollama">🤖 Ollama Local</a></li>
                 <li><a href="#mcp" class="sidebar-link" data-spy="mcp">🔗 Protocolo MCP</a></li>
+                <li><a href="#opencode" class="sidebar-link" data-spy="opencode">🧩 OpenCode</a></li>
                 <li><a href="#npp" class="sidebar-link" data-spy="npp">📝 Notepad++</a></li>
                 <li><a href="#extensao" class="sidebar-link" data-spy="extensao">🌐 Extensão de Navegador</a></li>
             </ul>
@@ -501,6 +502,70 @@ curl http://127.0.0.1:11434/api/tags</code></pre>
 
                 <div class="callout callout-success">
                     <strong>✅ Cabeçalho de segurança:</strong> toda requisição ao launcher exige o header <code>X-Mestre-Client</code> e origem validada — o MCP envia automaticamente <code>mcp</code> como cliente.
+                </div>
+            </section>
+
+            <!-- ===== OPENCODE ===== -->
+            <section id="opencode" class="mb-24 reveal">
+                <h2 class="text-3xl font-bold mb-6 text-white">🧩 OpenCode (MCP + Skills + CLI)</h2>
+                <p class="text-slate-400 mb-8 leading-relaxed">
+                    O Mestre do PC integra com o <strong class="text-white">OpenCode V2</strong> em todas as camadas: servidor MCP <code class="text-[#00d4ff]">mestre-do-pc</code>, skills compartilhadas, comandos <code class="text-[#00d4ff]">/mestre-*</code>, subagente de diagnóstico, CLI e rota HTTP de status.
+                </p>
+
+                <h3 class="text-xl font-bold text-white mb-4">1. Configurar em um comando</h3>
+                <div class="code-block bg-black border border-mestre rounded-2xl overflow-hidden mb-8 relative">
+                    <button class="copy-btn" onclick="copyCode(this)">Copiar</button>
+                    <pre class="p-6 text-sm text-slate-400 overflow-x-auto"><code># na raiz do projeto, com o launcher em 127.0.0.1:7777
+node scripts/mestre-cli.js opencode sync
+node scripts/mestre-cli.js opencode status
+opencode mcp list   # deve mostrar: mestre-do-pc  connected</code></pre>
+                </div>
+
+                <h3 class="text-xl font-bold text-white mb-4">2. O que o Sync faz</h3>
+                <div class="grid md:grid-cols-2 gap-6 mb-8">
+                    <div class="bg-card border border-mestre p-6 rounded-2xl">
+                        <div class="text-3xl mb-3">🔗</div>
+                        <h4 class="font-bold text-white mb-2">MCP global</h4>
+                        <p class="text-slate-400 text-sm">Registra <code class="text-[#00d4ff]">mcp.servers.mestre-do-pc</code> em <code>~/.config/opencode/opencode.json</code> com backup automático, sem gravar tokens no arquivo.</p>
+                    </div>
+                    <div class="bg-card border border-mestre p-6 rounded-2xl">
+                        <div class="text-3xl mb-3">📚</div>
+                        <h4 class="font-bold text-white mb-2">Skills</h4>
+                        <p class="text-slate-400 text-sm">Copia as 13 skills de <code>skills-globais/</code> para <code>~/.config/opencode/skills/</code>. O projeto ainda expõe <code>.opencode/skills/mestre-do-pc</code> e <code>./skills-globais</code>.</p>
+                    </div>
+                    <div class="bg-card border border-mestre p-6 rounded-2xl">
+                        <div class="text-3xl mb-3">⌨️</div>
+                        <h4 class="font-bold text-white mb-2">Comandos e agente</h4>
+                        <p class="text-slate-400 text-sm">No OpenCode: <code class="text-[#00d4ff]">/mestre-status</code>, <code class="text-[#00d4ff]">/mestre-diagnostico</code>, <code class="text-[#00d4ff]">/mestre-memoria</code> e o subagente <code class="text-[#00d4ff]">mestre-pc</code> (somente leitura).</p>
+                    </div>
+                    <div class="bg-card border border-mestre p-6 rounded-2xl">
+                        <div class="text-3xl mb-3">🩺</div>
+                        <h4 class="font-bold text-white mb-2">API de status</h4>
+                        <p class="text-slate-400 text-sm"><code class="text-[#00d4ff]">GET /opencode/status</code> devolve JSON com MCP, skills e arquivos do projeto — mesma autorização do <code>/run</code>, somente leitura.</p>
+                    </div>
+                </div>
+
+                <div class="code-block bg-black border border-mestre rounded-2xl overflow-hidden mb-8 relative">
+                    <button class="copy-btn" onclick="copyCode(this)">Copiar</button>
+                    <pre class="p-6 text-xs text-slate-400 overflow-x-auto"><code>{
+  "mcp": {
+    "servers": {
+      "mestre-do-pc": {
+        "type": "local",
+        "command": ["node", "C:/caminho/Mestre-do-PC/mcp-server/index.js"],
+        "cwd": "C:/caminho/Mestre-do-PC",
+        "environment": {
+          "MESTRE_PROJETO_PATH": "C:/caminho/Mestre-do-PC",
+          "MESTRE_BASE_URL": "http://127.0.0.1:7777"
+        }
+      }
+    }
+  }
+}</code></pre>
+                </div>
+
+                <div class="callout callout-success">
+                    <strong>📖 Guia completo:</strong> <code>docs/OPENCODE.md</code> no repositório — instalação, CLI, API, segurança e solução de problemas. O Mestre também aparece como provedor de IA (**OpenCode Zen** e **OpenCode Go**) em <code>Configurar API</code>.
                 </div>
             </section>
 

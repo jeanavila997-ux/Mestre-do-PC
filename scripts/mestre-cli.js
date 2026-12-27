@@ -16,6 +16,8 @@ Uso:
   npm run ia -- "sua pergunta"
   node scripts/mestre-cli.js turbo diagnostico     (só leitura, JSON em pt-BR)
   node scripts/mestre-cli.js turbo otimizar --confirmar   (backup + desfazer.ps1)
+  node scripts/mestre-cli.js opencode status [--json]     (estado da integração OpenCode)
+  node scripts/mestre-cli.js opencode sync [--json]       (MCP + skills no OpenCode global)
 
 Opções do comando ia:
   --model <modelo>   Escolhe o modelo Ollama (padrão: MESTRE_CLI_MODEL, depois OLLAMA_MODEL, depois qwen3.5:4b-text)
@@ -191,12 +193,81 @@ function executarTurbo(lista) {
   });
 }
 
+function lerArgumentosOpencode(lista) {
+  const opcoes = { subcomando: "status", json: false };
+  for (const atual of lista) {
+    if (atual === "--json") opcoes.json = true;
+    else if (atual === "status" || atual === "sync" || atual === "setup") {
+      opcoes.subcomando = atual === "setup" ? "sync" : atual;
+    } else if (atual.startsWith("--")) {
+      throw new Error(`Opção desconhecida: ${atual}`);
+    } else {
+      throw new Error(`Subcomando do opencode inválido: ${atual}. Use status ou sync.`);
+    }
+  }
+  return opcoes;
+}
+
+function detectarOpencodeCli() {
+  if (process.env.MESTRE_OPENCODE_SKIP_CLI === "1") return { found: false, version: "" };
+  const { spawnSync } = require("node:child_process");
+  try {
+    const r = spawnSync("opencode --version", { shell: true, encoding: "utf8", timeout: 8000, windowsHide: true });
+    const version = `${r.stdout || ""}`.trim().split(/\r?\n/)[0] || "";
+    if (r.status === 0 && version) return { found: true, version };
+  } catch { /* CLI ausente ou bloqueada */ }
+  return { found: false, version: "" };
+}
+
+async function pingLauncher(baseUrl) {
+  try {
+    const r = await fetch(`${baseUrl.replace(/\/$/, "")}/ping`, { signal: AbortSignal.timeout(2500) });
+    const data = await r.json().catch(() => ({}));
+    return { reachable: r.ok, status: data.status || "", version: data.version || "", state: data.state || "" };
+  } catch (error) {
+    return { reachable: false, error: error.message };
+  }
+}
+
+async function executarOpencode(lista) {
+  const { subcomando, json } = lerArgumentosOpencode(lista);
+  const path = require("node:path");
+  const projectDir = path.resolve(__dirname, "..");
+  const mod = await import("../v10/opencode-integration.js");
+
+  if (subcomando === "sync") {
+    const resultado = mod.syncOpenCodeIntegration({ projectDir });
+    logger.info("Integração OpenCode sincronizada", { skills: resultado.skillsCopied.length, mcpConfigured: resultado.mcpConfigured });
+    if (json) return console.log(JSON.stringify(resultado, null, 2));
+    console.log("OpenCode sincronizado:");
+    console.log(`  MCP: ${resultado.mcpConfigured ? "mestre-do-pc registrado" : "não registrado"} em ${resultado.configFile}`);
+    console.log(`  Skills copiadas: ${resultado.skillsCopied.length} -> ${resultado.skillsDir}`);
+    if (resultado.backup) console.log(`  Backup: ${resultado.backup}`);
+    return;
+  }
+
+  const status = mod.getOpenCodeStatus({ projectDir });
+  const baseUrl = process.env.MESTRE_BASE_URL || mod.DEFAULT_BASE_URL;
+  const [launcher, opencodeCli] = [await pingLauncher(baseUrl), detectarOpencodeCli()];
+  const completo = { ...status, launcher: { url: baseUrl, ...launcher }, opencodeCli };
+  if (json) return console.log(JSON.stringify(completo, null, 2));
+  console.log("Integração OpenCode x Mestre do PC");
+  console.log(`  Launcher (${baseUrl}): ${launcher.reachable ? `online v${launcher.version} (${launcher.state})` : "offline"}`);
+  console.log(`  OpenCode CLI: ${opencodeCli.found ? opencodeCli.version : "não encontrada no PATH"}`);
+  console.log(`  MCP mestre-do-pc: ${status.mcp.configured ? `configurado (${status.mcp.transport || "local"})` : "NÃO configurado"}`);
+  console.log(`  Config global: ${status.globalConfig.file}`);
+  console.log(`  Projeto .opencode: ${status.projectConfig.exists ? "ok" : "ausente"} | comandos: ${status.files.commands.length} | agentes: ${status.files.agents.length}`);
+  console.log(`  Skills: projeto ${status.skills.project} | skills-globais ${status.skills.globaisSource} | sincronizadas no OpenCode global ${status.skills.globalSynced}`);
+  if (!status.mcp.configured) console.log("  Dica: rode 'node scripts/mestre-cli.js opencode sync'.");
+}
+
 async function main() {
   const [, , comando, ...restante] = process.argv;
   if (!comando || comando === "--help" || comando === "-h") return mostrarAjuda();
   if (comando === "status") return status();
   if (comando === "ia") return executarIA(lerArgumentos(restante));
   if (comando === "turbo") return executarTurbo(restante);
+  if (comando === "opencode") return executarOpencode(restante);
   throw new Error(`Comando desconhecido: ${comando}`);
 }
 
@@ -208,4 +279,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { executarIA, executarTurbo, lerArgumentos, lerArgumentosTurbo, mostrarAjuda, obterConfig, status };
+module.exports = { executarIA, executarOpencode, executarTurbo, lerArgumentos, lerArgumentosOpencode, lerArgumentosTurbo, mostrarAjuda, obterConfig, status };

@@ -268,3 +268,65 @@ test("CLI não envia evidências do Obsidian para um modelo remoto", async (t) =
   assert.notEqual(resultado.code, 0);
   assert.match(resultado.stderr, /memória Obsidian.*Ollama local/i);
 });
+
+test("CLI opencode sync registra MCP com backup e copia skills para o diretório isolado", async () => {
+  const pasta = temporario();
+  try {
+    const configDir = path.join(pasta, "opencode");
+    fs.mkdirSync(configDir, { recursive: true });
+    const configFile = path.join(configDir, "opencode.json");
+    const original = {
+      $schema: "https://opencode.ai/config.json",
+      shell: "powershell",
+      mcp: { servers: { outro: { type: "local", command: ["x"] } } },
+    };
+    fs.writeFileSync(configFile, JSON.stringify(original, null, 2));
+    const env = {
+      MESTRE_OPENCODE_CONFIG_DIR: configDir,
+      MESTRE_OPENCODE_SKIP_CLI: "1",
+      MESTRE_BASE_URL: "http://127.0.0.1:9",
+      MESTRE_LOG_FILE: path.join(pasta, "opencode-sync.log"),
+    };
+
+    const sync = await executarCli(["opencode", "sync", "--json"], env);
+    assert.equal(sync.code, 0, sync.stderr);
+    const syncJson = JSON.parse(sync.stdout);
+    assert.equal(syncJson.ok, true);
+    assert.equal(syncJson.mcpConfigured, true);
+    assert.equal(syncJson.configFile, configFile);
+    assert.equal(syncJson.skillsCopied.length, 13);
+    assert.deepEqual([...syncJson.skillsCopied].sort(), syncJson.skillsCopied);
+    assert.ok(syncJson.backup && fs.existsSync(syncJson.backup));
+    assert.deepEqual(JSON.parse(fs.readFileSync(syncJson.backup, "utf8")), original);
+
+    const salvo = JSON.parse(fs.readFileSync(configFile, "utf8"));
+    assert.equal(salvo.$schema, original.$schema);
+    assert.equal(salvo.shell, "powershell");
+    assert.ok(salvo.mcp.servers.outro, "servidor MCP existente deve ser preservado");
+    assert.equal(salvo.mcp.servers["mestre-do-pc"].type, "local");
+    assert.match(salvo.mcp.servers["mestre-do-pc"].command[1], /mcp-server[\\/]index\.js$/);
+    assert.equal(salvo.mcp.servers["mestre-do-pc"].environment.MESTRE_BASE_URL, "http://127.0.0.1:9");
+    assert.ok(fs.existsSync(path.join(configDir, "skills", "turbo-pc", "SKILL.md")));
+
+    const status = await executarCli(["opencode", "status", "--json"], env);
+    assert.equal(status.code, 0, status.stderr);
+    const statusJson = JSON.parse(status.stdout);
+    assert.equal(statusJson.mcp.configured, true);
+    assert.equal(statusJson.skills.globalSynced, 13);
+    assert.equal(statusJson.skills.project, 1);
+    assert.equal(statusJson.opencodeCli.found, false);
+    assert.equal(statusJson.launcher.reachable, false);
+    assert.equal(statusJson.files.commands.length, 3);
+    assert.deepEqual(statusJson.files.agents, ["mestre-pc"]);
+  } finally {
+    fs.rmSync(pasta, { recursive: true, force: true });
+  }
+});
+
+test("CLI opencode valida subcomandos e aceita setup como alias de sync", () => {
+  const { lerArgumentosOpencode } = require("../scripts/mestre-cli.js");
+  assert.deepEqual(lerArgumentosOpencode([]), { subcomando: "status", json: false });
+  assert.deepEqual(lerArgumentosOpencode(["setup", "--json"]), { subcomando: "sync", json: true });
+  assert.throws(() => lerArgumentosOpencode(["apagar"]), /inválido/);
+  assert.throws(() => lerArgumentosOpencode(["--forcar"]), /desconhecida/);
+});
