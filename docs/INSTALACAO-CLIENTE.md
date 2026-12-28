@@ -136,7 +136,7 @@ ollama run qwen2.5-coder:3b-instruct      # testar
 ```
 
 ### Ativar modelos cloud (opcional — exige conta Ollama)
-A V10 também detecta modelos cloud (`glm-5.2:cloud`, `gemma4:cloud`, `kimi-k2.5:cloud`, `minimax-m3:cloud`). Para usá-los:
+A V10 também detecta modelos cloud (`glm-5.4:cloud`, `gemma4:cloud`, `kimi-k2.5:cloud`, `minimax-m3:cloud`). Para usá-los:
 ```bash
 ollama signin      # abre o navegador para login em ollama.com
 ```
