@@ -1,8 +1,8 @@
 {
   "meta": {
-    "geradoEm": "2026-12-10T20:55:07",
-    "host": "DESKTOP-O7T3I00",
-    "script": "C:\\Users\\jeanc\\Programas\\Mestre-do-PC\\skills-globais\\03-rede\\melhorar-wifi-local\\melhorar-wifi.ps1",
+    "geradoEm": "2026-12-27T21:26:32",
+    "host": "NITRO",
+    "script": "C:\\Users\\Jeanc\\Mestre-do-PC\\skills-globais\\03-rede\\melhorar-wifi-local\\melhorar-wifi.ps1",
     "interface": "Wi-Fi"
   },
   "current": {
@@ -10,11 +10,11 @@
     "bssid": "6c:d8:19:fe:ac:dc",
     "band": "5 GHz",
     "channel": 149,
-    "signal_percent": 83,
-    "rssi": "-60",
-    "rx_mbps": 865,
-    "tx_mbps": 576,
-    "radio": "802.11a",
+    "signal_percent": 80,
+    "rssi": "-65",
+    "rx_mbps": 576,
+    "tx_mbps": 288,
+    "radio": "802.11ax",
     "auth_mode": "WPA2-Personal",
     "connection_mode": "Conexão Automática",
     "basic_rate_mbps": null,
@@ -26,12 +26,12 @@
   "recommendations": {
     "suggested_channel": 149,
     "current_channel": 149,
-    "width_recommendation": "80MHz",
+    "width_recommendation": "160MHz",
     "qos_status": "desativado",
     "driver_ok": "verificar"
   },
   "host": {
-    "computername": "DESKTOP-O7T3I00",
-    "username": "jeanc"
+    "computername": "NITRO",
+    "username": "Jeanc"
   }
 }
