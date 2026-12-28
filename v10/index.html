@@ -1257,6 +1257,7 @@
       </div>
     </div>
     <div class="toast" id="toast">✅ Copiado!</div>
+    <script src="/chat-integrado/ollama-model-menu.js"></script>
     <script>
       const UI_ONLY = [
         {
@@ -1365,6 +1366,7 @@
         },
       ];
       const opsById = new Map();
+      const ollamaMenuState = { installed: [], online: false };
       let homeCategories = [];
       const nav = document.getElementById("nav");
       // <abas>
@@ -1508,6 +1510,14 @@
       }
 
       async function confirmBeforeExecution(code, source = "catalog", options = {}) {
+        if (options.downloadModel) {
+          return askCommandConfirmation({
+            code,
+            reason: "Baixar " + options.downloadModel + "? O download usa internet e espaço em disco. O tamanho em GB depende da tag e da quantização; B/M não representam GB de download nem RAM. Modelos grandes podem não caber na memória deste PC. As variantes vieram da lista informada: confira a disponibilidade na biblioteca oficial.",
+            okLabel: "Baixar modelo",
+            safe: true,
+          });
+        }
         const fromAI = source === "ai";
         const op = options.id ? opsById.get(options.id) : null;
         if (!fromAI && !(op && op.destructive) && !isDangerous(code)) return true;
@@ -1554,6 +1564,30 @@
 
           // Prompts e repositórios são só para copiar: sem Executar, Fila ou favorito (o chip roda runCmd).
           const meta = cmd[3];
+          if (meta && meta.kind === "ollama-model") {
+            const entry = meta.entry;
+            const currentTag = cmd[1].slice(("ollama pull " + entry.name + ":").length);
+            const tags = [...new Set([currentTag, ...entry.sizes].filter(Boolean))];
+            const options = tags.map((tag) => `<option value="${escapeHtml(tag)}">${escapeHtml(tag)}</option>`).join("");
+            cards += `<div class="cmd-card cmd-card-web" data-ollama-family="${escapeHtml(entry.name)}">
+      <h4>${title}</h4>
+      <p class="web-card-desc"><strong>Função:</strong> ${escapeHtml(entry.description)}</p>
+      <p class="web-card-desc"><strong>Capacidades:</strong> ${escapeHtml(entry.capabilities.join(" · "))}. Variam por versão.</p>
+      <p class="web-card-desc"><strong>Variantes/tamanhos:</strong> ${escapeHtml(entry.parameterLabel || entry.sizes.join(" · ") || "Consultar a biblioteca oficial")}. B = bilhões e M = milhões de parâmetros; tags “e” e MoE têm contagem efetiva/arquitetura própria.</p>
+      <p class="web-card-desc" data-ollama-local-size>${escapeHtml(MestreOllamaMenu.installedLabel(entry.name, ollamaMenuState.installed, ollamaMenuState.online))}</p>
+      <label class="web-card-desc" for="${uid}-tag">Variante para download (confira na fonte):</label>
+      <select id="${uid}-tag" data-model-family="${escapeHtml(entry.name)}" onchange="updateOllamaMenuCommand('${uid}')" style="max-width:100%;margin:6px 0">${options}</select>
+      <code id="${uid}">${esc}</code>
+      <p class="web-card-desc">Download em GB: depende da quantização. Tamanho local acima é o informado pelo Ollama, não a RAM necessária.</p>
+      <div class="btn-row">
+        <button class="btn btn-copy" onclick="copyById('${uid}')">📋 Copiar instalação</button>
+        <button class="btn btn-run" onclick="installOllamaMenuModel('${uid}')">⬇️ Instalar com confirmação</button>
+        <button class="btn btn-copy" onclick="refreshOllamaMenu()">↻ Atualizar tamanhos</button>
+        <a class="btn btn-copy" href="https://ollama.com/library/${escapeHtml(entry.name)}" target="_blank" rel="noopener noreferrer">🔗 Fonte e tags</a>
+      </div>
+    </div>`;
+            return;
+          }
           if (meta && meta.kind === "prompt") {
             cards += `<div class="cmd-card cmd-card-web cmd-card-prompt">
       <h4>${title}</h4>
@@ -1721,18 +1755,77 @@
           .toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
         return "cat-" + (slug || "outros");
       }
+      async function refreshOllamaMenu() {
+        try {
+          const response = await fetch(API + "/ollama/tags", { headers: PRIVILEGED_HEADERS, signal: AbortSignal.timeout(5000) });
+          if (!response.ok) throw new Error("Ollama indisponível");
+          const data = await response.json();
+          if (!Array.isArray(data.models)) throw new Error("Lista de modelos inválida");
+          ollamaMenuState.installed = data.models;
+          ollamaMenuState.online = true;
+        } catch {
+          ollamaMenuState.installed = [];
+          ollamaMenuState.online = false;
+        }
+        document.querySelectorAll("[data-ollama-family]").forEach((card) => {
+          card.querySelector("[data-ollama-local-size]").textContent = MestreOllamaMenu.installedLabel(card.dataset.ollamaFamily, ollamaMenuState.installed, ollamaMenuState.online);
+        });
+      }
+      function updateOllamaMenuCommand(uid) {
+        const select = document.getElementById(uid + "-tag");
+        const code = document.getElementById(uid);
+        if (select && code) code.textContent = "ollama pull " + select.dataset.modelFamily + ":" + select.value;
+      }
+      async function installOllamaMenuModel(uid) {
+        updateOllamaMenuCommand(uid);
+        const code = document.getElementById(uid)?.textContent || "";
+        const match = /^ollama pull ([a-z0-9][a-z0-9._-]*:[a-z0-9][a-z0-9._-]*)$/.exec(code);
+        if (!match) return;
+        const existing = [...opsById.values()].find((op) => op.command === code || (match[1].endsWith(":latest") && op.command === code.replace(/:latest$/, "")));
+        const op = existing || opsById.get("ollama_pull_menu_catalogo");
+        if (!op || op.enabled === false) {
+          showToast("Instalação não autorizada no catálogo atual. Atualize o catálogo ou consulte o gerenciador de comandos.", "#f0a800");
+          return;
+        }
+        await executeCmd(code, { id: op.id, ...(existing ? {} : { params: { modelo: match[1] } }), downloadModel: match[1] });
+        await refreshOllamaMenu();
+      }
+      function addOllamaMenuCatalog() {
+        const entries = MestreOllamaMenu.models;
+        const byName = new Map([...entries, ...MestreOllamaMenu.additionalModels].map((entry) => [entry.name, entry]));
+        let category = homeCategories.find((item) => normalizarRotulo(item.label) === "modelos");
+        if (!category) {
+          category = { id: "cat-modelos", label: "Modelos", cmds: [] };
+          homeCategories.push(category);
+        }
+        const seen = new Set();
+        for (const section of homeCategories) {
+          section.cmds = section.cmds.map((cmd) => {
+            const match = /^ollama pull ([a-z0-9][a-z0-9._-]*)(?::([a-z0-9][a-z0-9._-]*))?$/.exec(cmd[1]);
+            if (!match || /cloud/.test(match[2] || "")) return cmd;
+            const name = match[1];
+            const entry = byName.get(name) || { name, sizes: match[2] ? [match[2]] : ["latest"], capabilities: ["Consultar a biblioteca oficial"], description: opsById.get(cmd[2])?.description || "Modelo local; consulte as funções na biblioteca oficial." };
+            seen.add(name);
+            return [cmd[0], "ollama pull " + name + ":" + (match[2] || "latest"), cmd[2], { kind: "ollama-model", entry }];
+          });
+        }
+        for (const entry of entries) {
+          if (!seen.has(entry.name)) category.cmds.push([entry.name, "ollama pull " + entry.name + ":" + entry.sizes[0], "", { kind: "ollama-model", entry }]);
+        }
+      }
       async function loadHomeCatalog() {
         try {
-          const r = await fetch(API + "/operations", { headers: PRIVILEGED_HEADERS });
+          const [r] = await Promise.all([fetch(API + "/operations", { headers: PRIVILEGED_HEADERS }), refreshOllamaMenu()]);
           const d = await r.json();
           if (!r.ok || !d.success) throw new Error(d.error || ("HTTP " + r.status));
           const grouped = new Map();
           opsById.clear();
           for (const op of d.operations || []) {
+            opsById.set(op.id, op);
+            if (op.id === "ollama_pull_menu_catalogo") continue;
             const name = op.category || "Outros";
             if (!grouped.has(name)) grouped.set(name, []);
             grouped.get(name).push(op);
-            opsById.set(op.id, op);
           }
           const nomes = d.categoriasPrioritizadas && d.categoriasPrioritizadas.length
             ? d.categoriasPrioritizadas
@@ -1757,10 +1850,12 @@
             };
           });
           for (const extra of UI_ONLY) homeCategories.push(extra);
+          addOllamaMenuCatalog();
           renderNav();
           renderHome();
         } catch (e) {
           homeCategories = UI_ONLY.slice();
+          addOllamaMenuCatalog();
           renderNav();
           renderHome();
           showToast("Não foi possível carregar a whitelist: " + e.message, "#f85149");
@@ -2252,6 +2347,10 @@
       async function runCmd(uid) {
         const codeEl = document.getElementById(uid);
         if (!codeEl) return;
+        if (codeEl.closest("[data-ollama-family]")) {
+          await installOllamaMenuModel(uid);
+          return;
+        }
         const code = codeEl.innerText.trim();
 
         if (code.startsWith("__CU_")) {
