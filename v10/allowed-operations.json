@@ -2105,12 +2105,12 @@
       "description": "Pull modelo gemma2:2b."
     },
     {
-      "id": "pull_kimi_k2_7_code_cloud",
-      "title": "Pull kimi-k2.7-code:cloud",
+      "id": "pull_glm_5_4_cloud",
+      "title": "Pull glm-5.4:cloud",
       "category": "Modelos",
       "destructive": false,
-      "command": "ollama pull kimi-k2.7-code:cloud",
-      "description": "Pull kimi-k2.7-code:cloud."
+      "command": "ollama pull glm-5.4:cloud",
+      "description": "Pull glm-5.4:cloud."
     },
     {
       "id": "pull_deepseek_coder_v2",

@@ -1,5 +1,9 @@
 # 🧠 Análise Completa dos Modelos de IA - Mestre do PC V11
 
+> **Aviso (dez/2026):** o Ollama Cloud desliga `glm-5.2`, `kimi-k2.6`, `kimi-k2.7-code` e `deepseek-v4-pro` em 7/1/2027.
+> Use `glm-5.4:cloud` no lugar dos três primeiros e `deepseek-v4.1-flash:cloud` no lugar do último.
+> A análise abaixo descreve os modelos antigos e fica como histórico.
+
 > **Data:** 24 de Agosto de 2026  
 > **Versão:** 1.0.0  
 > **Status:** ✅ Documentação completa dos modelos disponíveis
