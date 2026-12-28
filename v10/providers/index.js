@@ -14,11 +14,14 @@ export const CATALOG = {
   jarvis:    { name: "JARVIS",          type: "jarvis",     baseUrl: "http://127.0.0.1:3200",        model: "jarvis-router",             envKey: "JARVIS_PASS",       envBaseUrl: "JARVIS_URL", envUser: "JARVIS_USER", implemented: true },
   grok:      { name: "Grok (xAI)",      type: "openai",     baseUrl: "https://api.x.ai/v1",           model: "grok-4.7",                   envKey: "XAI_API_KEY",        implemented: true },
   "9router": { name: "9Router",          type: "openai",     baseUrl: "http://127.0.0.1:20128/v1",     model: "gcli/grok-4.7",  envKey: "NINEROUTER_API_KEY", implemented: true, local: true,
+    site: "http://127.0.0.1:20128", help: "Gateway local OpenAI-compatível: suba o 9Router, confira /api/health e use a chave do Dashboard → Keys (ou defina NINEROUTER_API_KEY).", cli: "curl http://127.0.0.1:20128/api/health",
     models: ["gcli/grok-4.7", "xai/grok-4.7", "cu/grok-4.7", "opencode-go/grok-4.7", "alicode-intl/qwen3.5-plus", "alicode-intl/kimi-k2.5", "alicode-intl/glm-5", "ollama/qwen3.5", "anthropic/claude-sonnet-4-20250514", "blackbox/gpt-5.4", "blackbox/deepseek-v4-flash"] },
-  ollama:    { name: "Ollama (local)",   type: "ollama",     baseUrl: "http://127.0.0.1:11434",        model: "qwen2.5-coder:3b-instruct", envKey: null,                 implemented: true, local: true },
+  ollama:    { name: "Ollama (local)",   type: "ollama",     baseUrl: "http://127.0.0.1:11434",        model: "qwen2.5-coder:3b-instruct", envKey: null,                 implemented: true, local: true,
+    site: "https://ollama.com/download", help: "Servidor local dos modelos do chat: suba o Ollama (ou abra o app) e baixe o modelo padrão deste card.", cli: "ollama pull qwen2.5-coder:3b-instruct" },
   llamacpp:  { name: "llama.cpp",        type: "openai",     baseUrl: "http://127.0.0.1:8080/v1",      model: "",                         envKey: null,                 implemented: true, local: true },
   lmstudio:  { name: "LM Studio",        type: "openai",     baseUrl: "http://127.0.0.1:1234/v1",      model: "",                         envKey: null,                 implemented: true, local: true },
-  opencode:  { name: "OpenCode (Zen)",   type: "openai",     baseUrl: "https://opencode.ai/zen/v1",    model: "",                         envKey: "OPENCODE_API_KEY",   implemented: true },
+  opencode:  { name: "OpenCode (Zen)",   type: "openai",     baseUrl: "https://opencode.ai/zen/v1",    model: "",                         envKey: "OPENCODE_API_KEY",   implemented: true,
+    site: "https://opencode.ai", help: "Chave do OpenCode Zen: gere no site e cole neste card (a chave é memorizada também no .env.local) ou defina OPENCODE_API_KEY.", cli: "setx OPENCODE_API_KEY \"sua-chave\"" },
   "opencode-go": {
     name: "OpenCode Go",
     type: "openai",
@@ -31,6 +34,9 @@ export const CATALOG = {
     userAgent: "MestreDoPC/11.2.3",
     sessionHeader: "x-opencode-session",
     implemented: true,
+    site: "https://opencode.ai/v2/docs/console/go/",
+    help: "Chave oc_sk_… do console OpenCode Go: cole neste card (a chave é memorizada também no .env.local) ou defina OPENCODE_GO_API_KEY.",
+    cli: "setx OPENCODE_GO_API_KEY \"oc_sk_...\"",
   },
   openai:    { name: "OpenAI",           type: "openai",     baseUrl: "https://api.openai.com/v1",     model: "gpt-4o-mini",              envKey: "OPENAI_API_KEY",     implemented: true },
   claude:    { name: "Claude / Claude Code", type: "anthropic", baseUrl: "https://api.anthropic.com/v1", model: "claude-sonnet-4",       envKey: "ANTHROPIC_API_KEY",  implemented: true },
@@ -39,6 +45,9 @@ export const CATALOG = {
   mistral:   { name: "Mistral",          type: "openai",     baseUrl: "https://api.mistral.ai/v1",     model: "mistral-small-latest",     envKey: "MISTRAL_API_KEY",    implemented: true },
   deepseek:  { name: "DeepSeek",         type: "openai",     baseUrl: "https://api.deepseek.com/v1",   model: "deepseek-chat",            envKey: "DEEPSEEK_API_KEY",   implemented: true },
   openrouter:{ name: "OpenRouter",       type: "openai",     baseUrl: "https://openrouter.ai/api/v1",  model: "openrouter/auto",          envKey: "OPENROUTER_API_KEY", implemented: true },
+  nvidia:    { name: "NVIDIA (NIM)",     type: "openai",     baseUrl: "https://integrate.api.nvidia.com/v1", model: "google/gemma-3-12b-it", envKey: "NVIDIA_API_KEY", implemented: true,
+    site: "https://build.nvidia.com", help: "Gere a chave nvapi-… em Build → API Keys e cole neste card (a chave é memorizada também no .env.local) ou defina NVIDIA_API_KEY. Sem chave, o card fica 'não configurado'.", cli: "setx NVIDIA_API_KEY \"nvapi-...\"",
+    models: ["google/gemma-3-12b-it", "google/gemma-3-4b-it", "minimaxai/minimax-m3.1-flash", "moonshotai/kimi-k3.1-pro", "nvidia/cosmos-reason2-8b", "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning", "nvidia/nemotron-3-ultra-550b-a55b", "nvidia/nemotron-3.5-bolt-e4b", "nvidia/nemotron-3.5-lightning-30b-a3b", "nvidia/nemotron-3.5-super-vl-120b-a12b", "nvidia/riva-translate-4b-instruct-v2", "poolside/laguna-xs-2.1", "qwen/qwen4-35b-a3b", "stepfun-ai/step-5-preview", "thinkingmachines/inkling-2-mini", "thinkingmachines/inkling-2-small", "z-ai/glm-5.3-flash"] },
   firecrawl: { name: "Firecrawl (web scraping)", type: "firecrawl", baseUrl: "https://api.firecrawl.dev/v2", model: "", envKey: "FIRECRAWL_API_KEY", implemented: true },
 };
 
@@ -54,6 +63,23 @@ function catalogAll() {
 function save(data) {
   mkdirSync(dirname(DATA_FILE), { recursive: true });
   writeFileSync(DATA_FILE, JSON.stringify(data, null, 2), { encoding: "utf8", mode: 0o600 });
+}
+
+// Memorização insistente da chave: além do providers.json, grava a variável
+// no .env.local (mesmo padrão do token MCP em mcp-server/auth/local-token.js)
+// para a chave sobreviver à limpeza do store. Com o store isolado
+// (MPC_PROVIDERS_FILE, usado nos testes) o espelho fica desligado.
+function mirrorKeyToEnvLocal(envKey, value) {
+  if (!envKey || process.env.MPC_PROVIDERS_FILE) return;
+  if (value !== null && /[\r\n]/.test(value)) return;
+  const envPath = process.env.MESTRE_ENV_LOCAL_PATH || join(__dirname, "..", "..", ".env.local");
+  const line = `${envKey}=${value || ""}`;
+  const re = new RegExp(`^[ \\t]*${envKey}[ \\t]*=.*$`, "m");
+  let content = existsSync(envPath) ? readFileSync(envPath, "utf8") : "";
+  if (re.test(content)) content = content.replace(re, () => line);
+  else content = `${content}${content && !content.endsWith("\n") ? "\n" : ""}${line}\n`;
+  writeFileSync(envPath, content, { encoding: "utf8", mode: 0o600 });
+  if (value) process.env[envKey] = value; else delete process.env[envKey];
 }
 export function mask(key) {
   if (!key) return "";
@@ -179,6 +205,7 @@ export function listProviders() {
       return { id, name: p.name, implemented: p.implemented, enabled: p.enabled, baseUrl: p.baseUrl,
                model: p.model, models: p.models || [p.model], hasKey: !!p.apiKey, keyMasked: mask(p.apiKey), envKey: p.envKey,
                local: p.local, custom: p.custom, needsKey: p.needsKey, configured: p.configured,
+               site: p.site || null, help: p.help || null, cli: p.cli || null,
                status: p.configured ? "configured" : "not_configured" };
     }),
   };
@@ -206,8 +233,12 @@ export function updateProvider(id, patch = {}) {
   }
   if (patch.enabled !== undefined) cur.enabled = !!patch.enabled;
   if (patch.reset) { data.providers[id] = {}; save(data); return listProviders(); }
-  if (typeof patch.apiKey === "string" && patch.apiKey && !patch.apiKey.includes("••")) cur.apiKey = patch.apiKey.trim();
-  if (patch.clearKey) delete cur.apiKey;
+  const envKey = catalog[id].envKey;
+  if (typeof patch.apiKey === "string" && patch.apiKey && !patch.apiKey.includes("••")) {
+    cur.apiKey = patch.apiKey.trim();
+    mirrorKeyToEnvLocal(envKey, cur.apiKey);
+  }
+  if (patch.clearKey) { delete cur.apiKey; mirrorKeyToEnvLocal(envKey, null); }
   data.providers[id] = cur;
   if (patch.makeDefault) data.defaultProvider = id;
   save(data);
@@ -324,7 +355,7 @@ export async function testProvider(id) {
 // Chat não-streaming. messages = [{role, content}]
 export async function chat(messages, { provider, model, temperature, sessionId } = {}) {
   if (provider) assertReady(provider);
-  const fallback = [listProviders().defaultProvider, "grok", "9router", "openai", "gemini", "claude", "opencode", "opencode-go", "groq", "mistral", "deepseek", "openrouter", "llamacpp", "lmstudio", "ollama"];
+  const fallback = [listProviders().defaultProvider, "grok", "9router", "openai", "gemini", "claude", "opencode", "opencode-go", "groq", "mistral", "deepseek", "openrouter", "nvidia", "llamacpp", "lmstudio", "ollama"];
   const order = (provider ? [provider] : fallback).filter((v, i, a) => v && a.indexOf(v) === i);
   let lastErr;
   for (const id of order) {

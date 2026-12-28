@@ -16,6 +16,7 @@ input:focus{outline:none;border-color:#3d59a1}.check{display:flex;align-items:ce
 button{background:#2b3245;color:#fff;border:0;border-radius:8px;padding:8px 12px;cursor:pointer;font-size:13px;white-space:nowrap}
 button:hover{filter:brightness(1.15)}button.p{background:#3d59a1}button.danger{background:#72333a}
 .tag{font-size:11px;padding:3px 9px;border-radius:999px;background:#2d323c;white-space:nowrap}.tag.ok{background:#1f5131}
+.note{font-size:12px;color:#9aa0aa;margin:2px 0 8px;line-height:1.5}.note a{color:#7aa2f7}.note code{display:inline-block;margin-top:4px;background:#0f1115;border:1px solid #2d323c;border-radius:6px;padding:3px 7px;font-size:11px;color:#cfd3da;word-break:break-all}
 .out{font-size:12px;color:#9aa0aa;white-space:pre-wrap;margin-top:8px;max-height:140px;overflow:auto}.out:empty{display:none}
 #status{max-width:1400px;margin:0 auto;padding:0 24px;color:#9aa0aa;font-size:13px}
 @media(max-width:420px){main{padding:14px;gap:14px;grid-template-columns:1fr}main+main{padding-top:0}}
@@ -42,15 +43,16 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 async function api(p,o={}){const r=await fetch(p,{headers:{"Content-Type":"application/json","X-Mestre-Client":"v10-web"},...o});const j=await r.json();if(!r.ok||j.error)throw new Error(j.error||`HTTP ${r.status}`);return j;}
 function status(msg,erro=false){$('#status').textContent=msg;$('#status').style.color=erro?'#ff8b94':'#7ee2a8';}
 function card(p,def){
- const id=esc(p.id),soon=!p.implemented;
+ const id=esc(p.id),soon=!p.implemented,siteOk=p.site&&/^https?:\/\//i.test(p.site)?p.site:'';
  return `<div class="card ${p.enabled?'':'off'}" data-id="${id}">
   <div class="head"><b>${esc(p.name)}</b>
    ${p.custom?'<span class="tag">personalizado</span>':''}
    ${(p.hasKey||p.local?'<span class="tag ok">'+(p.local?'local':'configurado')+'</span>':'<span class="tag">não configurado</span>')}
    ${def===p.id?'<span class="tag ok">padrão</span>':''}</div>
+   ${p.help?`<p class="note">${esc(p.help)}${siteOk?` <a href="${esc(siteOk)}" target="_blank" rel="noopener noreferrer">Abrir site ↗</a>`:''}${p.cli?`<br><code>${esc(p.cli)}</code>`:''}</p>`:''}
   <label>Base URL</label><input name="baseUrl" value="${esc(p.baseUrl)}">
   ${p.local&&!p.envKey?'':`<label>API key ${p.envKey?'(ou variável '+esc(p.envKey)+')':''}</label><input name="apiKey" type="password" autocomplete="off" placeholder="${esc(p.keyMasked||'cole a chave aqui')}">`}
-  <label>Modelo padrão</label><input name="model" value="${esc(p.model)}" list="m-${id}"><datalist id="m-${id}"></datalist>
+  <label>Modelo padrão</label><input name="model" value="${esc(p.model)}" list="m-${id}"><datalist id="m-${id}">${(p.models||[]).map(m=>'<option value="'+esc(m)+'">').join('')}</datalist>
   <label class="check"><input type="checkbox" name="enabled" ${p.enabled?'checked':''}> Ativo</label>
   <div class="out" id="o-${id}"></div>
   <div class="btns"><button class="p" onclick="salvar('${id}')">Salvar</button>
