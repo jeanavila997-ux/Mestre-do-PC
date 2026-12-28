@@ -35,7 +35,7 @@
     "uuid": "11.1.1",
     "ws": "8.23.1",
     "@wonderwhy-er/desktop-commander": {
-      "node-forge": "1.4.4",
+      "node-forge": "1.5.0",
       "zod": "4.6.7"
     },
     "tar": "8.0.2"
