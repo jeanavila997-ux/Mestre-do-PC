@@ -55,7 +55,7 @@
     "coding": {
       "label": "Código",
       "description": "Melhor qualidade para geração de scripts PowerShell, correções e automações complexas. Especializado em debugging e refatoração.",
-      "model": "kimi-k2.7-code:cloud",
+      "model": "glm-5.4:cloud",
       "fallbackModel": "qwen2.5-coder:7b",
       "recommended": {
         "minRamGB": 8,
@@ -187,12 +187,6 @@
         "bestFor": ["Uso geral", "Português brasileiro", "Contexto moderado"]
       },
       {
-        "name": "glm-5.2:cloud",
-        "type": "reasoning",
-        "cost": "Moderado",
-        "bestFor": ["Raciocínio lógico", "Análise de documentos", "Perguntas complexas"]
-      },
-      {
         "name": "mistral-large-3:675b-cloud",
         "type": "reasoning",
         "cost": "Alto",
@@ -213,21 +207,15 @@
         "bestFor": ["Contexto longo", "Código complexo", "Múltiplos arquivos"]
       },
       {
-        "name": "kimi-k2.7-code:cloud",
+        "name": "glm-5.4:cloud",
         "type": "coding",
         "cost": "Moderado-Alto",
-        "bestFor": ["Geração de código", "Debugging", "Refatoração", "PowerShell"]
+        "bestFor": ["Geração de código", "Debugging", "Refatoração", "PowerShell", "Raciocínio lógico"]
       },
       {
-        "name": "kimi-k2.6:cloud",
-        "type": "balanced",
-        "cost": "Moderado",
-        "bestFor": ["Backup", "Uso geral", "Quando k2.7 indisponível"]
-      },
-      {
-        "name": "deepseek-v4-pro:cloud",
+        "name": "deepseek-v4.1-flash:cloud",
         "type": "reasoning",
-        "cost": "Alto",
+        "cost": "Baixo",
         "bestFor": ["Documentação técnica", "Análise de arquitetura", "Troubleshooting avançado"]
       },
       {

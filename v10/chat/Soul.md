@@ -129,7 +129,7 @@ Repositório Git:    https://github.com/jeanavila997-ux/Mestre-do-PC-V10.git
 | `fast` | Rápido | `qwen2.5-coder:3b-instruct` | Respostas rápidas e comandos curtos |
 | `balanced` | Equilibrado *(Padrão)* | `qwen2.5-coder:3b-instruct` | Uso geral (`num_ctx: 8192`, `temp: 0.6`) |
 | `agent` | Agente de Automação | `fazendaavila2026/agente:latest` | Execução de fluxos e automação |
-| `coding` | Código | `kimi-k2.7-code:cloud` | Geração e refatoração de código |
+| `coding` | Código | `glm-5.4:cloud` | Geração e refatoração de código |
 | `reasoning` | Raciocínio | `mistral-large-3:675b-cloud` | Diagnóstico complexo e arquitetura |
 | `dialogue` | Diálogo | `minimax-m3:cloud` | Conversação natural e ensino |
 | `transcription` | Transcrição | `dimavz/whisper-tiny:latest` | Voz para texto |

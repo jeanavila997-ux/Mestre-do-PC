@@ -58,13 +58,11 @@ Este índice centraliza toda a documentação relacionada à **IA do Mestre do P
 | `qwen2.5-coder:3b` | Local | Chat diário (padrão) |
 | `deepseek-v4-flash:cloud` | Cloud | Respostas rápidas |
 | `qwen3.5:cloud` | Cloud | Uso geral |
-| `glm-5.2:cloud` | Cloud | Raciocínio lógico |
 | `mistral-large-3:675b-cloud` | Cloud | Raciocínio complexo ⭐ |
 | `minimax-m3:cloud` | Cloud | Diálogo natural |
 | `qwen3.5:397b-cloud` | Cloud | Contexto longo |
-| `kimi-k2.7-code:cloud` | Cloud | Código especializado ⭐ |
-| `kimi-k2.6:cloud` | Cloud | Backup |
-| `deepseek-v4-pro:cloud` | Cloud | Documentação técnica |
+| `glm-5.4:cloud` | Cloud | Código e raciocínio ⭐ |
+| `deepseek-v4.1-flash:cloud` | Cloud | Documentação técnica |
 | `gpt-oss:120b-cloud` | Cloud | Código open-source |
 
 **Quando usar:**
@@ -106,7 +104,7 @@ Este índice centraliza toda a documentação relacionada à **IA do Mestre do P
   - `fast` → qwen2.5-coder:3b-instruct (local)
   - `balanced` → qwen2.5-coder:3b-instruct (local) ⭐ Padrão
   - `agent` → fazendaavila2026/agente:latest (local)
-  - `coding` → kimi-k2.7-code:cloud (especializado)
+  - `coding` → glm-5.4:cloud (especializado)
   - `reasoning` → mistral-large-3:675b-cloud (675B)
   - `dialogue` → minimax-m3:cloud (humano)
   - `transcription` → whisper-tiny:latest (áudio)
@@ -236,7 +234,7 @@ Este índice centraliza toda a documentação relacionada à **IA do Mestre do P
 |--------|-------------------|--------|
 | Chat diário | `qwen2.5-coder:3b-instruct` | `balanced` |
 | Automação MCP | `fazendaavila2026/agente:latest` | `agent` |
-| Código PowerShell | `kimi-k2.7-code:cloud` | `coding` |
+| Código PowerShell | `glm-5.4:cloud` | `coding` |
 | Problema complexo | `mistral-large-3:675b-cloud` | `reasoning` |
 | Diálogo humano | `minimax-m3:cloud` | `dialogue` |
 | Transcrição | `whisper-tiny:latest` | `transcription` |

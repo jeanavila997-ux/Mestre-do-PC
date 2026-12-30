@@ -58,7 +58,7 @@ COMANDOS E SEGURANÇA (só quando sugerir execução no PC):
 
 const OLLAMA_MODEL_PREFERENCES = [
   "qwen2.5-coder:3b-instruct",
-  "glm-5.2:cloud",
+  "glm-5.4:cloud",
   "minimax-m3:cloud",
   "kimi-k2.5:cloud",
   "gemma4:cloud",
