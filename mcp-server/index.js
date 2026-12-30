@@ -39,6 +39,7 @@ import {
   prepararRestauracao as nitrosensePrepararRestauracao,
 } from "./tools/nitrosense.js";
 import { coletarSensores } from "./tools/pc-sensores.js";
+import { supabase_signout, supabase_get_session } from "./tools/supabase-auth.js";
 
 import { isLocalMcpEnabled, refreshLocalMcpTokenFromFile } from "./auth/local-token.js"; // força carga de .env.local e expõe o token
 import { assertPublicWebhookUrl } from "./security/webhook-url.js";
@@ -1620,8 +1621,27 @@ const EXTRA_TOOLS = [
       },
       required: [],
     },
-  },
-];
+    {
+      name: "supabase_signout",
+      description: "Encerra a sessão atual do Supabase e limpa o token local. Use para fazer logout da conta Supabase.",
+      annotations: { readOnlyHint: true, destructiveHint: false },
+      inputSchema: {
+        type: "object",
+        properties: {},
+        required: [],
+      },
+    },
+    {
+      name: "supabase_get_session",
+      description: "Retorna o status da sessão ativa do Supabase (logado/logout). Use para verificar se o usuário está autenticado.",
+      annotations: { readOnlyHint: true, destructiveHint: false },
+      inputSchema: {
+        type: "object",
+        properties: {},
+        required: [],
+      },
+    },
+  ],
 
 const TOOLS = operationRegistry.buildMcpToolSchemas(EXTRA_TOOLS);
 const operonMcp = createOperonMcp({
@@ -1950,6 +1970,35 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
     } catch (err) {
       await auditLog(AuditLevel.ERROR, "nitrosense_restaurar_failed", { error: err?.message || String(err) });
       return { isError: true, content: [{ type: "text", text: `Falha ao preparar restauracao: ${err?.message || err}` }] };
+    }
+  }
+
+  if (name === "supabase_signout") {
+    try {
+      const report = await supabase_signout(args);
+      await auditLog(report.ok ? AuditLevel.INFO : AuditLevel.WARNING, "supabase_signout", {
+        ok: report.ok,
+        message: report.message || undefined,
+      });
+      return { content: [{ type: "text", text: JSON.stringify(report, null, 2) }] };
+    } catch (err) {
+      await auditLog(AuditLevel.ERROR, "supabase_signout_failed", { error: err?.message || String(err) });
+      return { isError: true, content: [{ type: "text", text: `Falha ao sair do Supabase: ${err?.message || err}` }] };
+    }
+  }
+
+  if (name === "supabase_get_session") {
+    try {
+      const report = await supabase_get_session(args);
+      await auditLog(report.ok && report.hasSession ? AuditLevel.INFO : AuditLevel.WARNING, "supabase_get_session", {
+        ok: report.ok,
+        hasSession: report.hasSession,
+        userId: report.user?.userId || undefined,
+      });
+      return { content: [{ type: "text", text: JSON.stringify(report, null, 2) }] };
+    } catch (err) {
+      await auditLog(AuditLevel.ERROR, "supabase_get_session_failed", { error: err?.message || String(err) });
+      return { isError: true, content: [{ type: "text", text: `Falha ao obter sessao do Supabase: ${err?.message || err}` }] };
     }
   }
 

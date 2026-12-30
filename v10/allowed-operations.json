@@ -2649,6 +2649,22 @@
       "description": "Sair da Conta do Usuário."
     },
     {
+      "id": "supabase_signout",
+      "title": "Sair da Conta Supabase",
+      "category": "Autenticação",
+      "destructive": false,
+      "command": "supabase_signout",
+      "description": "Encerra a sessão atual do Supabase e limpa o token local."
+    },
+    {
+      "id": "supabase_get_session",
+      "title": "Obter Sessão Supabase",
+      "category": "Autenticação",
+      "destructive": false,
+      "command": "supabase_get_session",
+      "description": "Retorna o status da sessão ativa do Supabase (logado/logout)."
+    },
+    {
       "id": "checar_portas_abertas",
       "title": "Checar Portas Abertas",
       "category": "Rede",

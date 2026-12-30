@@ -1124,6 +1124,7 @@
           <button class="btn-verify" onclick="instalacaoInicial()" title="Instalação inicial: Node.js (se ausente), dependências do MCP, tarefa agendada e atalhos">🛠️ Instalação</button>
           <button class="btn-verify" onclick="refreshAll()">↻ Verificar</button>
           <button class="btn-verify" id="modoLivreBtn" type="button" onclick="toggleModoLivre()" title="Opt-in: PowerShell fora da whitelist. Só liga com a sua confirmação.">🔒 Modo Livre</button>
+          <button class="btn-verify" id="btnSignoutSupabase" type="button" onclick="signoutSupabase()" title="Sair da conta Supabase">🔐 Sair Supabase</button>
         </div>
       </div>
       <!-- ===== Painel Hardware ao vivo + NitroSense (integração local) ===== -->
@@ -3956,6 +3957,38 @@
 
       window.hwRefresh = function () { refreshSensores(true); refreshNitro(true); };
 
+      window.signoutSupabase = async function () {
+        var btn = $("btnSignoutSupabase");
+        if (btn) btn.disabled = true;
+        toast("🔐 Enviando pedido de sign out do Supabase…", "#00d4ff");
+        try {
+          var sub = await postJSON("/run", { id: "supabase_signout", confirmado: true });
+          if (!sub.jobId) throw new Error(sub.output || "O launcher não aceitou o sign out.");
+          var deadline = Date.now() + 60000, st = null;
+          while (Date.now() < deadline) {
+            await new Promise(function (r) { setTimeout(r, 900); });
+            st = await getJSON("/run-status?id=" + encodeURIComponent(sub.jobId));
+            if (st.state !== "running") break;
+          }
+          if (st && st.success === true) {
+            toast("✅ Sessão Supabase encerrada", "#2ea043");
+            // Atualizar status da sessão
+            window.refreshSupabaseSession();
+          } else {
+            var saida = (st && st.output) ? String(st.output).split("\n").filter(Boolean).pop() : "não confirmado";
+            toast("⚠️ " + String(saida).slice(0, 140), "#f0a800");
+          }
+        } catch (e) {
+          if (e.status === 404) {
+            // Rota pode não existir em launcher antigo
+            marcarRotasAusentes();
+          }
+          toast("❌ Não foi possível fazer sign out do Supabase: " + (e.data && e.data.output ? e.data.output : e.message), "#f85149");
+        } finally {
+          if (btn) btn.disabled = false;
+        }
+      };
+
       window.nitroAbrir = async function () {
         var btn = $("btnNitroAbrir");
         if (btn) btn.disabled = true;
@@ -4003,6 +4036,24 @@
         refreshSensores(false);
         refreshNitro(false);
       }
+
+      // Atualiza o status da sessão Supabase no painel
+      window.refreshSupabaseSession = async function () {
+        try {
+          var data = await getJSON("/api/nitrosense/status"); // reutiliza status check
+          // Try to get session info via a simple fetch
+          var sesRes = await fetch("/run-status", {
+            headers: { "X-Mestre-Client": "v10-web" }
+          }).catch(() => ({}));
+          var sesOk = (sesRes.ok && sesRes.status === 200);
+          var sessionText = sesOk && sesRes.data && sesRes.data.session_cleared
+            ? "Sessão limpa" : (sesOk ? "Verificando..." : "Indisponível");
+          toast("📡 Status da sessão Supabase: " + sessionText, "#00d4ff");
+        } catch (e) {
+          toast("⚠️ Não foi possível atualizar status da sessão Supabase", "#f0a800");
+        }
+      };
+
     })();
     </script>
     <!-- Módulo de Diagnóstico de Rede (Casa5G Dashboard integrado) -->

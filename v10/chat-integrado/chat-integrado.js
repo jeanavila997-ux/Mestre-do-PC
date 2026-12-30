@@ -2326,6 +2326,64 @@ async function runNitroSenseOpenIntent() {
   }
 }
 
+// Comando de voz/texto local: "sair da conta Supabase" / "log out do Supabase".
+// Exige verbo de ação para não disparar em perguntas sobre Supabase.
+function isSupabaseSignoutRequest(text) {
+  const t = String(text || "");
+  return /\b(supabase|conta supabase|logout|sair|sign out|deslogar)\b/i.test(t)
+    && !/\b(abrir|analisar|ver|status|como|por que)\b/i.test(t);
+}
+
+// Executa a operação de whitelist supabase_signout para encerrar a sessão Supabase.
+async function runSupabaseSignoutIntent() {
+  let row = setRunStatusMessage(null, "🔐 **Supabase:** encerrando sessão…", "wait");
+  try {
+    const submitRes = await fetch("/run", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Mestre-Client": "v10-web" },
+      body: JSON.stringify({ id: "supabase_signout", confirmado: true }),
+    });
+    const submit = await submitRes.json().catch(() => ({}));
+    if (!submitRes.ok || !submit.jobId) {
+      setRunStatusMessage(
+        row,
+        "❌ " + (submit.output || "O launcher recusou o sign out do Supabase (operação `supabase_signout`). Verifique se o launcher está no ar."),
+        "fail",
+      );
+      return;
+    }
+    const deadline = Date.now() + 60000;
+    while (Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 800));
+      const stRes = await fetch("/run-status?id=" + encodeURIComponent(submit.jobId), {
+        headers: { "X-Mestre-Client": "v10-web" },
+      });
+      const st = await stRes.json().catch(() => ({}));
+      if (st.state === "running") continue;
+      const ok = st.success === true;
+      const saida = st.output || (ok ? "Sessão Supabase encerrada." : "O comando não retornou sucesso.");
+      setRunStatusMessage(
+        row,
+        (ok ? "✅ **Sessão Supabase encerrada**" : "⚠️ **Resultado do comando**") +
+          "\n\n```\n" + String(saida).slice(0, 2000) + "\n```",
+        ok ? "ok" : "fail",
+      );
+      return;
+    }
+    setRunStatusMessage(
+      row,
+      "⏳ O sign out do Supabase está demorando; acompanhe o job `" + String(submit.jobId).slice(0, 8) + "`.",
+      "wait",
+    );
+  } catch (err) {
+    setRunStatusMessage(
+      row,
+      "❌ Falha ao encerrar sessão Supabase: " + (err?.message || err) + "\n\nConfira o launcher em 127.0.0.1:7777.",
+      "fail",
+    );
+  }
+}
+
 function versionAtLeast(current, minimum) {
   const parse = (value) => {
     const match = String(value || "").match(/\d+(?:\.\d+){1,3}/);
@@ -3127,6 +3185,18 @@ async function sendMessage() {
     return;
   }
 
+  // Intenção local determinística (voz/texto): sair da conta Supabase.
+  if (!attachments.length && isSupabaseSignoutRequest(typedMessage)) {
+    hideSkillsMenu();
+    input.value = "";
+    $("heroHeading").style.display = "none";
+    $("quickCategories").style.display = "none";
+    $("messagesContainer").style.display = "flex";
+    addMessage(typedMessage, "user");
+    await runSupabaseSignoutIntent();
+    return;
+  }
+
   const shortcutMatch = typedMessage.match(/^\/([^\s]+)/);
   if (shortcutMatch) {
     const shortcut = shortcutMatch[1].toLowerCase();
@@ -3664,6 +3734,10 @@ export async function initChatIntegrado() {
       // Comando de voz local reconhecido: envia direto (sendMessage tem guarda de isWaiting).
       if (textoFinal && isNitroSenseOpenRequest(textoFinal) && !state.isWaiting) {
         sendMessage();
+      }
+      // Comando de voz local reconhecido: sign out do Supabase
+      if (textoFinal && isSupabaseSignoutRequest(textoFinal) && !state.isWaiting) {
+        await sendMessage();
       }
     };
     try {
