@@ -30,8 +30,6 @@ mcp-server/
 ├── security.js                   # Prompt injection guard
 ├── audit-logger.js               # Auditoria com 7 níveis
 ├── model-profiles.json           # Perfis de modelo Ollama
-├── transports/
-│   └── http-sse.js               # Transporte HTTP-SSE (remoto)
 ├── db/
 │   ├── connector.js              # Conector MySQL
 │   └── mcp-db-tools.js           # Ferramentas de banco

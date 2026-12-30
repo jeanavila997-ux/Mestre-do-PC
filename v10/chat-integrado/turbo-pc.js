@@ -61,6 +61,7 @@ export function turboToolsDefinition() {
         type: "object",
         properties: {
           confirmar: { type: "boolean", description: "true somente depois que o usuário disse 'sim' explicitamente" },
+          approvalId: { type: "string", description: "Com confirmar=true: approvalId devolvido na primeira chamada, depois do Permitir no painel" },
         },
       },
     },
@@ -108,6 +109,13 @@ export function runTurboScript(modo, opts = {}, spawn = nodeSpawn) {
       }
     });
   });
+}
+
+/** Ferramentas do /mcp que alteram o PC e não passam pela whitelist. */
+export function exigeAprovacao(name, args = {}) {
+  if (name === "mestre_optimize_ram_and_temp" || name === "grokbot__optimize_pc") return true;
+  // Sem confirmar, o turbo só lista o que faria.
+  return name === "mestre_turbo_otimizar" && confirmacaoExplicita(args.confirmar);
 }
 
 export async function callTurboTool(name, args = {}, spawn = nodeSpawn) {

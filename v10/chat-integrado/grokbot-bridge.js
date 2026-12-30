@@ -1,5 +1,5 @@
 import { formatSystemStatusPtBr } from "./system-status-format.js";
-import { turboToolsDefinition, isTurboTool, callTurboTool } from "./turbo-pc.js";
+import { turboToolsDefinition, isTurboTool, callTurboTool, exigeAprovacao } from "./turbo-pc.js";
 import { readFileSync as __rf } from "node:fs";
 function readLocal9RouterKey() { try { const p = new URL("../data/providers.json", import.meta.url); return JSON.parse(__rf(p, "utf8")).providers?.["9router"]?.apiKey || ""; } catch { return ""; } }
 /**
@@ -610,8 +610,8 @@ async function getMcpToolsDefinition() {
     },
     {
       name: "mestre_optimize_ram_and_temp",
-      description: "Limpa pastas temporárias (%TEMP%, Windows\\Temp), esvazia Lixeira, limpa cache DNS e otimiza a memória RAM (EmptyWorkingSet).",
-      inputSchema: { type: "object", properties: {} },
+      description: "Limpa pastas temporárias (%TEMP%, Windows\\Temp), esvazia Lixeira, limpa cache DNS e otimiza a memória RAM (EmptyWorkingSet). Não roda na primeira chamada: devolve state=pending e um approvalId; depois que a pessoa clicar em Permitir no painel, repita com ele.",
+      inputSchema: { type: "object", properties: { approvalId: { type: "string", description: "approvalId devolvido na primeira chamada" } } },
     },
     {
       name: "mestre_list_operations",
@@ -626,13 +626,14 @@ async function getMcpToolsDefinition() {
     },
     {
       name: "mestre_run_operation",
-      description: "Executa uma operação segura da whitelist do Mestre do PC V11 pelo seu ID.",
+      description: "Executa uma operação da whitelist do Mestre do PC V11 pelo seu ID. Operação destrutiva não roda na primeira chamada: devolve state=pending e um approvalId, e só executa depois que a pessoa clicar em Permitir no painel e você repetir a chamada com ele.",
       inputSchema: {
         type: "object",
         required: ["id"],
         properties: {
           id: { type: "string", description: "ID da operação na whitelist (ex: limpar_temp_usuario, liberar_memoria_ram_imediatamente)" },
           params: { type: "object", description: "Parâmetros opcionais para templates parametrizados" },
+          approvalId: { type: "string", description: "Só para operação destrutiva: o approvalId devolvido na primeira chamada, com o mesmo id e os mesmos params" },
         },
       },
     },
@@ -706,8 +707,19 @@ async function executeMcpToolCall(name, args = {}, runOperationCallback = null) 
       const opId = String(args.id || "").trim();
       if (!opId) throw new Error("Campo obrigatório 'id' ausente.");
       if (typeof runOperationCallback === "function") {
-        const output = await runOperationCallback(opId, args.params || {});
-        return { success: true, operationId: opId, output };
+        const resultado = await runOperationCallback(opId, args.params || {}, { approvalId: args.approvalId });
+        if (resultado.state === "pending") {
+          return {
+            success: false,
+            operationId: opId,
+            state: "pending",
+            approvalId: resultado.approvalId,
+            expiresAt: resultado.expiresAt,
+            mensagem: "Operação destrutiva aguardando aprovação no painel. Nada foi executado. Depois do Permitir, repita a chamada com este approvalId.",
+          };
+        }
+        if (!resultado.ok) throw new Error(resultado.reason);
+        return { success: true, operationId: opId, output: resultado.output };
       }
       throw new Error("Executor de operações indisponível.");
     }
@@ -740,7 +752,7 @@ async function executeMcpToolCall(name, args = {}, runOperationCallback = null) 
 /**
  * Trata requisições HTTP/JSON-RPC em /mcp (compatível com MCP Streamable HTTP 2024-11-05 / 2025-03-26).
  */
-export async function handleMcpHttpEndpoint(req, res, { allowedOrigin, readBody, runAllowedOperation }) {
+export async function handleMcpHttpEndpoint(req, res, { allowedOrigin, readBody, runAllowedOperation, aprovarFerramenta }) {
   if (req.method === "GET") {
     const status = await getGrokBotStatus();
     res.writeHead(200, {
@@ -827,7 +839,31 @@ export async function handleMcpHttpEndpoint(req, res, { allowedOrigin, readBody,
     if (method === "tools/call") {
       const toolName = rpc?.params?.name;
       const toolArgs = rpc?.params?.arguments || {};
-      const output = await executeMcpToolCall(toolName, toolArgs, runAllowedOperation);
+      const { approvalId, ...argumentos } = toolArgs;
+      const trava = exigeAprovacao(toolName, argumentos);
+      if (trava) {
+        // Sem quem aprove, nada roda.
+        if (typeof aprovarFerramenta !== "function") throw new Error("Aprovação indisponível; nada foi executado.");
+        const aprovacao = aprovarFerramenta(toolName, argumentos, approvalId);
+        if (aprovacao.state === "pending") {
+          return sendRpc({
+            jsonrpc: "2.0",
+            id,
+            result: {
+              content: [{ type: "text", text: JSON.stringify({
+                success: false,
+                state: "pending",
+                approvalId: aprovacao.approvalId,
+                expiresAt: aprovacao.expiresAt,
+                mensagem: "Aguardando aprovação no painel. Nada foi executado. Depois do Permitir, repita a chamada com este approvalId.",
+              }, null, 2) }],
+              isError: false,
+            },
+          });
+        }
+        if (!aprovacao.ok) throw new Error(aprovacao.reason);
+      }
+      const output = await executeMcpToolCall(toolName, trava ? argumentos : toolArgs, runAllowedOperation);
       return sendRpc({
         jsonrpc: "2.0",
         id,

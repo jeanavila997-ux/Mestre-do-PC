@@ -1,4 +1,4 @@
-<#
+﻿<#
  .SYNOPSIS
    Melhoria Wi-Fi PRO — diagnostico e recomendacoes (somente leitura).
  .DESCRIPTION

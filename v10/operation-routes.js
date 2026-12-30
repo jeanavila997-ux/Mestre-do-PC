@@ -8,7 +8,10 @@
  * sem editar o JSON à mão. Mutations validam o catálogo inteiro antes de
  * persistir e recarregam o registry do launcher em memória.
  *
- * Endpoints (todos exigem autorização v10-web/mcp local):
+ * Leitura exige cliente autorizado. Escrita exige o painel local com login de
+ * administrador, porque define o que o Mestre pode executar.
+ *
+ * Endpoints:
  *   GET    /operations                  — lista (filtros: search, categoria, status, type)
  *   GET    /operations/:id              — detalhe de uma operação
  *   POST   /operations                  — cria nova operação
@@ -158,7 +161,7 @@ function findRawEntry(catalog, id) {
 // ── Handler principal ───────────────────────────────────────────────
 
 export async function handleOperationRoutes(req, res, url, ctx) {
-  const { isAuthorized, allowedOrigin, reloadRegistry } = ctx;
+  const { isAuthorized, exigirPainelAdmin, allowedOrigin, reloadRegistry } = ctx;
   const path = url.pathname;
   const method = req.method;
   const parts = path.split("/"); // ["", "operations", ...]
@@ -173,6 +176,9 @@ export async function handleOperationRoutes(req, res, url, ctx) {
     fail(res, 403, { error: "Não autorizado." }, allowedOrigin);
     return true;
   }
+
+  // Tudo que não é leitura passa por aqui, inclusive rota nova que venha a existir.
+  if (method !== "GET" && !exigirPainelAdmin(req, res, allowedOrigin)) return true;
 
   // GET /operations — lista com filtros
   if (path === "/operations" && method === "GET") {

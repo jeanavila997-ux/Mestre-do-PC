@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Autoteste das automacoes do cofre, sem alterar o projeto real.
 #>

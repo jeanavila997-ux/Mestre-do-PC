@@ -18,7 +18,8 @@ const templates = catalog.templates.filter((t) => typeof t.pattern === "string" 
 
 const QUOTES = ["\u2018", "\u2019", "\u201A", "\u201B", "\u201C", "\u201D", "\u201E", "\u201F"];
 const DASHES = ["\u2013", "\u2014", "\u2015"];
-const CONTROLS = ["\r", "\n", "\u0000", "\t"];
+// \t e \n são aceitos de propósito (multilinha); o teste de contrato abaixo exige aspas simples.
+const CONTROLS = ["\r", "\u0000"];
 
 function payloadsFor(char) {
   return [
@@ -95,4 +96,21 @@ test("validateParam bloqueia metacaracteres de shell sem quebrar URLs", async ()
   }
   const url = "https://pt.wikipedia.org/wiki/Nelore?a=1&b=2;c#topo";
   assert.equal(validateParam("url", url, "https?://.*"), url);
+});
+
+test("template que aceita \\n ou \\t só usa o parâmetro entre aspas simples", () => {
+  for (const tpl of templates) {
+    for (const [key, regex] of Object.entries(tpl.params)) {
+      const multilinha = ["a\nb", "a\tb", "C:\\a\nb"].some((v) => validateParam(key, v, regex) !== null);
+      if (!multilinha) continue;
+      for (const m of tpl.pattern.matchAll(new RegExp(`\\{\\{${key}\\}\\}|§${key}§`, "g"))) {
+        let aspa = null;
+        for (const c of tpl.pattern.slice(0, m.index)) {
+          if (!aspa && (c === "'" || c === '"')) aspa = c;
+          else if (c === aspa) aspa = null;
+        }
+        assert.equal(aspa, "'", `${tpl.id}.${key} aceita quebra de linha fora de aspas simples`);
+      }
+    }
+  }
 });

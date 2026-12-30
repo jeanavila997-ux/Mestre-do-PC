@@ -1587,11 +1587,30 @@ function defaultValueForToolProperty(name, schema = {}) {
   return "";
 }
 
+/** Oferece a tela de login em outra aba, para a conversa continuar aberta. */
+async function pedirLoginAdmin(motivo) {
+  const abrir = await openModal({
+    title: "Login de administrador",
+    body: `${motivo} Entre na aba que vai abrir, volte aqui e tente de novo.`,
+    okText: "Abrir login",
+  });
+  if (abrir) window.open("/admin-login.html", "_blank", "noopener");
+}
+
 async function handleMcpToolClick(toolName, providerLabel = "MCP") {
   const metadata = state.toolMetadata[toolName];
   if (!metadata) {
     await openModal({ title: "Ferramenta indisponível", body: `Metadados da ferramenta ${providerLabel} não estão disponíveis.`, cancelText: "", okText: "Entendi" });
     return;
+  }
+
+  // O launcher recusa o Desktop Commander sem login; melhor avisar antes de pedir os argumentos.
+  if (metadata.provider === "desktop-commander") {
+    await atualizarAdminStatus();
+    if (!adminLogadoCache) {
+      await pedirLoginAdmin("O Desktop Commander só roda com login de administrador.");
+      return;
+    }
   }
 
   const required = metadata.inputSchema?.required || [];

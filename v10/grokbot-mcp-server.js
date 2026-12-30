@@ -7,29 +7,36 @@
  */
 
 import readline from "node:readline";
+import { readLocalToken } from "./mcp-token.js";
 import {
   getGrokBotStatus,
   getQuickSystemMetrics,
-  runFastPcOptimization,
   syncGrokBotMemories,
   callGrokBotTool,
 } from "./chat-integrado/grokbot-bridge.js";
 
 const MESTRE_MCP_URL = process.env.MESTRE_MCP_URL || "http://127.0.0.1:7777/mcp";
 
+// Devolve undefined só quando o launcher não respondeu; recusa dele é definitiva.
 async function forwardToHttpMcp(rpcRequest) {
   try {
     const resp = await fetch(MESTRE_MCP_URL, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "X-Mestre-Client": "v10-web",
+        "X-Mestre-Client": "mcp",
+        "X-Mestre-Mcp-Token": await readLocalToken(),
       },
       body: JSON.stringify(rpcRequest),
       signal: AbortSignal.timeout(30000),
     });
     if (resp.status === 202) return null;
     if (resp.ok) return await resp.json();
+    return {
+      jsonrpc: "2.0",
+      id: rpcRequest?.id ?? null,
+      error: { code: -32001, message: `Launcher recusou o pedido (HTTP ${resp.status}).` },
+    };
   } catch {
     // fallback local abaixo se launcher.js não estiver respondendo
   }
@@ -65,11 +72,6 @@ async function handleLocalFallback(rpc) {
             inputSchema: { type: "object", properties: {} },
           },
           {
-            name: "mestre_optimize_ram_and_temp",
-            description: "Limpa %TEMP%, Lixeira, DNS e otimiza a memória RAM.",
-            inputSchema: { type: "object", properties: {} },
-          },
-          {
             name: "mestre_ask_grok",
             description: "Consulta o Grok 4.7 via 9Router com contexto do Mestre do PC.",
             inputSchema: {
@@ -87,7 +89,10 @@ async function handleLocalFallback(rpc) {
     const args = rpc?.params?.arguments || {};
     let data;
     if (name === "mestre_system_status") data = await getQuickSystemMetrics();
-    else if (name === "mestre_optimize_ram_and_temp") data = await runFastPcOptimization();
+    else if (name === "mestre_optimize_ram_and_temp") {
+      // Sem o launcher não há aprovação na tela, então não limpa nada.
+      return { jsonrpc: "2.0", id, error: { code: -32000, message: "Launcher fora do ar: a otimização exige aprovação no painel." } };
+    }
     else if (name === "mestre_save_memory") data = await syncGrokBotMemories({ note: args.conteudo || "" });
     else if (name === "mestre_ask_grok") data = await callGrokBotTool("grokbot__chat", args);
     else data = await getGrokBotStatus();

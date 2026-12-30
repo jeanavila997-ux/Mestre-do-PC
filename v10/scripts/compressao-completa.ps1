@@ -1,4 +1,4 @@
-# Compressao de memoria + arquivos + WINSxS + TRIM + SMART (consolidado, requer admin)
+﻿# Compressao de memoria + arquivos + WINSxS + TRIM + SMART (consolidado, requer admin)
 'Resultado: 1) Memoria 2) CompactOS 3) WinSxS 4) TRIM 5) SMART' | Out-String | Write-Host
 '== 1) Compressao de memoria (SysMain/MMAgent) =='
 try {

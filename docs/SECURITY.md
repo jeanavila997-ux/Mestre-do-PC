@@ -9,6 +9,10 @@ Não abra vulnerabilidades publicamente. Use o recurso **Report a vulnerability*
 - Comandos produzidos por Ollama, Claude ou outros modelos não são autorizados automaticamente.
 - Operações administrativas devem ser revisadas e testadas antes de entrar no catálogo.
 - Nunca publique tokens, credenciais, certificados, bancos de licença ou chaves privadas.
+- Só o dono altera o catálogo: criar, editar, ativar ou excluir comandos exige o painel local e o login de administrador.
+- O Desktop Commander lê, grava e executa em todo o PC: pelo painel exige o login; pela IA, uma aprovação de uso único presa à ferramenta e aos argumentos.
+- Operação destrutiva pedida por IA exige aprovação, tanto no `/run` quanto no `/mcp`.
+- O Modo Livre começa desligado a cada início e sempre expira.
 
 ## MOD-VT — VirusTotal
 

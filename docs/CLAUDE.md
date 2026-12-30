@@ -120,7 +120,7 @@ Key flows:
 - **Classification**: `POST /classify` returns `{allowed, destructive, id, title, category, cmd}` so the UI/MCP can require confirmation for destructive operations.
 - **AI chat**: `POST /ollama/chat` runs `checkPromptInjection()` then proxies streaming to Ollama (local `127.0.0.1:11434` or cloud via `OLLAMA_API_KEY`).
 - **Memory**: chat uses IndexedDB locally and syncs to `/memories/*`, persisted in `v10/data/memories/chat-memories.json`.
-- **Modo Livre**: `POST /modo-livre` toggles opt-in; `POST /run-free` then accepts any PowerShell command and logs at `SECURITY` level. Off by default.
+- **Modo Livre**: `POST /modo-livre` toggles opt-in (panel with admin login, or an approved AI request); `POST /run-free` then accepts any PowerShell command and logs at `SECURITY` level. It starts off on every launch and always expires (default 5 min, max 30).
 
 **Key design decisions:**
 - The MCP server **never** executes commands directly; every administrative action goes through a launcher, which polls back via `/run-status`.
@@ -140,6 +140,7 @@ Key flows:
 - **Never** pass user input directly into PowerShell. Every argument goes through `sanitizeToolArgument()` in `mcp-server/security.js`, which rejects anything outside `[a-zA-Z0-9_. -]` (max 128 chars).
 - **Never** add free-form commands to the normal catalog. Every operation must be registered in `v10/allowed-operations.json` with an `id` and `command` (or a `pattern` + `params` for templated ones); AI-suggested or user-typed commands outside that catalog are rejected outright. The separate `/run-free` endpoint (Modo Livre) exists only as an explicit opt-in escape hatch and logs at `SECURITY` level.
 - **Never** re-enable `file://` access to the UI, restore CORS `*`, or remove origin validation on POST endpoints. Requests are authorized by `X-Mestre-Client`: `mcp` (no Origin + `X-Mestre-Mcp-Token`, always required; the launcher generates `MESTRE_LOCAL_MCP_TOKEN` in `.env.local` on first boot; tokenless legacy mode only with `MESTRE_ALLOW_LEGACY_MCP=1`), `v10-web` (Origin must equal `BASE_URL`), `browser-extension` (+ `X-Mestre-Extension-Token`), or `notepad-plus-plus` (+ `X-Mestre-Npp-Token`).
+- Changing the catalog (`POST`/`PUT`/`DELETE` on `/operations`) requires the local panel and an admin login. `desktop__*` tools require the same from the panel, or a single-use approval from the AI; `__confirm` in the request body grants nothing by itself.
 - Destructive operations (`desativar_servico`, `encerrar_processo`, `limpar_*`, etc.) and any AI-suggested command require explicit user confirmation before execution.
 - `checkPromptInjection()` in `security.js` scores prompts against ~10 pattern categories (ignore-instructions, persona override, system-prompt leak, privilege escalation, etc.) before they reach Ollama; classifies as `benigno` / `suspeito` / `malicioso`.
 - Use `MESTRE_PROJETO_PATH`; never write personal/absolute paths into the HTML or scripts.
@@ -164,7 +165,7 @@ Key flows:
 | `MESTRE_NPP_TOKEN` | *(empty)* | Auth token for the Notepad++ integration; `/npp` returns 501 until this is set |
 | `MESTRE_LOCAL_MCP_TOKEN` | *(generated)* | Auth token for the `mcp` client on the launcher (`X-Mestre-Mcp-Token`) and for local DB tools. Always required; if empty, the launcher generates one in `.env.local` on boot |
 | `MESTRE_ALLOW_LEGACY_MCP` | `0` | Emergency only: `1` accepts the `mcp` client without a token (logs `SECURITY`) |
-| `MESTRE_MODO_LIVRE` | *(empty)* | Set to `1` to enable Modo Livre on startup (persisted in `logs/config/modo-livre.json`) |
+| `MESTRE_MODO_LIVRE` | *(empty)* | No longer enables anything: Modo Livre starts off and is turned on from the panel (admin login) or by an approved AI request |
 | `MESTRE_SOUL_DIR` | *(empty)* | Base directory for agent persona files served by `/soul*` (used by tests to isolate writes; defaults: `v10/chat/Soul.md` and `%USERPROFILE%/SOUL.md`) |
 | `OLLAMA_URL` | `http://127.0.0.1:11434` | Ollama API base (auto-switches to `https://ollama.com/api` when `OLLAMA_API_KEY` is set) |
 | `OLLAMA_API_KEY` | *(empty)* | Enables Ollama Cloud mode + auth header |

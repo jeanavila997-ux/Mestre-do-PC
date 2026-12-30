@@ -80,6 +80,10 @@ h1{font-size:22px;background:linear-gradient(135deg,var(--accent),var(--accent2)
 .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--accent2);color:#000;padding:10px 20px;border-radius:40px;font-weight:700;font-size:13px;z-index:2000;display:none;box-shadow:0 8px 24px rgba(0,0,0,.4)}
 .toast.err{background:var(--danger);color:#fff}
 .toast.warn{background:var(--warning);color:#000}
+/* Aviso de login para editar a whitelist */
+.aviso-login{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;padding:10px 14px;border:1px solid var(--warning);border-radius:var(--radius);background:rgba(240,168,0,.12);font-size:13px}
+.aviso-login[hidden]{display:none}
+.aviso-login .btn{text-decoration:none}
 /* Tools grid */
 .tools-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px}
 .tool-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:10px;font-size:12px}
@@ -128,6 +132,10 @@ h1{font-size:22px;background:linear-gradient(135deg,var(--accent),var(--accent2)
 
   <!-- Aba Comandos -->
   <div id="tab-comandos">
+    <div class="aviso-login" id="avisoLogin" role="status" hidden>
+      <span>🔒 Para criar, editar, ativar ou excluir comandos, entre como administrador.</span>
+      <a class="btn" href="/admin-login.html" target="_blank" rel="noopener">Entrar</a>
+    </div>
     <div class="controls" role="search" aria-label="Filtrar comandos">
       <input type="search" id="search" aria-label="Buscar comando" autocomplete="off" placeholder="🔍 Buscar por título, id, comando ou descrição..." oninput="debouncedLoad()"/>
       <select id="catFilter" aria-label="Filtrar por categoria" onchange="loadComandos()"><option value="">Todas as categorias</option></select>
@@ -349,11 +357,26 @@ function changeCommandPage(delta) {
   document.getElementById("cmdList").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
+// O launcher só aceita alterar a whitelist com login de administrador. O login abre
+// em outra aba para não perder o que já foi digitado no formulário.
+async function atualizarAvisoLogin() {
+  try {
+    const d = await (await fetch(API + "/admin/status", { cache: "no-store" })).json();
+    document.getElementById("avisoLogin").hidden = d.logado === true;
+  } catch { /* launcher offline: a lista já mostra a falha */ }
+}
+
+/** Erro de uma alteração recusada; sem login, mostra o aviso com o link. */
+function erroDaAlteracao(r, d) {
+  if (r.status === 401) document.getElementById("avisoLogin").hidden = false;
+  return new Error(d.error || d.reason || "HTTP " + r.status);
+}
+
 async function toggleOp(id) {
   try {
     const r = await fetch(API + "/operations/" + encodeURIComponent(id) + "/toggle", { method: "POST", headers: H, body: "{}" });
     const d = await r.json();
-    if (!d.success) throw new Error(d.error);
+    if (!d.success) throw erroDaAlteracao(r, d);
     toast(d.enabled ? "🟢 Comando ativado" : "⏸ Comando desativado", d.enabled ? "" : "warn");
     loadComandos({ keepPage: true });
   } catch (e) { toast("❌ " + e.message, "err"); }
@@ -364,7 +387,7 @@ async function deleteOp(id) {
   try {
     const r = await fetch(API + "/operations/" + encodeURIComponent(id), { method: "DELETE", headers: H });
     const d = await r.json();
-    if (!d.success) throw new Error(d.error);
+    if (!d.success) throw erroDaAlteracao(r, d);
     toast("🗑️ Comando excluído");
     loadComandos();
   } catch (e) { toast("❌ " + e.message, "err"); }
@@ -425,7 +448,7 @@ async function saveModal() {
     const method = editingId ? "PUT" : "POST";
     const r = await fetch(url, { method, headers: H, body: JSON.stringify(body) });
     const d = await r.json();
-    if (!d.success) throw new Error(d.error);
+    if (!d.success) throw erroDaAlteracao(r, d);
     toast(editingId ? "💾 Comando atualizado" : "✅ Comando criado");
     closeModal();
     loadComandos();
@@ -714,6 +737,8 @@ document.addEventListener("keydown", (e) => {
 
 loadComandos();
 carregarModelos();
+atualizarAvisoLogin();
+window.addEventListener("focus", atualizarAvisoLogin);
 </script>
 <script>if("serviceWorker" in navigator){navigator.serviceWorker.register("/sw.js").catch(()=>{});}</script>
 </body>

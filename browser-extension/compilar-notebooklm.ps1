@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Compilador de Aulas para Fontes do Google NotebookLM.
 .DESCRIPTION

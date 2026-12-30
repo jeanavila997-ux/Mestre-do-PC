@@ -1,4 +1,4 @@
-#Requires -Version 7
+﻿#Requires -Version 7
 <#
 .SYNOPSIS
   Configura a TYPESAFE_API_KEY para o Mestre do PC e testa a integração.

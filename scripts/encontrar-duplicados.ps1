@@ -1,4 +1,4 @@
-# ======================================================================================
+﻿# ======================================================================================
 # ENCONTRAR CONTEUDO DUPLICADO — v1.1 (somente leitura; nada é apagado)
 # Recursão manual: pula reparse points/junctions, ignorando erros por pasta.
 # Agrupa por tamanho exato -> hash SHA256 dos candidatos >= MinMB.

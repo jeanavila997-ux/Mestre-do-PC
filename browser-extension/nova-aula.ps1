@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Script gerador automático de novas aulas para o Master Course Template.
 .DESCRIPTION
