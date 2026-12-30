@@ -2267,6 +2267,65 @@ function isLocalModelInstallRequest(text) {
     && /\b(modelo(?:s)?(?: local(?:es)?)?|ollama|qwen3-vl|tev1)\b/i.test(text);
 }
 
+// Comando de voz/texto local: "abrir NitroSense" / "inicie o nitro sense".
+// Exige verbo de ação + nome do app para não disparar em perguntas sobre ele.
+function isNitroSenseOpenRequest(text) {
+  const t = String(text || "");
+  return /nitro\s*sense/i.test(t)
+    && /\b(abrir|abra|abre|abram|iniciar|inicie|inicia|rodar|rode|executar|execute|lancar|lance|lanca|start|open)\b/i.test(t);
+}
+
+// Executa a operação de whitelist nitrosense_abrir por id (sem reproduzir o
+// comando gigante) e mostra o resultado no padrão de status do chat.
+async function runNitroSenseOpenIntent() {
+  let row = setRunStatusMessage(null, "🎮 **NitroSense:** enviando pedido de abertura…", "wait");
+  try {
+    const submitRes = await fetch("/run", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Mestre-Client": "v10-web" },
+      body: JSON.stringify({ id: "nitrosense_abrir", confirmado: true }),
+    });
+    const submit = await submitRes.json().catch(() => ({}));
+    if (!submitRes.ok || !submit.jobId) {
+      setRunStatusMessage(
+        row,
+        "❌ " + (submit.output || "O launcher recusou abrir o NitroSense (operação `nitrosense_abrir`). Verifique se o launcher está no ar."),
+        "fail",
+      );
+      return;
+    }
+    const deadline = Date.now() + 60000;
+    while (Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 800));
+      const stRes = await fetch("/run-status?id=" + encodeURIComponent(submit.jobId), {
+        headers: { "X-Mestre-Client": "v10-web" },
+      });
+      const st = await stRes.json().catch(() => ({}));
+      if (st.state === "running") continue;
+      const ok = st.success === true;
+      const saida = st.output || (ok ? "NitroSense iniciado." : "O comando não retornou sucesso.");
+      setRunStatusMessage(
+        row,
+        (ok ? "✅ **NitroSense aberto**" : "⚠️ **Resultado do comando**") +
+          "\n\n```\n" + String(saida).slice(0, 2000) + "\n```",
+        ok ? "ok" : "fail",
+      );
+      return;
+    }
+    setRunStatusMessage(
+      row,
+      "⏳ O NitroSense está demorando; acompanhe o job `" + String(submit.jobId).slice(0, 8) + "`.",
+      "wait",
+    );
+  } catch (err) {
+    setRunStatusMessage(
+      row,
+      "❌ Falha ao abrir o NitroSense: " + (err?.message || err) + "\n\nConfira o launcher em 127.0.0.1:7777.",
+      "fail",
+    );
+  }
+}
+
 function versionAtLeast(current, minimum) {
   const parse = (value) => {
     const match = String(value || "").match(/\d+(?:\.\d+){1,3}/);
@@ -3056,6 +3115,18 @@ async function sendMessage() {
     return;
   }
 
+  // Intenção local determinística (voz/texto): abrir o NitroSense pela whitelist.
+  if (!attachments.length && isNitroSenseOpenRequest(typedMessage)) {
+    hideSkillsMenu();
+    input.value = "";
+    $("heroHeading").style.display = "none";
+    $("quickCategories").style.display = "none";
+    $("messagesContainer").style.display = "flex";
+    addMessage(typedMessage, "user");
+    await runNitroSenseOpenIntent();
+    return;
+  }
+
   const shortcutMatch = typedMessage.match(/^\/([^\s]+)/);
   if (shortcutMatch) {
     const shortcut = shortcutMatch[1].toLowerCase();
@@ -3543,6 +3614,11 @@ export async function initChatIntegrado() {
         if (!res.ok) throw new Error(data.error || ("HTTP " + res.status));
         const texto = String(data.text || "").trim();
         if (texto) $("promptInput").value = texto;
+        // Comando de voz local: não obriga o usuário a clicar em Enviar.
+        if (texto && isNitroSenseOpenRequest(texto)) {
+          await sendMessage();
+          return;
+        }
         $("promptInput").focus();
       } catch (e) {
         notifyVoiceError("Whisper indisponível: " + e.message);
@@ -3583,7 +3659,12 @@ export async function initChatIntegrado() {
       state.voiceRecognition = null;
       $("btnMic").classList.remove("is-listening");
       $("btnMic").title = "Entrada por voz";
+      const textoFinal = $("promptInput").value.trim();
       $("promptInput").focus();
+      // Comando de voz local reconhecido: envia direto (sendMessage tem guarda de isWaiting).
+      if (textoFinal && isNitroSenseOpenRequest(textoFinal) && !state.isWaiting) {
+        sendMessage();
+      }
     };
     try {
       state.voiceRecognition.start();

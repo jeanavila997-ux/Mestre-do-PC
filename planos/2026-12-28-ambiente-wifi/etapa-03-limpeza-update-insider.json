@@ -1,0 +1,19 @@
+{
+  "id": "etapa-03",
+  "ordem": 3,
+  "titulo": "Limpeza de restos de atualizacao do Windows Insider (C:)",
+  "objetivo": "Recuperar ~550 MB-1 GB removendo restos de update: C:\\$WINDOWS.~BT (535 MB), C:\\Windows.old (2 MB), C:\\$SysReset (6 MB) e cache do Windows Update.",
+  "risco": "medio",
+  "requer_admin": true,
+  "depende_de": ["etapa-01"],
+  "prompt": "Tarefa de limpeza CONTROLADA no SSD C: do PC NITRO. ANTES de qualquer exclusao: (1) crie um ponto de restauracao (Checkpoint-Computer -Description 'antes-limpeza-insider-2026-12-28' -RestorePointType MODIFY_SETTINGS; requer admin). (2) Re-meca o tamanho de C:\\$WINDOWS.~BT, C:\\Windows.old, C:\\$SysReset e C:\\Windows\\SoftwareDistribution\\Download e registre. Depois, SOMENTE estes alvos: (3) Pare o servico wuauserv (Stop-Service wuauserv), apague o CONTEUDO de C:\\Windows\\SoftwareDistribution\\Download (nao a pasta), reinicie o servico. (4) Remova C:\\$WINDOWS.~BT e C:\\$SysReset com Remove-Item -Recurse -Force (se Access Denied, use takeown/icacls apenas nessas duas pastas). (5) Windows.old: prefira cleanmgr com a opcao 'Previous Windows installation' (cleanmgr /sagerun via StateFlags) — se nao for viavel em modo nao interativo, NAO apague manualmente; registre como pendencia. (6) NAO toque em WinSxS por exclusao manual; opcionalmente rode DISM /Online /Cleanup-Image /StartComponentCleanup e registre o resultado. PROIBIDO: qualquer outra pasta, Lixeira, Downloads/Documentos/Desktop. Salve em saidas/etapa-03.json: alvos[{pasta, tamanho_antes_mb, removido, erro}], espaco_livre_antes_depois_gb, restore_point_criado.",
+  "criterios_aceitacao": [
+    "Ponto de restauracao criado ANTES das exclusoes",
+    "Somente os 4 alvos listados foram tocados",
+    "Espaco livre antes/depois registrado",
+    "Qualquer Access Denied registrado, sem escalada fora dos alvos"
+  ],
+  "rollback": "Restaurar o ponto de restauracao 'antes-limpeza-insider-2026-12-28' (System Restore).",
+  "estimativa_tokens": { "input": 15000, "output": 2500 },
+  "modelo_sugerido": "claude-haiku-5-5 | glm-4.7-flash"
+}

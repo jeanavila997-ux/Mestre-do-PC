@@ -174,3 +174,7 @@ v10/data/extension-token.json
 v10/data/extension-origins.json
 v10/data/chrome-settings-backup.json
 sugestoes/atuais-2026-12-27/sugestoes-backlog.spec.json
+
+# Licencas CLiP do NitroSense (machine-bound, com hash de hardware) e scripts
+# de restore gerados localmente — nunca versionar.
+mcp-server/private/

@@ -1,0 +1,18 @@
+{
+  "id": "etapa-01",
+  "ordem": 1,
+  "titulo": "Inventario de disco C: (somente leitura)",
+  "objetivo": "Mapear onde estao os 172.5 GB usados do SSD C: para orientar limpezas futuras.",
+  "risco": "baixo",
+  "requer_admin": false,
+  "depende_de": [],
+  "prompt": "Voce e um agente de diagnostico Windows. Tarefa SOMENTE LEITURA, nada de exclusao. No PC NITRO (Windows 11), execute em PowerShell: (1) Liste as 15 maiores pastas de C:\\Users\\Jeanc por tamanho (Get-ChildItem -Recurse -File com Measure-Object Length -Sum; ignore erros de acesso com -ErrorAction SilentlyContinue). (2) Meça C:\\Windows\\SoftwareDistribution\\Download, C:\\Windows\\Temp, C:\\Windows\\Installer, C:\\Windows\\WinSxS (WinSxS: reportar tamanho aparente e avisar que hardlinks inflam o numero; NAO sugerir exclusao manual). (3) Meça %LOCALAPPDATA%\\Temp e %LOCALAPPDATA%\\npm-cache, %LOCALAPPDATA%\\pip\\cache se existirem. (4) Liste os 10 maiores arquivos de C:\\Users\\Jeanc (exceto AppData). (5) Salve tudo em C:\\Users\\Jeanc\\Mestre-do-PC\\planos\\2026-12-28-ambiente-wifi\\saidas\\etapa-01.json com campos: pastas_usuario[], pastas_sistema[], caches[], maiores_arquivos[], total_livre_gb. Responda com um resumo de ate 10 linhas apontando os 3 maiores consumidores de espaco.",
+  "criterios_aceitacao": [
+    "Arquivo saidas/etapa-01.json criado e valido",
+    "Nenhum comando de escrita/exclusao executado",
+    "WinSxS apenas medido, com aviso de hardlinks"
+  ],
+  "rollback": "Nao se aplica (leitura).",
+  "estimativa_tokens": { "input": 15000, "output": 2000 },
+  "modelo_sugerido": "claude-haiku-5-5 | glm-4.7-flash"
+}

@@ -1126,6 +1126,44 @@
           <button class="btn-verify" id="modoLivreBtn" type="button" onclick="toggleModoLivre()" title="Opt-in: PowerShell fora da whitelist. Só liga com a sua confirmação.">🔒 Modo Livre</button>
         </div>
       </div>
+      <!-- ===== Painel Hardware ao vivo + NitroSense (integração local) ===== -->
+      <section id="hardwarePanel" data-aba="inicio comandos" aria-label="Hardware e NitroSense"
+        style="margin:14px 0 6px; padding:14px; border:1px solid var(--border-color, rgba(255,255,255,.09)); border-radius:16px; background:var(--card-bg, rgba(255,255,255,.03));">
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:12px;">
+          <strong style="font-size:1.02rem; letter-spacing:.2px;">🌡️ Hardware ao vivo · NitroSense</strong>
+          <span id="hwMotor" class="hw-pill" style="font-size:.72rem; padding:3px 9px; border-radius:999px; border:1px solid var(--border-color, rgba(255,255,255,.12)); color:var(--text-muted, #9aa4b2);">sensores: —</span>
+          <span style="flex:1 1 auto;"></span>
+          <button type="button" class="btn-verify" id="btnNitroAbrir" onclick="nitroAbrir()" title="Abre o Acer NitroSense pelo AUMID do pacote">🎮 Abrir NitroSense</button>
+          <button type="button" class="btn-verify" id="btnNitroBackup" onclick="nitroBackup()" title="Copia a licença CLiP do NitroSense para backup local (útil antes de formatar; vale só nesta máquina)">💾 Backup licença</button>
+          <button type="button" class="btn-verify" id="btnHwRefresh" onclick="hwRefresh(true)" title="Atualizar sensores e licença">↻ Atualizar</button>
+        </div>
+        <div class="dashboard" style="margin:0;">
+          <article class="metric-card" data-tone="neutral">
+            <div class="metric-top"><span class="metric-label">Temperatura</span><span class="metric-icon" aria-hidden="true">🌡️</span></div>
+            <div class="metric-value" id="hwTemp">--</div>
+            <div class="metric-foot"><span class="metric-hint" id="hwTempHint">aguardando sensores…</span></div>
+          </article>
+          <article class="metric-card" data-tone="neutral">
+            <div class="metric-top"><span class="metric-label">Ventoinha</span><span class="metric-icon" aria-hidden="true">🌀</span></div>
+            <div class="metric-value" id="hwFan">--</div>
+            <div class="metric-foot"><span class="metric-hint" id="hwFanHint">RPM / ventoinhas</span></div>
+          </article>
+          <article class="metric-card" data-tone="neutral">
+            <div class="metric-top"><span class="metric-label">Carga CPU</span><span class="metric-icon" aria-hidden="true">⚙️</span></div>
+            <div class="metric-value" id="hwCpu">--</div>
+            <div class="metric-foot"><span class="metric-hint" id="hwCpuHint">processador</span></div>
+            <div class="progress-bar" role="meter" aria-label="Carga da CPU" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="progress-fill" id="hwCpuBar" style="width:0%"></div></div>
+          </article>
+          <article class="metric-card" data-tone="neutral">
+            <div class="metric-top"><span class="metric-label">NitroSense</span><span class="metric-icon" aria-hidden="true">🎮</span></div>
+            <div class="metric-value" id="hwNitro" style="font-size:1.18rem; line-height:1.2;">--</div>
+            <div class="metric-foot"><span class="metric-hint" id="hwNitroHint">pacote e licença</span></div>
+          </article>
+        </div>
+        <div id="hwDetalhes" style="margin-top:10px; font-size:.8rem; line-height:1.6; color:var(--text-muted, #9aa4b2); white-space:pre-line;"></div>
+        <div id="hwNitroAviso" hidden style="margin-top:8px; padding:8px 10px; border-radius:10px; font-size:.8rem; line-height:1.5; background:rgba(240,168,0,.12); border:1px solid rgba(240,168,0,.35); color:#f0c36d;"></div>
+      </section>
+      <!-- ===== Fim painel Hardware/NitroSense ===== -->
       <div id="aprovacoesPendentes" hidden data-aba="inicio seguranca"></div>
       <!-- NOVO: Painel Canva Chat -->
       <div class="dashboard" id="dashboardCanva" data-aba="canva">
@@ -1300,6 +1338,9 @@
             ["🛡️ Checklist de segurança", "Com base no status abaixo (Defender, firewall, atualizações, TPM/Secure Boot, contas), monte um checklist de segurança do meu PC com o que está OK, o que precisa de atenção e como corrigir:\n\n[cole aqui o status]", "", { kind: "prompt" }],
             ["📜 Revisar script PowerShell", "Revise o script PowerShell abaixo. Explique o que ele faz linha a linha, aponte riscos (comandos destrutivos, downloads, alterações no registro) e sugira melhorias. Não execute nada:\n\n[cole aqui o script]", "", { kind: "prompt" }],
             ["🔋 Analisar relatório de bateria", "Analise o relatório de bateria abaixo (powercfg /batteryreport). Diga a saúde atual da bateria comparando capacidade de projeto e capacidade total, e se já vale a pena trocar:\n\n[cole aqui o relatório]", "", { kind: "prompt" }],
+            ["Codex: Mapear projeto", "Examine [caminho do projeto] antes de editar. Resuma a estrutura, os pontos de entrada, como executar os testes e os riscos principais. Não altere arquivos.", "", { kind: "prompt" }],
+            ["Codex: Implementar recurso", "No projeto [caminho], implemente [recurso]. Primeiro identifique os arquivos relevantes; depois faça a menor alteração coerente com os padrões existentes. Execute testes adequados e resuma alterações, resultados e limitações.", "", { kind: "prompt" }],
+            ["Codex: Criar Modelfile", "Proponha um Modelfile do Ollama para [objetivo] usando [modelo base]. Explique FROM, SYSTEM e os parâmetros escolhidos. Mostre como criar e testar o modelo, sem executar comandos.", "", { kind: "prompt" }],
             ["🧩 Avaliar extensões e plugins", "Avalie a lista de extensões/plugins abaixo (navegador, VS Code, Notepad++). Aponte as desnecessárias, as duplicadas e as que podem ser um risco de privacidade ou desempenho:\n\n[cole aqui a lista]", "", { kind: "prompt" }],
           ],
         },
@@ -1337,6 +1378,7 @@
           id: "cat-9router-skills",
           label: "🧩 Skills 9Router",
           cmds: [
+            ["Busca de duplicados (local)", "", "", { kind: "local-tool", desc: "Compara por tamanho e SHA-256; não move ou apaga. Limite: 64 MiB; não detecta semelhanças." }],
             ["Grok 4.7 (gcli) — padrão", "gcli/grok-4.7", "", { kind: "9router-model", desc: "Grok via Gemini CLI no 9Router. Modelo padrão do provider." }],
             ["Grok 4.7 (xAI)", "xai/grok-4.7", "", { kind: "9router-model", desc: "Grok direto pela xAI, roteado pelo 9Router." }],
             ["Grok 4.7 (cu)", "cu/grok-4.7", "", { kind: "9router-model", desc: "Grok via provedor cu no 9Router." }],
@@ -1609,6 +1651,14 @@
         ${url ? `<a class="btn btn-run" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">🔗 Abrir repositório</a>` : ""}
       </div>
     </div>`;
+            return;
+          }
+          if (meta && meta.kind === "local-tool") {
+            cards += `<div class="cmd-card cmd-card-web">
+              <h4>${title}</h4>
+              <p class="web-card-desc">${escapeHtml(meta.desc || "")}</p>
+              <div class="btn-row"><a class="btn btn-run" href="/duplicatas.html" target="_blank" rel="noopener noreferrer">Abrir busca</a></div>
+            </div>`;
             return;
           }
           if (meta && meta.kind === "9router-model") {
@@ -3776,6 +3826,184 @@
         attachContext: () => {},
         addMemory: async () => {},
       };
+    </script>
+    <!-- ===== Painel Hardware/NitroSense: polling próprio e ações por id ===== -->
+    <script>
+    (function () {
+      "use strict";
+      var HW = { sensorTimer: null, nitroTimer: null, sensorBusy: false, nitroBusy: false, rotaAusente: false };
+
+      function $(id) { return document.getElementById(id); }
+      function setText(id, value) { var el = $(id); if (el) el.textContent = (value === null || value === undefined || value === "") ? "--" : String(value); }
+      function toast(msg, cor) { try { if (typeof showToast === "function") showToast(msg, cor); } catch (e) { /* toast opcional */ } }
+      function headers(extra) {
+        var h = { "Content-Type": "application/json", "X-Mestre-Client": "v10-web" };
+        if (extra) Object.keys(extra).forEach(function (k) { h[k] = extra[k]; });
+        return h;
+      }
+      function httpError(res, data) {
+        var e = new Error((data && (data.error || data.mensagem)) || ("HTTP " + res.status));
+        e.status = res.status; e.data = data || {}; return e;
+      }
+      async function getJSON(url) {
+        var res = await fetch(url, { headers: headers(), cache: "no-store" });
+        var data = await res.json().catch(function () { return {}; });
+        if (!res.ok) throw httpError(res, data);
+        return data;
+      }
+      async function postJSON(url, body) {
+        var res = await fetch(url, { method: "POST", headers: headers(), body: JSON.stringify(body || {}) });
+        var data = await res.json().catch(function () { return {}; });
+        if (!res.ok) throw httpError(res, data);
+        return data;
+      }
+      function setBar(id, pct) { var b = $(id); if (b) b.style.width = Math.max(0, Math.min(100, Number(pct) || 0)) + "%"; }
+
+      function marcarRotasAusentes() {
+        if (HW.rotaAusente) return;
+        HW.rotaAusente = true;
+        var h = $("hwTempHint");
+        if (h) h.textContent = "Rota nova ausente — reinicie o launcher (:7777).";
+        var d = $("hwDetalhes");
+        if (d) d.textContent = "Este painel usa as rotas novas /api/hardware/sensores e /api/nitrosense/*. Com um launcher antigo ainda em execução, reinicie-o (scripts/reiniciar-launcher.ps1) e recarregue a página.";
+      }
+
+      function renderSensores(d) {
+        if (!d) return;
+        var temps = (d.grupos && d.grupos.temperatura) || [];
+        var fans = (d.grupos && d.grupos.fan) || [];
+        var loads = (d.grupos && d.grupos.carga) || [];
+        var tMax = (d.resumo && d.resumo.temperaturaMaxC != null) ? d.resumo.temperaturaMaxC : (temps[0] ? temps[0].valor : null);
+
+        setText("hwTemp", tMax != null ? (Math.round(tMax * 10) / 10) + " °C" : "—");
+        var tHint = $("hwTempHint");
+        if (tHint) tHint.textContent = temps.length ? (temps[0].nome + (temps.length > 1 ? " · +" + (temps.length - 1) : "")) : "sem temperatura (use LibreHardwareMonitor)";
+
+        var fan0 = fans[0];
+        setText("hwFan", fan0 && fan0.valor != null ? Math.round(fan0.valor) + " RPM" : (fans.length ? fans.length + " fan(s)" : "—"));
+        var fHint = $("hwFanHint");
+        if (fHint) fHint.textContent = fans.length ? fans.slice(0, 3).map(function (f) { return f.nome; }).join(" · ") : "ventoinha não reportada (LHM como admin)";
+
+        var cpu = d.cpuLoadPercent;
+        if (cpu == null) {
+          var cpuLoad = loads.find(function (l) { return /cpu|processador/i.test(l.nome || ""); });
+          cpu = cpuLoad ? cpuLoad.valor : null;
+        }
+        setText("hwCpu", cpu != null ? Math.round(cpu) + "%" : "—");
+        setBar("hwCpuBar", cpu || 0);
+
+        var motor = $("hwMotor");
+        if (motor) motor.textContent = "sensores: " + (d.motor || (d.disponivel ? "WMI" : "indisponível")) + " · " + (d.sensores ? d.sensores.length : 0);
+
+        var linhas = [];
+        temps.slice(0, 5).forEach(function (t) { linhas.push("🌡️ " + t.nome + ": " + t.valor + " °C"); });
+        fans.slice(0, 4).forEach(function (f) { linhas.push("🌀 " + f.nome + ": " + Math.round(f.valor) + " RPM"); });
+        (d.orientacao || []).forEach(function (o) { linhas.push("ℹ️ " + o); });
+        (d.avisos || []).forEach(function (a) { linhas.push("⚠️ " + a); });
+        var det = $("hwDetalhes");
+        if (det && linhas.length) det.textContent = linhas.join("\n");
+      }
+
+      function renderNitro(d) {
+        if (!d) return;
+        var app = d.app || {};
+        var versao = app.versao ? String(app.versao).replace(/\.0$/, "") : null;
+        setText("hwNitro", app.instalado ? ("v" + (versao || "?")) : "Ausente");
+        var nLic = (d.licencas || []).length;
+        var hint = $("hwNitroHint");
+        if (hint) hint.textContent = app.instalado
+          ? ((app.emExecucao ? "aberto" : "fechado") + " · " + nLic + " licença(s) CLiP")
+          : "não instalado · botão mostra a Store";
+        var av = $("hwNitroAviso");
+        var msgs = (d.avisos || []).slice();
+        if (av) {
+          if (msgs.length) { av.hidden = false; av.textContent = "⚠️ " + msgs.join("  "); }
+          else { av.hidden = true; av.textContent = ""; }
+        }
+      }
+
+      async function refreshSensores(manual) {
+        if (HW.sensorBusy) return;
+        HW.sensorBusy = true;
+        try {
+          var d = await getJSON("/api/hardware/sensores");
+          renderSensores(d);
+        } catch (e) {
+          if (e.status === 404) marcarRotasAusentes();
+          else if (manual) toast("Falha ao ler sensores: " + e.message, "#f0a800");
+        } finally {
+          HW.sensorBusy = false;
+          clearTimeout(HW.sensorTimer);
+          HW.sensorTimer = setTimeout(function () { refreshSensores(false); }, document.hidden ? 20000 : 8000);
+        }
+      }
+
+      async function refreshNitro(manual) {
+        if (HW.nitroBusy) return;
+        HW.nitroBusy = true;
+        try {
+          var d = await getJSON("/api/nitrosense/status");
+          renderNitro(d);
+        } catch (e) {
+          if (e.status === 404) marcarRotasAusentes();
+          else if (manual) toast("Falha no status do NitroSense: " + e.message, "#f0a800");
+        } finally {
+          HW.nitroBusy = false;
+          clearTimeout(HW.nitroTimer);
+          HW.nitroTimer = setTimeout(function () { refreshNitro(false); }, document.hidden ? 120000 : 45000);
+        }
+      }
+
+      window.hwRefresh = function () { refreshSensores(true); refreshNitro(true); };
+
+      window.nitroAbrir = async function () {
+        var btn = $("btnNitroAbrir");
+        if (btn) btn.disabled = true;
+        toast("🎮 Enviando pedido para abrir o NitroSense…", "#00d4ff");
+        try {
+          var sub = await postJSON("/run", { id: "nitrosense_abrir", confirmado: true });
+          if (!sub.jobId) throw new Error(sub.output || "O launcher não aceitou o comando.");
+          var deadline = Date.now() + 60000, st = null;
+          while (Date.now() < deadline) {
+            await new Promise(function (r) { setTimeout(r, 900); });
+            st = await getJSON("/run-status?id=" + encodeURIComponent(sub.jobId));
+            if (st.state !== "running") break;
+          }
+          if (st && st.success === true) {
+            toast("✅ NitroSense iniciado", "#2ea043");
+            refreshNitro(false);
+          } else {
+            var saida = (st && st.output) ? String(st.output).split("\n").filter(Boolean).pop() : "não confirmado";
+            toast("⚠️ " + String(saida).slice(0, 140), "#f0a800");
+          }
+        } catch (e) {
+          if (e.status === 404) marcarRotasAusentes();
+          toast("❌ Não foi possível abrir o NitroSense: " + (e.data && e.data.output ? e.data.output : e.message), "#f85149");
+        } finally {
+          if (btn) btn.disabled = false;
+        }
+      };
+
+      window.nitroBackup = async function () {
+        var btn = $("btnNitroBackup");
+        if (btn) btn.disabled = true;
+        try {
+          var r = await postJSON("/api/nitrosense/backup", {});
+          toast("💾 Backup: " + (r.quantidade || 0) + " licença(s) em " + r.destino, "#2ea043");
+          refreshNitro(false);
+        } catch (e) {
+          if (e.status === 404) marcarRotasAusentes();
+          else toast("❌ Backup não feito: " + ((e.data && e.data.mensagem) || e.message), "#f85149");
+        } finally {
+          if (btn) btn.disabled = false;
+        }
+      };
+
+      if ($("hardwarePanel")) {
+        refreshSensores(false);
+        refreshNitro(false);
+      }
+    })();
     </script>
     <!-- Módulo de Diagnóstico de Rede (Casa5G Dashboard integrado) -->
     <script src="rede-dashboard.js" defer></script>

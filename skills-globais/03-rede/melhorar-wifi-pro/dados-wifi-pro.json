@@ -1,0 +1,90 @@
+{
+  "meta": {
+    "geradoEm": "2026-12-28T01:16:36",
+    "host": "NITRO",
+    "script": "C:\\Users\\Jeanc\\Mestre-do-PC\\skills-globais\\03-rede\\melhorar-wifi-pro\\melhorar-wifi-pro.ps1",
+    "versao": "2.0.0",
+    "interface": "Wi-Fi",
+    "somenteLeitura": true
+  },
+  "current": {
+    "ssid": "Casa_5G",
+    "bssid": "6c:d8:19:fe:ac:dc",
+    "band": "5 GHz",
+    "channel": 149,
+    "signal_percent": 57,
+    "rx_mbps": 432,
+    "tx_mbps": 288,
+    "radio": "802.11ax",
+    "auth_mode": "WPA2-Personal",
+    "cipher": null,
+    "connection_mode": "Conexão Automática",
+    "rssi_estimado_dbm": -72.0
+  },
+  "driver": {
+    "nome": "Killer(R) Wi-Fi 6 AX1650i 160MHz Wireless Network Adapter (201NGW)",
+    "versao": "24.70.0.3",
+    "data": "2026-07-29",
+    "fonte": "Get-NetAdapter"
+  },
+  "neighbors": {
+    "totalBssids": 1,
+    "porCanal": [
+      {
+        "canal": 149,
+        "bssids": 1
+      }
+    ]
+  },
+  "latency": {
+    "gateway": "192.168.1.1",
+    "amostras": 4,
+    "respostas": 4,
+    "media_ms": 1.2,
+    "max_ms": 2.0,
+    "perda_pct": 0.0
+  },
+  "security": {
+    "autenticacao": "WPA2-Personal",
+    "cifra": null,
+    "pmf_suporte": "Sim",
+    "nivel": "ok",
+    "alertas": [
+      "WPA2-Personal adequado; se roteador e clientes suportarem, considere WPA2/WPA3 transicional ou WPA3 (protege contra offline dictionary attack).",
+      "Adaptador suporta PMF (802.11w): ative \"Protected Management Frames\" no roteador para mitigar deauth attacks.",
+      "Desative WPS no roteador (PIN brute-force). Nenhuma senha foi lida ou gravada por este script."
+    ]
+  },
+  "recommendations": [
+    {
+      "id": "canal",
+      "prioridade": "media",
+      "titulo": "Canal: 149 -> 153",
+      "detalhe": "Sugerido 153. Canal 149 tem 1 BSSID(s); canal 153 tem 0. Aplique no roteador."
+    },
+    {
+      "id": "largura",
+      "prioridade": "info",
+      "titulo": "Largura: 80 MHz",
+      "detalhe": "Canal 149-165 comporta no maximo 80 MHz (a faixa so tem 100 MHz uteis). Largura atual estimada: provavel 80 MHz (2 streams, estimativa pela taxa)."
+    },
+    {
+      "id": "sinal",
+      "prioridade": "alta",
+      "titulo": "Sinal fraco (57%)",
+      "detalhe": "Aproxime o PC do roteador, remova obstaculos ou reposicione antenas; sinal baixo derruba MCS e throughput."
+    },
+    {
+      "id": "seguranca",
+      "prioridade": "info",
+      "titulo": "Seguranca: sem risco critico",
+      "detalhe": "WPA2-Personal adequado; se roteador e clientes suportarem, considere WPA2/WPA3 transicional ou WPA3 (protege contra offline dictionary attack). Adaptador suporta PMF (802.11w): ative \"Protected Management Frames\" no roteador para mitigar deauth attacks. Desative WPS no roteador (PIN brute-force). Nenhuma senha foi lida ou gravada por este script."
+    },
+    {
+      "id": "driver",
+      "prioridade": "info",
+      "titulo": "Driver 24.70.0.3",
+      "detalhe": "Fonte: Get-NetAdapter. Status: serie 24.x (heuristica: recente). Em caso de instabilidade, baixe o driver mais recente do fabricante (Intel/Killer)."
+    }
+  ]
+}

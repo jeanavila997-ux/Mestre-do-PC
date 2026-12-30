@@ -1,0 +1,18 @@
+{
+  "id": "etapa-07",
+  "ordem": 7,
+  "titulo": "Relatorio consolidado antes/depois",
+  "objetivo": "Consolidar as saidas das etapas 1-6 em um relatorio final legivel, com metricas comparativas e pendencias que exigem decisao do Jean.",
+  "risco": "baixo",
+  "requer_admin": false,
+  "depende_de": ["etapa-01", "etapa-02", "etapa-03", "etapa-04", "etapa-05", "etapa-06"],
+  "prompt": "Leia todos os arquivos de C:\\Users\\Jeanc\\Mestre-do-PC\\planos\\2026-12-28-ambiente-wifi\\saidas\\ e gere saidas/RELATORIO-FINAL.md em pt-BR com: (1) Resumo executivo de ate 8 linhas; (2) Tabela de espaco em disco antes/depois por volume (C:, D:); (3) RAM: conclusao da etapa 2; (4) Wi-Fi: tabela das coletas e decisao final de canal/largura/seguranca; (5) Lista de pendencias que exigem APROVACAO do Jean (ex.: exclusao de pastas suspeitas em D:, desfragmentacao do HDD, Windows.old via cleanmgr interativo); (6) Lista de erros encontrados em qualquer etapa, sem omitir falhas. NAO execute nenhuma acao corretiva nesta etapa — apenas consolidacao. Ao final, responda com o caminho do relatorio e as 3 pendencias mais importantes.",
+  "criterios_aceitacao": [
+    "RELATORIO-FINAL.md criado cobrindo todas as etapas",
+    "Pendencias separadas claramente para aprovacao humana",
+    "Erros das etapas anteriores reportados fielmente"
+  ],
+  "rollback": "Nao se aplica (leitura/escrita de relatorio).",
+  "estimativa_tokens": { "input": 20000, "output": 2000 },
+  "modelo_sugerido": "claude-haiku-5-5 | glm-4.7-flash"
+}

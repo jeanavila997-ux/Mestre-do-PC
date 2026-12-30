@@ -1,0 +1,18 @@
+{
+  "id": "etapa-02",
+  "ordem": 2,
+  "titulo": "Diagnostico de memoria, pagefile e inicializacao (somente leitura)",
+  "objetivo": "Avaliar pressao de RAM (16 GB) e impacto da GPU RTX 3050 (4 GB dedicados + 8 GB compartilhados) sem alterar nada.",
+  "risco": "baixo",
+  "requer_admin": false,
+  "depende_de": [],
+  "prompt": "Tarefa SOMENTE LEITURA no PC NITRO (i5-11400H, 16 GB RAM). Execute: (1) Get-CimInstance Win32_OperatingSystem | select FreePhysicalMemory, TotalVisibleMemorySize para RAM livre/total. (2) Get-CimInstance Win32_PageFileUsage e Win32_ComputerSystem (AutomaticManagedPagefile) — NAO altere pagefile. (3) Top 10 processos por WorkingSet64 (Get-Process | sort WorkingSet64 -Desc | select -First 10 Name, Id, WorkingSet64). (4) Get-CimInstance Win32_StartupCommand para programas de inicializacao (listar apenas). (5) Contadores de memoria: Get-Counter '\\Memory\\Available MBytes', '\\Memory\\% Committed Bytes In Use' (1 amostra cada). Salve em saidas/etapa-02.json com: ram_livre_mb, ram_total_mb, committed_pct, pagefile{}, top_processos[], startup[]. Resumo final: diga se ha pressao de memoria (livre < 2 GB ou committed > 85%) e liste 3 programas de startup candidatos a revisao (apenas sugerir, NAO desativar).",
+  "criterios_aceitacao": [
+    "saidas/etapa-02.json criado e valido",
+    "Nenhuma alteracao de pagefile, processo ou startup",
+    "Conclusao explicita sobre pressao de RAM"
+  ],
+  "rollback": "Nao se aplica (leitura).",
+  "estimativa_tokens": { "input": 10000, "output": 1500 },
+  "modelo_sugerido": "claude-haiku-5-5 | glm-4.7-flash"
+}

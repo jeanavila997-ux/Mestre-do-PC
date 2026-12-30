@@ -1,0 +1,18 @@
+{
+  "id": "etapa-05",
+  "ordem": 5,
+  "titulo": "Wi-Fi: baseline e plano de melhoria com a skill melhorar-wifi-pro",
+  "objetivo": "Estabelecer baseline Wi-Fi com a nova skill e gerar plano de ajuste de roteador. Contexto medido em 2026-12-28: canal 149 (5 GHz), sinal oscilando 57-81%, Rx 432-576/Tx 288 Mbps, latencia ao gateway 1-1.2 ms com 0% perda, WPA2-Personal, driver Killer AX1650i 24.70.0.3.",
+  "risco": "baixo",
+  "requer_admin": false,
+  "depende_de": [],
+  "prompt": "Execute a skill melhorar-wifi-pro do Mestre do PC: pwsh -NoProfile -File C:\\Users\\Jeanc\\Mestre-do-PC\\skills-globais\\03-rede\\melhorar-wifi-pro\\melhorar-wifi-pro.ps1 -GenerateDashboard (script 100% leitura; nao altere nada no PC). Rode 3 coletas com 5 min de intervalo para avaliar a oscilacao de sinal observada (57-81%). Copie os JSONs para saidas/etapa-05-coleta-1.json, -2 e -3. Depois produza saidas/etapa-05-plano.md com: (1) tabela das 3 coletas (sinal, Rx/Tx, latencia, perda); (2) recomendacao de canal (atual 149 com 1 vizinho no mesmo canal — manter, salvo nova congestao); (3) avaliacao de 160 MHz: somente viavel migrando para canais 36-48 (centro 50) se o roteador suportar 160 MHz; NUNCA sugerir 160 MHz no canal 149; (4) seguranca: sugerir ao usuario ativar PMF (802.11w) e WPA2/WPA3 transicional no roteador e desativar WPS — mudancas feitas pelo USUARIO no painel do roteador, nao pelo agente; (5) se sinal < 60% persistir, recomendar reposicionamento fisico do PC/roteador. NAO execute nenhuma alteracao de rede no Windows (proibido netsh set, DNS, resets).",
+  "criterios_aceitacao": [
+    "3 coletas salvas e consistentes",
+    "Plano MD com recomendacao clara de canal/largura/seguranca",
+    "Nenhuma alteracao de configuracao de rede executada"
+  ],
+  "rollback": "Nao se aplica (leitura).",
+  "estimativa_tokens": { "input": 12000, "output": 2500 },
+  "modelo_sugerido": "claude-haiku-5-5 | glm-4.7-flash"
+}

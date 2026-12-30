@@ -15,6 +15,7 @@ import { checkPromptInjection } from "../mcp-server/security.js";
 import { auditLog, AuditLevel } from "../mcp-server/audit-logger.js";
 import { handleApiRoute } from "./chat-integrado/api-routes.js";
 import { handleUserLibraryRoutes } from "./chat-integrado/user-library-routes.js";
+import { handleHardwareRoutes } from "./hardware-routes.js";
 import { loadOperationRegistry, clearOperationRegistryCache } from "./operation-registry.js";
 import { loadUsageCounts, recordOperationRun } from "./operation-usage.js";
 import { envolverComando, resultadoDoCodigo, RESULTADO, LIMITE_LINHA_COMANDO } from "./ps-job.js";
@@ -1041,6 +1042,13 @@ function guardLocalModelPull(body) {
     // ── Memória, biblioteca e personas do Chat Integrado ────────
     if (path === "/api/user-library" || path.startsWith("/api/user-library/")) {
       const handled = await handleUserLibraryRoutes(req, res, url, { isAuthorized, allowedOrigin });
+      if (handled) return;
+    }
+
+    // ── Hardware/NitroSense: sensores ao vivo, status de licença e backup ──
+    // Montado ANTES do catch-all /api/* do chat-integrado (que responde 404).
+    if (path.startsWith("/api/hardware") || path.startsWith("/api/nitrosense")) {
+      const handled = await handleHardwareRoutes(req, res, url, { isAuthorized, allowedOrigin });
       if (handled) return;
     }
 

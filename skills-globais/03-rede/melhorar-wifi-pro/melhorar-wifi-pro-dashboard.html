@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Wi-Fi PRO — Mestre do PC</title>
+<style>
+:root { --bg:#050b12; --panel:#0b1520; --line:#1c3347; --text:#e8f1f8; --muted:#8aa0b5; --cyan:#00d4ff; --radius:14px; }
+* { box-sizing:border-box; } body { margin:0; font-family:system-ui, sans-serif; background:var(--bg); color:var(--text); }
+.wrap { max-width:1100px; margin:0 auto; padding:2rem; }
+.kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:.85rem; margin:1rem 0; }
+.kpi { background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); padding:1rem; }
+.kpi strong { color:var(--cyan); display:block; font-size:.85rem; margin-bottom:.4rem; }
+.kpi .value { font-family:ui-monospace,monospace; font-size:1.6rem; }
+.rec { background:var(--panel); border-left:4px solid var(--cyan); padding:.8rem; margin:.5rem 0; border-radius:0 var(--radius) var(--radius) 0; }
+.tag { color:var(--muted); font-size:.75rem; margin-left:.5rem; text-transform:uppercase; }
+footer { margin-top:2rem; color:var(--muted); font-size:.85rem; border-top:1px solid var(--line); padding-top:1rem; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Wi-Fi PRO — diagnostico local</h1>
+<div class="kpis">
+<div class="kpi"><strong>Sinal</strong><div class="value">57%</div></div>
+<div class="kpi"><strong>Taxa Rx</strong><div class="value">432 Mbps</div></div>
+<div class="kpi"><strong>Taxa Tx</strong><div class="value">288 Mbps</div></div>
+<div class="kpi"><strong>Canal</strong><div class="value">149</div></div>
+<div class="kpi"><strong>Latencia gateway</strong><div class="value">1.2 ms (perda 0%)</div></div>
+</div>
+<p><strong>SSID:</strong> Casa_5G · <strong>Banda:</strong> 5 GHz · <strong>Radio:</strong> 802.11ax</p>
+<p><strong>Seguranca:</strong> WPA2-Personal /  — nivel ok · <strong>Driver:</strong> Killer(R) Wi-Fi 6 AX1650i 160MHz Wireless Network Adapter (201NGW) 24.70.0.3</p>
+<h2>Recomendacoes</h2>
+<div class='rec'><strong>Canal: 149 -&gt; 153</strong> <span class='tag'>media</span><p>Sugerido 153. Canal 149 tem 1 BSSID(s); canal 153 tem 0. Aplique no roteador.</p></div>
+<div class='rec'><strong>Largura: 80 MHz</strong> <span class='tag'>info</span><p>Canal 149-165 comporta no maximo 80 MHz (a faixa so tem 100 MHz uteis). Largura atual estimada: provavel 80 MHz (2 streams, estimativa pela taxa).</p></div>
+<div class='rec'><strong>Sinal fraco (57%)</strong> <span class='tag'>alta</span><p>Aproxime o PC do roteador, remova obstaculos ou reposicione antenas; sinal baixo derruba MCS e throughput.</p></div>
+<div class='rec'><strong>Seguranca: sem risco critico</strong> <span class='tag'>info</span><p>WPA2-Personal adequado; se roteador e clientes suportarem, considere WPA2/WPA3 transicional ou WPA3 (protege contra offline dictionary attack). Adaptador suporta PMF (802.11w): ative &quot;Protected Management Frames&quot; no roteador para mitigar deauth attacks. Desative WPS no roteador (PIN brute-force). Nenhuma senha foi lida ou gravada por este script.</p></div>
+<div class='rec'><strong>Driver 24.70.0.3</strong> <span class='tag'>info</span><p>Fonte: Get-NetAdapter. Status: serie 24.x (heuristica: recente). Em caso de instabilidade, baixe o driver mais recente do fabricante (Intel/Killer).</p></div>
+
+<footer>Gerado em 2026-12-28T01:16:36 · Host NITRO · Script v2.0.0 (somente leitura). SSID/BSSID podem revelar localizacao; anonize antes de compartilhar.</footer>
+</div>
+</body>
+</html>

@@ -1,0 +1,10 @@
+{
+  "customized_flags": {},
+  "enabled_flags": [
+    "devtools-instrumentation-breakpoints@1",
+    "devtools-protocol-monitor@1",
+    "edge-ai-explain-devtools@1",
+    "edge-devtools-symbol-server-extension@1",
+    "edge-devtools-uncaught-exception@1"
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "plano": "Diagnostico e otimizacao do ambiente — PC NITRO",
+  "criado_em": "2026-12-28",
+  "autor": "OpenCode (planejamento)",
+  "executor_alvo": "agente de baixo custo (Claude Haiku 5.5 ou GLM Flash)",
+  "hardware_referencia": {
+    "cpu": "i5-11400H", "ram_gb": 16, "gpu": "RTX 3050 Laptop 4GB",
+    "C": "SSD 475.2 GB (172.5 usados / 302.7 livres)",
+    "D": "HDD 931.5 GB 'Dados' (33.1 usados / 898.4 livres)",
+    "E": "pendrive FAT32 7.4 GB (ebooks EPUB)"
+  },
+  "regras_globais": [
+    "Executar as etapas EM ORDEM, uma por vez; nao paralelizar comandos de sistema.",
+    "NUNCA apagar nada fora do escopo explicito da etapa; nada em Downloads/Documentos/Desktop pessoais.",
+    "NUNCA esvaziar a Lixeira, desabilitar Defender ou criar exclusoes.",
+    "Toda etapa de escrita exige relatorio previo do que sera alterado e confirmacao registrada no log da etapa.",
+    "Comandos de leitura podem rodar livremente; comandos de escrita so os listados na etapa.",
+    "Launcher Mestre: usar http://127.0.0.1:7777 (nunca localhost).",
+    "Se qualquer comando falhar, registrar o erro e NAO tentar variante destrutiva; pular para o relatorio.",
+    "Salvar saidas de cada etapa em C:\\Users\\Jeanc\\Mestre-do-PC\\planos\\2026-12-28-ambiente-wifi\\saidas\\"
+  ],
+  "etapas": [
+    { "arquivo": "etapa-01-inventario-disco-c.json", "ordem": 1, "risco": "baixo" },
+    { "arquivo": "etapa-02-memoria-startup.json", "ordem": 2, "risco": "baixo" },
+    { "arquivo": "etapa-03-limpeza-update-insider.json", "ordem": 3, "risco": "medio" },
+    { "arquivo": "etapa-04-revisao-pastas-suspeitas-d.json", "ordem": 4, "risco": "baixo" },
+    { "arquivo": "etapa-05-wifi-antes-depois.json", "ordem": 5, "risco": "baixo" },
+    { "arquivo": "etapa-06-saude-armazenamento.json", "ordem": 6, "risco": "baixo" },
+    { "arquivo": "etapa-07-relatorio-consolidado.json", "ordem": 7, "risco": "baixo" }
+  ],
+  "estimativa_tokens_total": { "input": 100000, "output": 15000, "observacao": "faixa 70-150k in / 10-25k out dependendo do volume dos outputs de ferramenta" }
+}

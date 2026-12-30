@@ -1,0 +1,18 @@
+{
+  "id": "etapa-06",
+  "ordem": 6,
+  "titulo": "Saude do armazenamento: SMART, TRIM no SSD e analise do HDD",
+  "objetivo": "Verificar saude do SSD C: (476.9 GB) e HDD D: (931.5 GB); executar apenas TRIM no SSD e analise (nao desfragmentacao cega).",
+  "risco": "baixo",
+  "requer_admin": true,
+  "depende_de": ["etapa-01"],
+  "prompt": "No PC NITRO: (1) Get-PhysicalDisk | select FriendlyName, MediaType, HealthStatus, OperationalStatus e Get-StorageReliabilityCounter para SSD e HDD (leitura; registre Wear/PowerOnHours se disponivel). (2) TRIM apenas no SSD: Optimize-Volume -DriveLetter C -ReTrim -Verbose (seguro, rotina). (3) NAO desfragmente o SSD. Para o HDD D:: rode apenas a ANALISE (Optimize-Volume -DriveLetter D -Analyze -Verbose); so proponha desfragmentacao se fragmentacao > 10% — neste caso NAO execute, apenas registre como recomendacao para aprovacao. (4) Confirme que TRIM esta habilitado no Windows: fsutil behavior query DisableDeleteNotify (0 = habilitado; NAO altere se estiver 1, apenas registre). Salve saidas/etapa-06.json com: discos[], trim_executado, fragmentacao_d_pct, trim_habilitado, recomendacoes[].",
+  "criterios_aceitacao": [
+    "SMART de ambos os discos registrado",
+    "TRIM executado somente em C: (SSD)",
+    "HDD apenas analisado; desfragmentacao nao executada sem aprovacao"
+  ],
+  "rollback": "Nao se aplica (TRIM e analise sao nao destrutivos).",
+  "estimativa_tokens": { "input": 10000, "output": 1500 },
+  "modelo_sugerido": "claude-haiku-5-5 | glm-4.7-flash"
+}

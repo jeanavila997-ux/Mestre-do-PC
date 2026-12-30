@@ -1,0 +1,18 @@
+{
+  "id": "etapa-04",
+  "ordem": 4,
+  "titulo": "Revisao das pastas de nomes truncados em D: (investigacao, sem exclusao)",
+  "objetivo": "Identificar origem das pastas suspeitas do HDD D: ('d','eron','f','ides','ippings','ompts','pilot','rmatting','venturer','Nova pasta' etc.), possivelmente criadas por script com bug de substring.",
+  "risco": "baixo",
+  "requer_admin": false,
+  "depende_de": [],
+  "prompt": "Tarefa de INVESTIGACAO somente leitura no HDD D:. NAO apague nem renomeie nada. (1) Para cada pasta de D:\\ com nome curto/estranho (lista: d, eron, f, ides, ippings, ompts, pilot, rmatting, venturer, 'Nova pasta', 'nfiguracoes da conta _ Meta_files', 'zer login nas Contas do Google_files'), colete: nome completo real (pode haver caracteres ocultos — exiba tambem em formato [regex]::Escape e codigos unicode do nome), data de criacao/modificacao, quantidade de arquivos, tamanho total e os 3 primeiros arquivos internos. (2) Hipotese a testar: nomes sugerem substring de palavras maiores ('Prompts'->'ompts', 'Copilot'->'pilot', 'Formatting'->'rmatting', 'Adventurer'->'venturer'); verifique se ha scripts .ps1/.py/.js recentes em D:\\ ou no repo Mestre-do-PC que criam pastas com nomes derivados (procure por 'New-Item'/'mkdir' com Substring nos repos do usuario). (3) Verifique tambem D:\\DeliveryOptimization e D:\\WUDownloadCache (cache de update redirecionado — nao e suspeito). Salve em saidas/etapa-04.json: pastas[{nome, nome_escapado, criada_em, arquivos, tamanho_mb, amostras[], provavel_origem, recomendacao}] com recomendacao por pasta: 'manter' | 'candidata_a_exclusao_apos_aprovacao'. Resumo final em ate 10 linhas.",
+  "criterios_aceitacao": [
+    "Nenhuma exclusao/renomeacao executada",
+    "Todas as pastas suspeitas catalogadas com tamanho e amostra de conteudo",
+    "Recomendacao individual por pasta"
+  ],
+  "rollback": "Nao se aplica (leitura).",
+  "estimativa_tokens": { "input": 18000, "output": 2500 },
+  "modelo_sugerido": "claude-haiku-5-5 | glm-4.7-flash"
+}

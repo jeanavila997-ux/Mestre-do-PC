@@ -900,6 +900,14 @@
       "description": "Abre pasta do projeto."
     },
     {
+      "id": "nitrosense_abrir",
+      "title": "Abrir Acer NitroSense",
+      "category": "Sistema",
+      "destructive": false,
+      "command": "$aumidFixo = 'AcerIncorporated.NitroSenseV31_48frkmn4z8aw4!App'; $p = Get-AppxPackage -Name '*NitroSense*' | Select-Object -First 1; if (-not $p) { Write-Host 'NitroSense nao instalado para este usuario. Instale pela Microsoft Store: https://apps.microsoft.com/detail/9PB76B51CG27' -ForegroundColor Yellow; exit 0 }; $aumid = $aumidFixo; try { $m = Get-AppxPackageManifest -Package $p -ErrorAction Stop; $ids = @($m.Package.Applications.Application | ForEach-Object { [string]$_.Id }); if ($ids.Count -gt 0) { $id = if ($ids -contains 'App') { 'App' } else { $ids[0] }; $aumid = $p.PackageFamilyName + '!' + $id } } catch { }; Start-Process ('shell:AppsFolder' + [IO.Path]::DirectorySeparatorChar + $aumid); Write-Host ('NitroSense iniciado: ' + $p.PackageFullName + ' [' + $aumid + ']') -ForegroundColor Green",
+      "description": "Abre o Acer NitroSense pelo AUMID do pacote Appx. Detecta o Application Id no manifesto (robusto a updates de versao) e usa o AUMID conhecido como fallback; se nao estiver instalado, mostra o link da Microsoft Store."
+    },
+    {
       "id": "abrir_pasta_de_logs",
       "title": "Abrir pasta de logs",
       "category": "Limpeza",

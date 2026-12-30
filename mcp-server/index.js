@@ -33,6 +33,12 @@ import {
 } from "./tools/browser-sw-cdp.js";
 import { validateScope, enforceScopeGate, stripScopeArgs } from "./tools/scope-validate.js";
 import { listLabHosts, labHostStatus, listScopeFiles } from "./tools/wifi-labhost.js";
+import {
+  diagnostico as nitrosenseDiagnostico,
+  backupLicencas as nitrosenseBackup,
+  prepararRestauracao as nitrosensePrepararRestauracao,
+} from "./tools/nitrosense.js";
+import { coletarSensores } from "./tools/pc-sensores.js";
 
 import { isLocalMcpEnabled, refreshLocalMcpTokenFromFile } from "./auth/local-token.js"; // força carga de .env.local e expõe o token
 import { assertPublicWebhookUrl } from "./security/webhook-url.js";
@@ -1567,6 +1573,54 @@ const EXTRA_TOOLS = [
       required: [],
     },
   },
+  {
+    name: "nitrosense_status",
+    description: "Diagnostico do Acer NitroSense neste PC: pacote Appx/versao/AUMID e processo em execucao, licencas CLiP OEM/Offline/Machine em ClipSVC\\Archive\\Apps (ProductID 9PB76B51CG27; diferencia apps irmaos Acer como o Purified Voice), servico ClipSVC (Manual/Parado e normal) e coerencia de data/relogio. Somente leitura: nao altera licenca nem o sistema. Para abrir o app use a tool nitrosense_abrir (whitelist).",
+    annotations: { readOnlyHint: true, destructiveHint: false },
+    inputSchema: { type: "object", properties: {}, required: [] },
+  },
+  {
+    name: "nitrosense_backup_licenca",
+    description: "Copia os XMLs de licenca CLiP do NitroSense (ClipSVC\\Archive\\Apps) para uma pasta de backup com manifesto SHA-256. Use antes de formatar/reinstalar. A licenca e machine-bound (Binding_Type=Machine): o backup so serve NA MESMA maquina. Padrao: mcp-server/private/nitrosense-licencas (gitignored).",
+    annotations: { readOnlyHint: false, destructiveHint: false },
+    inputSchema: {
+      type: "object",
+      properties: {
+        destino: { type: "string", description: "Pasta de destino (absoluta ou relativa a raiz do projeto). Padrao: mcp-server/private/nitrosense-licencas." },
+      },
+      required: [],
+    },
+  },
+  {
+    name: "nitrosense_restaurar_licenca",
+    description: "PREPARA (nao executa) a restauracao de um XML de licenca do NitroSense: valida o arquivo e a assinatura, confere hash com o manifesto de backup quando existente e gera um script PowerShell elevado revisavel que deposita o XML em ClipSVC\\Install\\Migration e, so com -ExecutarClipUp, roda ClipUp.exe -p -s -o (mesma linha da tarefa do Windows License Validation). O MCP nunca roda clipup nem altera o ClipSVC. Requer execucao manual como administrador e so vale na mesma maquina.",
+    annotations: { readOnlyHint: false, destructiveHint: true },
+    inputSchema: {
+      type: "object",
+      properties: {
+        arquivo: { type: "string", description: "Caminho absoluto do XML de licenca (original do ClipSVC ou copia de backup)." },
+        pasta_saida: { type: "string", description: "Pasta onde gravar o script gerado (padrao: mcp-server/private/nitrosense-restauracao)." },
+      },
+      required: ["arquivo"],
+    },
+  },
+  {
+    name: "pc_sensores",
+    description: "Le sensores de hardware (temperatura, ventiladores/RPM, carga, energia) via LibreHardwareMonitor ou OpenHardwareMonitor WMI (root/LibreHardwareMonitor) e zona termica ACPI, com carga da CPU. NAO controla ventiladores e NAO escreve na EC. Sem o LHM/OHM rodando como administrador devolve lista vazia com instrucoes. O NitroSense nao expoe API de sensores.",
+    annotations: { readOnlyHint: true, destructiveHint: false },
+    inputSchema: {
+      type: "object",
+      properties: {
+        tipos: {
+          type: "array",
+          items: { type: "string", enum: ["Temperature", "Fan", "Load", "Power", "Clock", "Voltage"] },
+          description: "Tipos de sensor a retornar (padrao: Temperature, Fan, Load, Power).",
+        },
+        incluir_todos: { type: "boolean", description: "Se true, inclui todos os tipos de sensor publicados pelo monitor (padrao false)." },
+      },
+      required: [],
+    },
+  },
 ];
 
 const TOOLS = operationRegistry.buildMcpToolSchemas(EXTRA_TOOLS);
@@ -1842,6 +1896,77 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       errors: report.errors?.slice(0, 5) || [],
     });
     return { isError: !report.ok, content: [{ type: "text", text: JSON.stringify(report, null, 2) }] };
+  }
+
+  if (name === "nitrosense_status") {
+    try {
+      const report = await nitrosenseDiagnostico();
+      await auditLog(report.estado === "ok" ? AuditLevel.INFO : AuditLevel.WARNING, "nitrosense_status", {
+        estado: report.estado,
+        instalado: report.app?.instalado === true,
+        pacotes: report.app?.pacotes?.length || 0,
+        licencas: report.licencas?.length || 0,
+        relacionadas: report.licencasRelacionadas?.length || 0,
+        avisos: report.avisos?.length || 0,
+      });
+      return { content: [{ type: "text", text: JSON.stringify(report, null, 2) }] };
+    } catch (err) {
+      await auditLog(AuditLevel.ERROR, "nitrosense_status_failed", { error: err?.message || String(err) });
+      return { isError: true, content: [{ type: "text", text: `Falha no diagnostico do NitroSense: ${err?.message || err}` }] };
+    }
+  }
+
+  if (name === "nitrosense_backup_licenca") {
+    try {
+      const report = nitrosenseBackup({ destino: args?.destino });
+      await auditLog(report.ok ? AuditLevel.INFO : AuditLevel.WARNING, "nitrosense_backup_licenca", {
+        ok: report.ok,
+        quantidade: report.quantidade || 0,
+        destino: report.ok ? report.destino : undefined,
+        motivo: report.motivo || undefined,
+      });
+      return { isError: !report.ok, content: [{ type: "text", text: JSON.stringify(report, null, 2) }] };
+    } catch (err) {
+      await auditLog(AuditLevel.ERROR, "nitrosense_backup_failed", { error: err?.message || String(err) });
+      return { isError: true, content: [{ type: "text", text: `Falha no backup da licenca: ${err?.message || err}` }] };
+    }
+  }
+
+  if (name === "nitrosense_restaurar_licenca") {
+    const arquivo = args?.arquivo;
+    if (!arquivo || typeof arquivo !== "string") {
+      throw new McpError(ErrorCode.InvalidParams, "Parametro 'arquivo' e obrigatorio (caminho do XML de licenca).");
+    }
+    try {
+      const report = nitrosensePrepararRestauracao({ arquivo, pastaSaida: args?.pasta_saida });
+      await auditLog(AuditLevel.SECURITY, "nitrosense_restaurar_preparar", {
+        ok: report.ok,
+        arquivo,
+        script: report.scriptPath || undefined,
+        motivo: report.motivo || undefined,
+        hashConfere: report.manifesto?.hashConfere,
+      });
+      return { isError: !report.ok, content: [{ type: "text", text: JSON.stringify(report, null, 2) }] };
+    } catch (err) {
+      await auditLog(AuditLevel.ERROR, "nitrosense_restaurar_failed", { error: err?.message || String(err) });
+      return { isError: true, content: [{ type: "text", text: `Falha ao preparar restauracao: ${err?.message || err}` }] };
+    }
+  }
+
+  if (name === "pc_sensores") {
+    try {
+      const report = await coletarSensores({ tipos: args?.tipos, incluirTodos: args?.incluir_todos === true });
+      await auditLog(report.disponivel ? AuditLevel.INFO : AuditLevel.WARNING, "pc_sensores", {
+        disponivel: report.disponivel,
+        motor: report.motor,
+        sensores: report.sensores?.length || 0,
+        tempMax: report.resumo?.temperaturaMaxC ?? null,
+      });
+      return { content: [{ type: "text", text: JSON.stringify(report, null, 2) }] };
+    } catch (err) {
+      await auditLog(AuditLevel.ERROR, "pc_sensores_failed", { error: err?.message || String(err) });
+      return { isError: true, content: [{ type: "text", text: `Falha ao coletar sensores: ${err?.message || err}` }] };
+    }
   }
 
   if (name === "sync_obsidian" || name === "search_obsidian") {

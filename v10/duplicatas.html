@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Busca de duplicados — Mestre do PC</title>
+<style>
+body { max-width: 880px; margin: 3rem auto; padding: 0 1rem; font: 16px system-ui; background: #101b26; color: #e9f2f5; }
+button, input { margin: .5rem; padding: .5rem; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; background: #172a36; padding: 1rem; border-radius: .5rem; }
+</style>
+<h1>Busca de duplicados</h1>
+<p>Compara arquivos selecionados por tamanho e SHA-256, localmente no navegador. Não move, apaga ou envia arquivos. Arquivos candidatos acima de 64 MiB são ignorados. Não detecta semelhanças como o dupeGuru.</p>
+<p>Revise os resultados e referências do projeto antes de mover qualquer arquivo.</p>
+<label>Escolher arquivos <input id="files" type="file" multiple></label>
+<label>Escolher pasta <input id="folder" type="file" webkitdirectory multiple></label>
+<button id="scan" type="button">Comparar</button>
+<pre id="out" aria-live="polite">Selecione arquivos ou uma pasta.</pre>
+<script>
+const $ = id => document.getElementById(id);
+const files = $('files'), folder = $('folder'), out = $('out');
+files.onchange = () => { folder.value = ''; };
+folder.onchange = () => { files.value = ''; };
+$('scan').onclick = async function () {
+	const selected = Array.from(files.files.length ? files.files : folder.files);
+	if (!selected.length) { out.textContent = 'Selecione arquivos ou uma pasta.'; return; }
+	if (!window.crypto || !crypto.subtle) { out.textContent = 'SHA-256 indisponível neste contexto.'; return; }
+	this.disabled = files.disabled = folder.disabled = true;
+	const sizes = new Map(), hashes = new Map(), errors = [];
+	let skipped = 0, checked = 0;
+	for (const file of selected) {
+		if (!sizes.has(file.size)) sizes.set(file.size, []);
+		sizes.get(file.size).push(file);
+	}
+	for (const group of sizes.values()) {
+		if (group.length < 2) continue;
+		if (group[0].size > 67108864) { skipped += group.length; continue; }
+		for (const file of group) {
+			out.textContent = 'Comparando: ' + (file.webkitRelativePath || file.name);
+			try {
+				const digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
+				const key = file.size + ':' + Array.from(new Uint8Array(digest)).join(',');
+				if (!hashes.has(key)) hashes.set(key, []);
+				hashes.get(key).push(file);
+				checked++;
+			} catch (e) { errors.push(file.webkitRelativePath || file.name); }
+		}
+	}
+	const matches = [...hashes.values()].filter(g => g.length > 1);
+	out.textContent = matches.length ? matches.map((g, i) =>
+		'Grupo ' + (i + 1) + ' (' + g[0].size + ' bytes):\n' +
+		g.map(f => f.webkitRelativePath || f.name).join('\n')
+	).join('\n\n') : 'Nenhum duplicado encontrado entre os candidatos comparados.';
+	out.textContent += '\n\nSelecionados: ' + selected.length + '; candidatos comparados: ' + checked +
+		'; ignorados acima de 64 MiB: ' + skipped + '; falhas: ' + errors.length;
+	if (errors.length) out.textContent += '\nFalhas:\n' + errors.join('\n');
+	this.disabled = files.disabled = folder.disabled = false;
+};
+</script>
+</html>
