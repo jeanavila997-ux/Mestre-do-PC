@@ -3737,7 +3737,7 @@ export async function initChatIntegrado() {
       }
       // Comando de voz local reconhecido: sign out do Supabase
       if (textoFinal && isSupabaseSignoutRequest(textoFinal) && !state.isWaiting) {
-        await sendMessage();
+        sendMessage();
       }
     };
     try {
