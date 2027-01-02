@@ -11,7 +11,7 @@
  * - Validado pelo launcher via X-Mestre-Client header
  */
 
-import { supabase, SUPABASE_SCHEMA } from "../v10/supabase-client.js";
+import { supabase, SUPABASE_SCHEMA } from "../../v10/supabase-client.js";
 
 /**
  * Sign out from the current Supabase session.

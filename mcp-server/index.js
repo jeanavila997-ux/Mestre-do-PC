@@ -39,7 +39,6 @@ import {
   prepararRestauracao as nitrosensePrepararRestauracao,
 } from "./tools/nitrosense.js";
 import { coletarSensores } from "./tools/pc-sensores.js";
-import { supabase_signout, supabase_get_session } from "./tools/supabase-auth.js";
 
 import { isLocalMcpEnabled, refreshLocalMcpTokenFromFile } from "./auth/local-token.js"; // força carga de .env.local e expõe o token
 import { assertPublicWebhookUrl } from "./security/webhook-url.js";
@@ -1621,29 +1620,33 @@ const EXTRA_TOOLS = [
       },
       required: [],
     },
-    {
-      name: "supabase_signout",
-      description: "Encerra a sessão atual do Supabase e limpa o token local. Use para fazer logout da conta Supabase.",
-      annotations: { readOnlyHint: true, destructiveHint: false },
-      inputSchema: {
-        type: "object",
-        properties: {},
-        required: [],
-      },
+  },
+  {
+    name: "supabase_signout",
+    description: "Encerra a sessão atual do Supabase e limpa o token local. Use para fazer logout da conta Supabase.",
+    annotations: { readOnlyHint: true, destructiveHint: false },
+    inputSchema: {
+      type: "object",
+      properties: {},
+      required: [],
     },
-    {
-      name: "supabase_get_session",
-      description: "Retorna o status da sessão ativa do Supabase (logado/logout). Use para verificar se o usuário está autenticado.",
-      annotations: { readOnlyHint: true, destructiveHint: false },
-      inputSchema: {
-        type: "object",
-        properties: {},
-        required: [],
-      },
+  },
+  {
+    name: "supabase_get_session",
+    description: "Retorna o status da sessão ativa do Supabase (logado/logout). Use para verificar se o usuário está autenticado.",
+    annotations: { readOnlyHint: true, destructiveHint: false },
+    inputSchema: {
+      type: "object",
+      properties: {},
+      required: [],
     },
-  ],
+  },
+];
 
-const TOOLS = operationRegistry.buildMcpToolSchemas(EXTRA_TOOLS);
+// Nome repetido entre a whitelist e EXTRA_TOOLS: vale a entrada extra (o handler dela vem antes).
+const TOOLS = operationRegistry
+  .buildMcpToolSchemas(EXTRA_TOOLS)
+  .filter((tool, i, todas) => todas.findLastIndex((outra) => outra.name === tool.name) === i);
 const operonMcp = createOperonMcp({
   domain: operonDomain,
   guard: guardPromptInjection,
@@ -1975,6 +1978,8 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
 
   if (name === "supabase_signout") {
     try {
+      // Carregado só no uso: @supabase/supabase-js vem de v10/node_modules, que pode não estar instalado.
+      const { supabase_signout } = await import("./tools/supabase-auth.js");
       const report = await supabase_signout(args);
       await auditLog(report.ok ? AuditLevel.INFO : AuditLevel.WARNING, "supabase_signout", {
         ok: report.ok,
@@ -1989,6 +1994,8 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
 
   if (name === "supabase_get_session") {
     try {
+      // Carregado só no uso: @supabase/supabase-js vem de v10/node_modules, que pode não estar instalado.
+      const { supabase_get_session } = await import("./tools/supabase-auth.js");
       const report = await supabase_get_session(args);
       await auditLog(report.ok && report.hasSession ? AuditLevel.INFO : AuditLevel.WARNING, "supabase_get_session", {
         ok: report.ok,
